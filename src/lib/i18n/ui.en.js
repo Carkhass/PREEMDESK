@@ -3988,9 +3988,9 @@ export const UI_EN = {
 	VERSION: 'RELEASE',
 	ISSUES: 'ISSUES',
 	ÉTOILES: 'STARS',
-	'Trafic 14 j masqué · exige un jeton avec le droit facultatif « Administration : read ».':
+	'Trafic 14 j masqué · exige un jeton avec le droit facultatif «\u00a0Administration\u00a0: read\u00a0».':
 		'14-day traffic hidden · requires a token with optional "Administration: read" permission.',
-	'Trafic 14 j masqué · droit facultatif « Administration : read » absent sur ce dépôt.':
+	'Trafic 14 j masqué · droit facultatif «\u00a0Administration\u00a0: read\u00a0» absent sur ce dépôt.':
 		'14-day traffic hidden · optional "Administration: read" permission missing on this repository.',
 	'Activité commits · {n} sem.': 'Commit activity · {n} wks',
 	'calcul…': 'computing…',

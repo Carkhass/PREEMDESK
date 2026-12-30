@@ -5,14 +5,15 @@
 	/**
 	 * Matrice d'activité des commits (12 semaines avec trafic, 26 semaines seule),
 	 * inspirée de `services/Matrix.svelte` : cases proportionnées, lecture au survol.
+	 * Le cadre suit toujours la matrice (`flex: 0 0 auto`) : aucun vide mort à l'intérieur.
 	 * @type {{
 	 *   activity: import('#lib/providers/git.js').GitActivity,
 	 *   weeks: 12 | 26,
 	 *   compact?: boolean,
-	 *   grow?: boolean
+	 *   scale?: number
 	 * }}
 	 */
-	let { activity, weeks = 12, compact = false, grow = false } = $props();
+	let { activity, weeks = 12, compact = false, scale = 1 } = $props();
 
 	let hovered = $state(/** @type {string | null} */ (null));
 	const total = $derived(weeks === 26 ? (activity?.total26 ?? 0) : (activity?.total12 ?? 0));
@@ -28,7 +29,7 @@
 	class="cw-socle activity-matrix"
 	class:wide-26={weeks === 26}
 	class:is-compact={compact}
-	class:can-grow={grow}
+	style:--act-scale={scale}
 >
 	<div class="sec-head">
 		<b>{t('Activité commits · {n} sem.', { n: weeks })}</b>
@@ -93,9 +94,6 @@
 		padding: 0.55rem 0.7rem;
 		min-height: 0;
 	}
-	.activity-matrix.can-grow {
-		flex: 1 1 auto;
-	}
 	.activity-matrix.is-compact {
 		gap: 0.35rem;
 		padding: 0.48rem 0.65rem;
@@ -132,20 +130,14 @@
 		grid-template-columns: 1.1rem minmax(0, 1fr);
 		gap: 0.35rem;
 		align-items: stretch;
-		height: 7.4rem;
+		height: calc(7.4rem * var(--act-scale, 1));
 		overflow: hidden;
 	}
-	.wide-26:not(.can-grow) .matrix-wrap {
-		height: 6.8rem;
+	.wide-26 .matrix-wrap {
+		height: calc(6.8rem * var(--act-scale, 1));
 	}
 	.is-compact .matrix-wrap {
-		height: 6.1rem;
-	}
-	.can-grow .matrix-wrap {
-		flex: 1 1 auto;
-		height: auto;
-		min-height: 7.4rem;
-		max-height: 16rem;
+		height: calc(6.1rem * var(--act-scale, 1));
 	}
 	.matrix-days {
 		display: grid;

@@ -7,7 +7,9 @@ import {
 	gitCardMode,
 	overflowDetail,
 	planLargeCounts,
+	planMeasuredLarge,
 	planSmallRows,
+	planSmallRowsMeasured,
 	sortGitRepos
 } from '#lib/widgets/git/layout.js';
 import { summaryOf } from '#lib/widgets/summary.js';
@@ -250,18 +252,20 @@ test('point 9 : etroite 1080p remplit sa hauteur (Dépôt + Activité + PR #136)
 
 test('point 10 & 11 : commits sous activité quand trafic masqué/absent et espace après le point médian', () => {
 	const src = readFileSync('src/lib/widgets/git/Component.svelte', 'utf8');
-	// Point 5 + 10 : Dépôt + Activité à gauche, commits à gauche dès que !trafficVisible en mode wide
-	assert.match(src, /commitsOnLeft\s*=\s*\$derived\(mode === 'wide' && !trafficVisible\)/);
+	// Point 5 + 10 : Dépôt + Activité à gauche, commits par défaut à gauche dès que !trafficVisible en mode wide
+	assert.match(src, /defaultCommitsOnLeft:\s*mode === 'wide' && !trafficVisible/);
 	// Point 11 : espace après le point médian dans .pr-meta (jamais « ·\n{/if} » collé)
 	assert.doesNotMatch(src, /@\{pr\.author\}\s*·\s*\r?\n\s*\{\/if\}/);
+	// Détail typographique : espaces insécables autour des guillemets « Administration : read »
+	assert.match(src, /«\\u00a0Administration\\u00a0: read\\u00a0»/);
 });
 
 test('point 15 : cible tactile >= 44 px pour .small-more-btn et planSmallRows en mode coarse', () => {
 	const src = readFileSync('src/lib/widgets/git/Component.svelte', 'utf8');
 	assert.match(
 		src,
-		/@media\s*\(pointer:\s*coarse\)[\s\S]*?\.small-more-btn[\s\S]*?min-height:\s*44px/,
-		'.small-more-btn doit garder min-height: 44px sous @media (pointer: coarse)'
+		/@media\s*\(pointer:\s*coarse\)[\s\S]*?\.small-more-btn[\s\S]*?min-height:\s*max\(2\.75rem,\s*44px\)/,
+		'.small-more-btn doit garder min-height >= 44px sous @media (pointer: coarse)'
 	);
 
 	// 8 dépôts dans 340 px utiles au doigt (lignes compactes 44 px + bouton +N 44 px + écarts 5 px) :
@@ -386,4 +390,97 @@ test('lot 4 — point 6 : calcul dynamique par colonne (500, 700, 940, 1300 px �
 		p8.rows.length >= 5,
 		`petite-8 dans 415 px utiles doit afficher au moins 5 dépôts (obtenu ${p8.rows.length})`
 	);
+});
+
+test('lot 4 relecture (code-6) : mesure DOM multi-racines (14 / 16 / 19,2 / 28,8 px), équilibrage colonnes et cadre Activité', () => {
+	// 1. À hauteur identique, une grande racine (28,8 px en 4K) affiche moins de lignes qu'une petite racine (14 px), sans jamais déborder.
+	for (const rootPx of [14, 16, 19.2, 28.8]) {
+		const availH = 900;
+		const plan = planLargeCounts('wide', availH, {
+			runCount: 10,
+			prCount: 5,
+			commitCount: 15,
+			showActivity: true,
+			trafficVisible: true,
+			rootPx
+		});
+		assert.ok(plan.maxRuns >= 1 && plan.maxRuns <= 10);
+		assert.ok(plan.maxPrs >= 1 && plan.maxPrs <= 5);
+		assert.ok(plan.maxCommits >= 1 && plan.maxCommits <= 15);
+	}
+	const p14 = planLargeCounts('wide', 800, {
+		runCount: 10,
+		prCount: 5,
+		commitCount: 15,
+		showActivity: true,
+		trafficVisible: true,
+		rootPx: 14
+	});
+	const p28 = planLargeCounts('wide', 800, {
+		runCount: 10,
+		prCount: 5,
+		commitCount: 15,
+		showActivity: true,
+		trafficVisible: true,
+		rootPx: 28.8
+	});
+	assert.ok(
+		p14.maxRuns + p14.maxPrs + p14.maxCommits > p28.maxRuns + p28.maxPrs + p28.maxCommits,
+		'en racine 14 px, plus de lignes tiennent qu’en racine 28,8 px'
+	);
+
+	// 2. Équilibrage des colonnes : quand tout est montré et qu'une colonne est vide de 500 px à côté d'une colonne pleine,
+	// Derniers commits passe dans la colonne la plus courte et rowScale grandit dans une limite raisonnable.
+	const balanced = planMeasuredLarge('wide', 1200, {
+		colGap: 14,
+		repoH: 100,
+		activityH: 220,
+		trafficBaseH: 0,
+		trafficListsOverheadH: 0,
+		trafficItemHeights: [],
+		trafficItemGap: 0,
+		trafficQuietNoteH: 40,
+		runs: { key: 'runs', count: 1, headH: 28, emptyH: 44, heights: [64], gap: 5 },
+		prs: { key: 'prs', count: 1, headH: 28, emptyH: 44, heights: [76], gap: 6 },
+		commits: {
+			key: 'commits',
+			count: 5,
+			headH: 28,
+			emptyH: 44,
+			heights: [60, 60, 60, 60, 60],
+			gap: 4
+		},
+		showActivity: true,
+		trafficVisible: false,
+		trafficQuietNote: true
+	});
+	assert.equal(
+		balanced.commitsOnLeft,
+		false,
+		'commits déplacés vers la colonne droite plus courte'
+	);
+	assert.ok(balanced.rowScale > 1 && balanced.rowScale <= 1.22, 'rowScale borné entre 1 et 1.22');
+
+	// 3. Petite carte mesurée : respecte strictement les vraies hauteurs DOM fournies
+	const smallRepos = [
+		makeRepo('nova/a', { mainCi: 'fail' }),
+		makeRepo('nova/b', { reviewCount: 1 }),
+		makeRepo('nova/c'),
+		makeRepo('nova/d', { quiet: true })
+	];
+	const smallPlan = planSmallRowsMeasured(smallRepos, 240, {
+		fullHeights: [90, 90, 90, 90],
+		compactHeights: [50, 50, 50, 50],
+		moreH: 50,
+		gap: 8
+	});
+	const usedSmall =
+		smallPlan.rows.reduce((s, r) => s + (r.density === 'full' ? 90 : 50), 0) +
+		(smallPlan.overflow ? 50 : 0) +
+		Math.max(0, smallPlan.rows.length + (smallPlan.overflow ? 1 : 0) - 1) * 8;
+	assert.ok(usedSmall <= 240, `petite carte mesurée (${usedSmall} px) ne doit pas dépasser 240 px`);
+
+	// 4. ActivityMatrix : le cadre suit toujours la matrice (jamais flex: 1 1 auto)
+	const actSrc = readFileSync('src/lib/widgets/git/ActivityMatrix.svelte', 'utf8');
+	assert.doesNotMatch(actSrc, /\.activity-matrix\.can-grow\s*\{\s*flex:\s*1/);
 });

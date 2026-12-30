@@ -7,10 +7,11 @@
 	 * Jamais affiché hors LAN (filtré côté serveur).
 	 * @type {{
 	 *   traffic: import('#lib/providers/git.js').GitTraffic,
-	 *   maxItems?: number
+	 *   maxItems?: number,
+	 *   allowGrow?: boolean
 	 * }}
 	 */
-	let { traffic, maxItems = 4 } = $props();
+	let { traffic, maxItems = 4, allowGrow = true } = $props();
 
 	let hoverIdx = $state(/** @type {number | null} */ (null));
 
@@ -90,7 +91,7 @@
 	}
 </script>
 
-<div class="cw-socle traffic-socle">
+<div class="cw-socle traffic-socle" class:can-grow={allowGrow}>
 	<div class="sec-head">
 		<b>{t('Trafic · 14 jours')}</b>
 		<span class="rule"></span>
@@ -269,7 +270,7 @@
 
 <style>
 	.traffic-socle {
-		flex: 1.4 1 auto;
+		flex: 0 0 auto;
 		display: flex;
 		flex-direction: column;
 		gap: 0.45rem;
@@ -277,6 +278,10 @@
 		min-height: 0;
 		container-type: inline-size;
 		container-name: git-traffic;
+	}
+	.traffic-socle.can-grow {
+		flex: 1 1 auto;
+		max-height: 32rem;
 	}
 	.sec-head {
 		display: flex;

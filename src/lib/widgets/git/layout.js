@@ -4,8 +4,11 @@ import { repoNeedsAction } from '#lib/providers/git.js';
 /**
  * Mise en page adaptative de la carte Git :
  * - choix du format (petite, étroite, grande) selon largeur ET hauteur réelles ;
- * - empaquetage de la petite carte sans défilement ni rognage, y compris à 360 px et avec 8 dépôts tous à traiter ;
- * - plafonds de lignes de la grande carte (et de la carte étroite 560–999 px pour tenir en 1080p).
+ * - aucune constante en px fixe dans le navigateur : les fonctions `planSmallRowsMeasured` et
+ *   `planMeasuredLarge` travaillent sur les vraies hauteurs DOM mesurées (quelle que soit la
+ *   taille racine 14 / 16 / 19,2 / 28,8 px, `--ui-scale` ou la police chargée) ;
+ * - rééquilibrage automatique des colonnes (déplacement de `Derniers commits` + mise à l'échelle
+ *   bornée quand tout est affiché et qu'il reste de la hauteur libre).
  *
  * @typedef {import('#lib/providers/git.js').GitRepo} GitRepo
  * @typedef {'small' | 'narrow' | 'wide'} GitMode
@@ -19,6 +22,32 @@ import { repoNeedsAction } from '#lib/providers/git.js';
  *   hasAction: boolean,
  *   repos: GitRepo[]
  * }} SmallOverflow
+ * @typedef {{
+ *   key: string,
+ *   count: number,
+ *   headH: number,
+ *   emptyH: number,
+ *   heights: number[],
+ *   gap: number
+ * }} MeasuredSection
+ * @typedef {{
+ *   colGap: number,
+ *   repoH: number,
+ *   activityH: number,
+ *   trafficBaseH: number,
+ *   trafficListsOverheadH: number,
+ *   trafficItemHeights: number[],
+ *   trafficItemGap: number,
+ *   trafficQuietNoteH: number,
+ *   runs: MeasuredSection,
+ *   prs: MeasuredSection,
+ *   commits: MeasuredSection,
+ *   showActivity: boolean,
+ *   trafficVisible: boolean,
+ *   trafficQuietNote: boolean,
+ *   defaultCommitsOnLeft?: boolean,
+ *   safetyPx?: number
+ * }} MeasuredLargeInput
  */
 
 /**
@@ -60,57 +89,11 @@ export function sortGitRepos(repos) {
 }
 
 /**
- * Estimation de la hauteur d'une ligne en petite carte (en px), selon la largeur et le pointeur.
- * Au doigt (`coarse: true`), les cibles tactiles respectent >= 44 px (lignes compactes et bouton +N).
- * @param {GitRepo} repo
- * @param {'full' | 'compact'} density
- * @param {number} width
- * @param {{ coarse?: boolean }} [opts]
- */
-export function estimateSmallRowHeight(repo, density, width, opts = {}) {
-	const narrow = width > 0 && width < 380;
-	const coarse = Boolean(opts.coarse);
-	if (density === 'compact') {
-		if (coarse) return 44;
-		return narrow ? 36 : 34;
-	}
-	const hasPrRow = repo.conflictCount > 0 || repo.reviewCount > 0;
-	const hasCommit = Boolean(repo.commits?.length) && !repo.error;
-	const topH = narrow ? 23 : 21;
-	const prH = hasPrRow ? 20 : 0;
-	const commitH = hasCommit ? 18 : 0;
-	const padAndGaps = (coarse ? 14 : 12) + (prH ? 3 : 0) + (commitH ? 3 : 0);
-	return Math.max(coarse ? 44 : 40, topH + prH + commitH + padAndGaps);
-}
-
-const SMALL_GAP = 5;
-const MORE_BTN_H = 36;
-const MORE_BTN_COARSE_H = 44;
-
-/**
- * Calcule la hauteur totale d'un plan de lignes.
- * @param {SmallRowPlan[]} rows
- * @param {number} width
- * @param {boolean} withMore
- * @param {{ coarse?: boolean }} [opts]
- */
-function planHeight(rows, width, withMore, opts = {}) {
-	const count = rows.length + (withMore ? 1 : 0);
-	if (!count) return 0;
-	const rowsH = rows.reduce(
-		(sum, item) => sum + estimateSmallRowHeight(item.repo, item.density, width, opts),
-		0
-	);
-	const moreH = opts.coarse ? MORE_BTN_COARSE_H : MORE_BTN_H;
-	return rowsH + (withMore ? moreH : 0) + Math.max(0, count - 1) * SMALL_GAP;
-}
-
-/**
  * Résumé de débordement : compte exact par état (`échec`, `conflit`, `à relire`, `calmes`).
  * @param {GitRepo[]} hidden
  * @returns {SmallOverflow | null}
  */
-function buildOverflow(hidden) {
+export function buildSmallOverflow(hidden) {
 	if (!hidden.length) return null;
 	const failCount = hidden.filter((r) => r.mainCi === 'fail').length;
 	const conflictCount = hidden.filter((r) => r.conflictCount > 0).length;
@@ -128,24 +111,29 @@ function buildOverflow(hidden) {
 }
 
 /**
- * Empaquette les dépôts dans la hauteur disponible de la petite carte, sans défilement ni rognage :
+ * Empaquette les dépôts dans la hauteur disponible de la petite carte à partir de leurs VRAIES
+ * hauteurs mesurées dans le DOM (aucune constante en px fixe) :
  * 1. Si tous tiennent en entier (`full`), on les affiche tous en entier.
  * 2. Sinon, les dépôts calmes passent sur 1 ligne (`compact`), puis dans « +N calmes ».
- * 3. Si les dépôts à traiter seuls ne tiennent pas en `full` (ex. 8 dépôts tous à traiter dans 470 px),
- *    ils passent sur 1 ligne (`compact`) pour qu'aucun échec, conflit ni PR à relire ne soit caché.
+ * 3. Si les dépôts à traiter seuls ne tiennent pas en `full`, ils passent sur 1 ligne (`compact`)
+ *    pour qu'aucun échec, conflit ni PR à relire ne soit caché.
  * 4. Si même en 1 ligne tout ne tient pas, les plus urgents restent visibles et le reste passe dans
  *    « +N à voir » avec le compte exact par état.
  * @param {GitRepo[]} rawRepos
  * @param {number} availHeight Hauteur utile de la liste en px (`0` = pas encore mesuré / hauteur libre).
- * @param {number} availWidth Largeur utile de la liste en px.
- * @param {{ coarse?: boolean }} [opts]
+ * @param {{
+ *   fullHeights: number[],
+ *   compactHeights: number[],
+ *   moreH: number,
+ *   gap: number,
+ *   safetyPx?: number
+ * }} measured Hauteurs mesurées dans l'ordre trié (`sortGitRepos`).
  * @returns {{ rows: SmallRowPlan[], overflow: SmallOverflow | null }}
  */
-export function planSmallRows(rawRepos, availHeight, availWidth, opts = {}) {
+export function planSmallRowsMeasured(rawRepos, availHeight, measured) {
 	const sorted = sortGitRepos(rawRepos);
 	if (!sorted.length) return { rows: [], overflow: null };
 
-	// Hauteur libre (ex. pile mobile sans hauteur imposée) : tous les dépôts en entier.
 	if (!availHeight || availHeight <= 0) {
 		return {
 			rows: sorted.map((repo) => ({ repo, density: 'full' })),
@@ -153,9 +141,25 @@ export function planSmallRows(rawRepos, availHeight, availWidth, opts = {}) {
 		};
 	}
 
+	const { fullHeights, compactHeights, moreH, gap, safetyPx = 1 } = measured;
+	const idxOf = new Map(sorted.map((r, i) => [r.id, i]));
+	/** @param {SmallRowPlan} item */
+	const rowH = (item) => {
+		const idx = idxOf.get(item.repo.id) ?? 0;
+		const arr = item.density === 'full' ? fullHeights : compactHeights;
+		return arr[idx] ?? arr[0] ?? 44;
+	};
+	/** @param {SmallRowPlan[]} rows @param {boolean} withMore */
+	const totalH = (rows, withMore) => {
+		const count = rows.length + (withMore ? 1 : 0);
+		if (!count) return 0;
+		const sum = rows.reduce((acc, item) => acc + rowH(item), 0);
+		return sum + (withMore ? moreH : 0) + Math.max(0, count - 1) * gap + safetyPx;
+	};
+
 	// 1. Essai tout en entier (`full`).
 	const allFull = sorted.map((repo) => ({ repo, density: /** @type {const} */ ('full') }));
-	if (planHeight(allFull, availWidth, false, opts) <= availHeight) {
+	if (totalH(allFull, false) <= availHeight) {
 		return { rows: allFull, overflow: null };
 	}
 
@@ -164,20 +168,18 @@ export function planSmallRows(rawRepos, availHeight, availWidth, opts = {}) {
 
 	// 2. Toutes les actions en `full` + autant de calmes en `compact` que possible.
 	const fullActions = actionRepos.map((repo) => ({ repo, density: /** @type {const} */ ('full') }));
-	if (planHeight(fullActions, availWidth, calmRepos.length > 0, opts) <= availHeight) {
-		// Peut-on faire tenir TOUS les calmes en `compact` sans bouton +N ?
+	if (totalH(fullActions, calmRepos.length > 0) <= availHeight) {
 		const allCalmCompact = [
 			...fullActions,
 			...calmRepos.map((repo) => ({ repo, density: /** @type {const} */ ('compact') }))
 		];
-		if (planHeight(allCalmCompact, availWidth, false, opts) <= availHeight) {
-			// Remplit d'abord la hauteur libre en redéployant les calmes du haut vers le bas en `full`.
+		if (totalH(allCalmCompact, false) <= availHeight) {
 			const upgraded = allCalmCompact.map((item) => ({ ...item }));
 			for (let i = fullActions.length; i < upgraded.length; i += 1) {
 				const candidate = upgraded.map((item, idx) =>
 					idx === i ? { ...item, density: /** @type {const} */ ('full') } : item
 				);
-				if (planHeight(candidate, availWidth, false, opts) <= availHeight) {
+				if (totalH(candidate, false) <= availHeight) {
 					upgraded[i].density = 'full';
 				} else {
 					break;
@@ -185,159 +187,130 @@ export function planSmallRows(rawRepos, availHeight, availWidth, opts = {}) {
 			}
 			return { rows: upgraded, overflow: null };
 		}
-		// Sinon, autant de calmes condensés que la hauteur permet au-dessus de `+N calmes`.
 		/** @type {SmallRowPlan[]} */
 		const rows = [...fullActions];
 		let shownCalm = 0;
 		for (const repo of calmRepos) {
 			const remaining = calmRepos.length - (shownCalm + 1);
 			const next = [...rows, { repo, density: /** @type {const} */ ('compact') }];
-			if (planHeight(next, availWidth, remaining > 0, opts) <= availHeight) {
+			if (totalH(next, remaining > 0) <= availHeight) {
 				rows.push({ repo, density: 'compact' });
 				shownCalm += 1;
 			} else {
 				break;
 			}
 		}
-		return { rows, overflow: buildOverflow(calmRepos.slice(shownCalm)) };
+		return { rows, overflow: buildSmallOverflow(calmRepos.slice(shownCalm)) };
 	}
 
-	// 3. Hauteur serrée : on passe les actions en 1 ligne (`compact`) pour qu'aucun dépôt à traiter ne soit caché.
+	// 3. Hauteur serrée : actions en 1 ligne (`compact`) pour qu'aucun dépôt à traiter ne soit caché.
 	const compactActions = actionRepos.map((repo) => ({
 		repo,
 		density: /** @type {const} */ ('compact')
 	}));
-	if (planHeight(compactActions, availWidth, calmRepos.length > 0, opts) <= availHeight) {
+	if (totalH(compactActions, calmRepos.length > 0) <= availHeight) {
 		/** @type {SmallRowPlan[]} */
 		const rows = compactActions.map((item) => ({ ...item }));
-		// Si la place le permet, on redéploie les actions les plus urgentes (du haut vers le bas) en `full`
-		// tant que TOUTES les actions restent visibles.
 		for (let i = 0; i < rows.length; i += 1) {
 			const candidate = rows.map((r, idx) =>
 				idx === i ? { ...r, density: /** @type {const} */ ('full') } : r
 			);
-			if (planHeight(candidate, availWidth, calmRepos.length > 0, opts) <= availHeight) {
+			if (totalH(candidate, calmRepos.length > 0) <= availHeight) {
 				rows[i].density = 'full';
 			} else {
 				break;
 			}
 		}
-		// Puis on ajoute les calmes condensés qui tiennent encore.
 		let shownCalm = 0;
 		for (const repo of calmRepos) {
 			const remaining = calmRepos.length - (shownCalm + 1);
 			const next = [...rows, { repo, density: /** @type {const} */ ('compact') }];
-			if (planHeight(next, availWidth, remaining > 0, opts) <= availHeight) {
+			if (totalH(next, remaining > 0) <= availHeight) {
 				rows.push({ repo, density: 'compact' });
 				shownCalm += 1;
 			} else {
 				break;
 			}
 		}
-		return { rows, overflow: buildOverflow(calmRepos.slice(shownCalm)) };
+		return { rows, overflow: buildSmallOverflow(calmRepos.slice(shownCalm)) };
 	}
 
-	// 4. Même en 1 ligne, toutes les actions ne tiennent pas : autant d'actions 1 ligne que possible + `+N à voir`.
+	// 4. Même en 1 ligne, toutes les actions ne tiennent pas : les plus urgentes + `+N à voir`.
 	/** @type {SmallRowPlan[]} */
 	const rows = [];
 	let shown = 0;
 	for (const repo of sorted) {
 		const remaining = sorted.length - (shown + 1);
 		const next = [...rows, { repo, density: /** @type {const} */ ('compact') }];
-		if (planHeight(next, availWidth, remaining > 0, opts) <= availHeight || rows.length === 0) {
+		if (totalH(next, remaining > 0) <= availHeight || rows.length === 0) {
 			rows.push({ repo, density: 'compact' });
 			shown += 1;
 		} else {
 			break;
 		}
 	}
-	return { rows, overflow: buildOverflow(sorted.slice(shown)) };
+	return { rows, overflow: buildSmallOverflow(sorted.slice(shown)) };
 }
 
-/** Constantes géométriques des blocs de la grande carte (en px, alignées sur Component.svelte). */
-const SEC_HEAD_H = 22;
-const BLOCK_GAP = 12;
-const EMPTY_STATE_H = 36;
-const ACTIVITY_MIN_H = 172;
-const ACTIVITY_COMPACT_H = 164;
-const TRAFFIC_BASE_H = 216;
-const TRAFFIC_ITEM_H = 30;
-const RUN_DEFAULT_H = 48;
-const PR_DEFAULT_H = 61;
-const COMMIT_DEFAULT_H = 48;
-const RUN_GAP = 4;
-const PR_GAP = 5;
-const COMMIT_GAP = 3;
-const COL_SAFETY_PX = 6;
-
 /**
- * Estime la hauteur réelle (px) de chaque ligne d'action selon la longueur de son titre et la largeur de colonne
- * (police Rajdhani condensée ~5.5 px/car.).
- * @param {import('#lib/providers/git.js').GitRun[]} runs
- * @param {number} [colWidth]
- * @returns {number[]}
+ * Repli SSR / hors navigateur (en `rem` proportionnés à `rootPx`) : dans le navigateur, la carte
+ * utilise toujours `planSmallRowsMeasured` avec les vraies hauteurs DOM.
+ * @param {GitRepo[]} rawRepos
+ * @param {number} availHeight
+ * @param {number} availWidth
+ * @param {{ coarse?: boolean, rootPx?: number }} [opts]
  */
-export function estimateRunHeights(runs, colWidth = 520) {
-	const textW = Math.max(180, colWidth - 140);
-	const charsPerLine = Math.max(28, Math.floor(textW / 5.5));
-	return (runs ?? []).map((run) => {
-		const title = run.title && run.title !== run.name ? run.title : '';
-		if (!title) return 44;
-		const lines = Math.min(4, Math.max(1, Math.ceil(title.length / charsPerLine)));
-		return 32 + lines * 16;
+export function planSmallRows(rawRepos, availHeight, availWidth, opts = {}) {
+	const sorted = sortGitRepos(rawRepos);
+	const rem = opts.rootPx ?? 16;
+	const coarse = Boolean(opts.coarse);
+	const narrow = availWidth > 0 && availWidth < 380;
+	const compactH = coarse ? Math.max(44, 2.75 * rem) : (narrow ? 2.25 : 2.15) * rem;
+	const moreH = coarse ? Math.max(44, 2.75 * rem) : 2.25 * rem;
+	const fullHeights = sorted.map((repo) => {
+		const hasPr = repo.conflictCount > 0 || repo.reviewCount > 0;
+		const hasCommit = Boolean(repo.commits?.length) && !repo.error;
+		const h =
+			(narrow ? 1.45 : 1.32) * rem +
+			(hasPr ? 1.25 * rem : 0) +
+			(hasCommit ? 1.15 * rem : 0) +
+			(coarse ? 0.9 : 0.78) * rem;
+		return Math.max(coarse ? 44 : 2.5 * rem, h);
+	});
+	const compactHeights = sorted.map(() => compactH);
+	return planSmallRowsMeasured(sorted, availHeight, {
+		fullHeights,
+		compactHeights,
+		moreH,
+		gap: 0.3 * rem,
+		safetyPx: 1
 	});
 }
 
 /**
- * Estime la hauteur réelle (px) de chaque ligne de PR selon la longueur de son titre et la largeur de colonne.
- * @param {import('#lib/providers/git.js').GitPr[]} prs
- * @param {number} [colWidth]
- * @returns {number[]}
- */
-export function estimatePrHeights(prs, colWidth = 520) {
-	const textW = Math.max(170, colWidth - 75);
-	const charsPerLine = Math.max(26, Math.floor(textW / 6.1));
-	return (prs ?? []).map((pr) => {
-		const lines = Math.min(3, Math.max(1, Math.ceil((pr.title?.length ?? 0) / charsPerLine)));
-		return 43 + lines * 18;
-	});
-}
-
-/**
- * Estime la hauteur réelle (px) de chaque ligne de commit selon la longueur du message et la largeur de colonne.
- * @param {import('#lib/providers/git.js').GitCommit[]} commits
- * @param {number} [colWidth]
- * @returns {number[]}
- */
-export function estimateCommitHeights(commits, colWidth = 520) {
-	const textW = Math.max(150, colWidth - 165);
-	const charsPerLine = Math.max(22, Math.floor(textW / 6.5));
-	return (commits ?? []).map((c) => {
-		const lines = Math.min(2, Math.max(1, Math.ceil((c.message?.length ?? 0) / charsPerLine)));
-		return 28 + lines * 19;
-	});
-}
-
-/**
- * Alloue dynamiquement les lignes entre plusieurs sections empilées dans une même colonne :
+ * Alloue dynamiquement les lignes entre plusieurs sections empilées dans une même colonne à partir
+ * des vraies hauteurs mesurées de chaque ligne :
  * - garantit d'abord 1 ligne à chaque section non vide si possible ;
- * - distribue ensuite en round-robin tant qu'il reste la place d'une ligne ;
+ * - distribue ensuite en round-robin tant qu'une ligne supplémentaire de n'importe quelle section tient ;
  * - ne laisse jamais « +N » au-dessus d'un espace suffisant pour une ligne de plus.
  * @param {number} availH
- * @param {{ key: string, count: number, heights?: number[], defaultH: number, gap: number }[]} sections
+ * @param {MeasuredSection[]} sections
+ * @param {{ colGap?: number, safetyPx?: number }} [opts]
  */
-function allocateColumnSections(availH, sections) {
+export function allocateColumnSections(availH, sections, opts = {}) {
+	const colGap = opts.colGap ?? 0;
+	const safetyPx = opts.safetyPx ?? 1;
 	/** @type {Record<string, number>} */
 	const taken = Object.fromEntries(sections.map((s) => [s.key, 0]));
-	if (!sections.length) return { taken, leftover: Math.max(0, availH), allShown: true };
+	if (!sections.length) return { taken, usedH: 0, leftover: Math.max(0, availH), allShown: true };
 
-	const heightAt = (/** @type {typeof sections[number]} */ sec, /** @type {number} */ idx) =>
-		sec.heights?.[idx] ?? sec.defaultH;
+	/** @param {MeasuredSection} sec @param {number} idx */
+	const heightAt = (sec, idx) => sec.heights[idx] ?? sec.heights[sec.heights.length - 1] ?? 0;
 
 	const fixedCost =
-		COL_SAFETY_PX +
-		Math.max(0, sections.length - 1) * BLOCK_GAP +
-		sections.reduce((sum, s) => sum + SEC_HEAD_H + (s.count === 0 ? EMPTY_STATE_H : 0), 0);
+		safetyPx +
+		Math.max(0, sections.length - 1) * colGap +
+		sections.reduce((sum, s) => sum + s.headH + (s.count === 0 ? s.emptyH : 0), 0);
 
 	let rem = availH - fixedCost;
 
@@ -345,11 +318,9 @@ function allocateColumnSections(availH, sections) {
 	for (const sec of sections) {
 		if (sec.count <= 0) continue;
 		const h0 = heightAt(sec, 0);
-		if (rem >= h0 || taken[sec.key] === 0) {
-			if (rem >= h0 || sections.every((s) => taken[s.key] === 0)) {
-				taken[sec.key] = 1;
-				rem -= h0;
-			}
+		if (rem >= h0 || sections.every((s) => taken[s.key] === 0)) {
+			taken[sec.key] = 1;
+			rem -= h0;
 		}
 	}
 
@@ -369,198 +340,303 @@ function allocateColumnSections(availH, sections) {
 		}
 	}
 
+	let usedH = Math.max(0, sections.length - 1) * colGap;
+	for (const sec of sections) {
+		const k = taken[sec.key];
+		usedH += sec.headH;
+		if (sec.count === 0) {
+			usedH += sec.emptyH;
+		} else if (k > 0) {
+			for (let i = 0; i < k; i += 1) usedH += heightAt(sec, i);
+			usedH += Math.max(0, k - 1) * sec.gap;
+		}
+	}
+
 	const allShown = sections.every((s) => taken[s.key] >= s.count);
-	return { taken, leftover: Math.max(0, rem), allShown };
+	return { taken, usedH, leftover: Math.max(0, availH - usedH), allShown };
 }
 
 /**
- * Calcule le nombre de lignes visibles par colonne d'après la hauteur réellement libre :
- * - aucun plafond arbitraire à 4 lignes ;
- * - « +N » n'apparaît que s'il ne reste plus la place d'une ligne dans la colonne ;
- * - en mode étroit (560–999 px), décide si l'Activité tient directement sous Dépôt dans l'APERÇU ;
- * - signale `growActivity` / `growTraffic` quand tout est déjà montré et qu'il reste de la place.
+ * Calcule la hauteur réelle du bloc Trafic pour `k` lignes de top (0..N) à partir des mesures DOM.
+ * @param {MeasuredLargeInput} m
+ * @param {number} k
+ */
+function measuredTrafficHeight(m, k) {
+	if (!m.trafficVisible) return 0;
+	if (k <= 0 || !m.trafficItemHeights.length) return m.trafficBaseH;
+	const n = Math.min(k, m.trafficItemHeights.length);
+	let itemsH = 0;
+	for (let i = 0; i < n; i += 1) itemsH += m.trafficItemHeights[i];
+	itemsH += Math.max(0, n - 1) * m.trafficItemGap;
+	return m.trafficBaseH + m.trafficListsOverheadH + itemsH;
+}
+
+/**
+ * Nombre maximal de lignes de top Trafic (0..maxAvail) qui tiennent dans `freeH`.
+ * @param {MeasuredLargeInput} m
+ * @param {number} freeH
+ */
+function fitTrafficItems(m, freeH) {
+	if (!m.trafficVisible) return 0;
+	const maxAvail = m.trafficItemHeights.length;
+	for (let k = maxAvail; k >= 0; k -= 1) {
+		if (measuredTrafficHeight(m, k) <= freeH) return k;
+	}
+	return 0;
+}
+
+/**
+ * Calcule un facteur d'échelle raisonnable (`1.0`..`1.22`) quand tout le contenu est affiché
+ * et qu'il reste une marge verticale importante.
+ * @param {number} availH
+ * @param {number} maxColUsedH
+ * @param {boolean} allShown
+ */
+function computeComfortScale(availH, maxColUsedH, allShown) {
+	if (!allShown || availH <= 0 || maxColUsedH <= 0) return 1;
+	const fillRatio = maxColUsedH / availH;
+	if (fillRatio >= 0.78) return 1;
+	const raw = Math.min(1.22, Math.max(1, Math.pow(0.84 / fillRatio, 0.42)));
+	return Math.round(raw * 50) / 50;
+}
+
+/**
+ * Planifie la grande carte (étroite ou large) à partir des VRAIES hauteurs DOM mesurées :
+ * - aucun plafond arbitraire, aucune constante en px fixe ;
+ * - évalue les deux placements de `Derniers commits` (gauche vs droite) :
+ *   1) préfère le placement qui montre le plus d'éléments (réduit les `+N`) ;
+ *   2) quand tout est déjà montré, déplace `Derniers commits` dans la colonne la plus courte
+ *      si le déséquilibre est marqué ;
+ * - quand tout est montré et qu'il reste du vide, agrandit modérément lignes et texte (`rowScale`
+ *   <= 1.22) et la hauteur de la matrice (`actScale` <= 1.32, le cadre suivant toujours la matrice).
  * @param {'narrow' | 'wide'} mode
- * @param {number} availHeight Hauteur utile de la grille (px), ou 0 avant mesure.
+ * @param {number} availHeight
+ * @param {MeasuredLargeInput} m
+ */
+export function planMeasuredLarge(mode, availHeight, m) {
+	const colGap = m.colGap ?? 0;
+	const safetyPx = m.safetyPx ?? 1;
+
+	if (!availHeight || availHeight <= 0) {
+		return {
+			maxRuns: Math.min(m.runs.count, 4),
+			maxPrs: Math.min(m.prs.count, 3),
+			maxCommits: Math.min(m.commits.count, 4),
+			maxTrafficItems: Math.min(m.trafficItemHeights.length || 3, 3),
+			inlineActivity: false,
+			commitsOnLeft: mode === 'wide' && !m.trafficVisible,
+			rowScale: 1,
+			actScale: 1
+		};
+	}
+
+	if (mode === 'narrow') {
+		const minRunsH =
+			m.runs.headH +
+			(m.runs.count === 0
+				? m.runs.emptyH
+				: (m.runs.heights[0] ?? 0) +
+					(m.runs.count >= 2 ? (m.runs.heights[1] ?? m.runs.heights[0] ?? 0) + m.runs.gap : 0));
+		const minPrsH = m.prs.headH + (m.prs.count === 0 ? m.prs.emptyH : (m.prs.heights[0] ?? 0));
+		const minCommitsH =
+			m.commits.headH + (m.commits.count === 0 ? m.commits.emptyH : (m.commits.heights[0] ?? 0));
+		const minOverviewNeed =
+			safetyPx +
+			m.repoH +
+			colGap +
+			m.activityH +
+			colGap +
+			minRunsH +
+			colGap +
+			minPrsH +
+			colGap +
+			minCommitsH;
+
+		const inlineActivity = Boolean(
+			m.showActivity && m.activityH > 0 && availHeight >= minOverviewNeed
+		);
+		const usedTop = m.repoH + colGap + (inlineActivity ? m.activityH + colGap : 0);
+		const alloc = allocateColumnSections(availHeight - usedTop, [m.runs, m.prs, m.commits], {
+			colGap,
+			safetyPx
+		});
+		const freeForTrafficTab =
+			availHeight -
+			m.repoH -
+			colGap -
+			(!inlineActivity && m.showActivity ? m.activityH + colGap : 0) -
+			safetyPx;
+		const maxTrafficItems = fitTrafficItems(m, freeForTrafficTab);
+		const totalUsed = usedTop + alloc.usedH;
+		const rowScale = computeComfortScale(availHeight, totalUsed, alloc.allShown);
+		const actScale =
+			inlineActivity && alloc.allShown && alloc.leftover > 48
+				? Math.min(1.25, Math.round((1 + alloc.leftover / (availHeight * 2.2)) * 50) / 50)
+				: 1;
+
+		return {
+			maxRuns: alloc.taken.runs,
+			maxPrs: alloc.taken.prs,
+			maxCommits: alloc.taken.commits,
+			maxTrafficItems,
+			inlineActivity,
+			commitsOnLeft: false,
+			rowScale,
+			actScale
+		};
+	}
+
+	// Mode `wide` (2 colonnes)
+	const defaultOnLeft = m.defaultCommitsOnLeft ?? !m.trafficVisible;
+	let leftFixedNoTraffic = m.repoH;
+	if (m.showActivity && m.activityH > 0) leftFixedNoTraffic += colGap + m.activityH;
+	if (m.trafficQuietNote && !m.trafficVisible && m.trafficQuietNoteH > 0) {
+		leftFixedNoTraffic += colGap + m.trafficQuietNoteH;
+	}
+
+	const freeForTraffic = availHeight - leftFixedNoTraffic - colGap - safetyPx;
+	const maxTrafficItems = fitTrafficItems(m, freeForTraffic);
+	const leftFixedWithTraffic =
+		leftFixedNoTraffic +
+		(m.trafficVisible ? colGap + measuredTrafficHeight(m, maxTrafficItems) : 0);
+
+	// Option L : Derniers commits dans la colonne gauche
+	const leftForCommits = availHeight - leftFixedWithTraffic - colGap;
+	const minCommitNeed =
+		safetyPx +
+		m.commits.headH +
+		(m.commits.count === 0 ? m.commits.emptyH : (m.commits.heights[0] ?? 0));
+	const optionLViable = !m.trafficVisible || leftForCommits >= minCommitNeed;
+	const cLeft = allocateColumnSections(leftForCommits, [m.commits], { colGap, safetyPx });
+	const rLeft = allocateColumnSections(availHeight, [m.runs, m.prs], { colGap, safetyPx });
+	const hiddenL =
+		Math.max(0, m.runs.count - rLeft.taken.runs) +
+		Math.max(0, m.prs.count - rLeft.taken.prs) +
+		Math.max(0, m.commits.count - cLeft.taken.commits);
+	const usedLeftL = leftFixedWithTraffic + colGap + cLeft.usedH;
+	const usedRightL = rLeft.usedH;
+
+	// Option R : Derniers commits dans la colonne droite
+	const rRight = allocateColumnSections(availHeight, [m.runs, m.prs, m.commits], {
+		colGap,
+		safetyPx
+	});
+	const hiddenR =
+		Math.max(0, m.runs.count - rRight.taken.runs) +
+		Math.max(0, m.prs.count - rRight.taken.prs) +
+		Math.max(0, m.commits.count - rRight.taken.commits);
+	const usedLeftR = leftFixedWithTraffic;
+	const usedRightR = rRight.usedH;
+
+	let commitsOnLeft = defaultOnLeft;
+	if (optionLViable && hiddenL < hiddenR) {
+		commitsOnLeft = true;
+	} else if (hiddenR < hiddenL) {
+		commitsOnLeft = false;
+	} else {
+		// Même nombre d'éléments masqués (souvent 0) : si le déséquilibre entre colonnes est marqué,
+		// déplace Derniers commits vers la colonne la plus courte.
+		const imbL = Math.abs(usedLeftL - usedRightL);
+		const imbR = Math.abs(usedLeftR - usedRightR);
+		const imbDef = defaultOnLeft ? imbL : imbR;
+		const imbAlt = defaultOnLeft ? imbR : imbL;
+		const threshold = Math.max(260, availHeight * 0.25);
+		if (imbDef >= threshold && imbAlt < imbDef - 60) {
+			if (!defaultOnLeft && optionLViable) commitsOnLeft = true;
+			else if (defaultOnLeft) commitsOnLeft = false;
+		}
+	}
+
+	const maxRuns = commitsOnLeft ? rLeft.taken.runs : rRight.taken.runs;
+	const maxPrs = commitsOnLeft ? rLeft.taken.prs : rRight.taken.prs;
+	const maxCommits = commitsOnLeft ? cLeft.taken.commits : rRight.taken.commits;
+	const allShown = commitsOnLeft ? cLeft.allShown && rLeft.allShown : rRight.allShown;
+	const usedLeft = commitsOnLeft ? usedLeftL : usedLeftR;
+	const usedRight = commitsOnLeft ? usedRightL : usedRightR;
+
+	const rowScale = computeComfortScale(availHeight, Math.max(usedLeft, usedRight), allShown);
+	const leftSpare = Math.max(0, availHeight - usedLeft);
+	const actScale =
+		m.showActivity && m.activityH > 0 && allShown && leftSpare > 60
+			? Math.min(1.32, Math.round((1 + leftSpare / (availHeight * 2.2)) * 50) / 50)
+			: 1;
+
+	return {
+		maxRuns,
+		maxPrs,
+		maxCommits,
+		maxTrafficItems,
+		inlineActivity: false,
+		commitsOnLeft,
+		rowScale,
+		actScale
+	};
+}
+
+/**
+ * Repli SSR / hors navigateur (en `rem` proportionnés à `rootPx`) : dans le navigateur, la carte
+ * utilise toujours `planMeasuredLarge` avec les vraies hauteurs DOM.
+ * @param {'narrow' | 'wide'} mode
+ * @param {number} availHeight
  * @param {{
  *   runCount?: number,
  *   prCount?: number,
  *   commitCount?: number,
- *   runHeights?: number[],
- *   prHeights?: number[],
- *   commitHeights?: number[],
  *   showActivity?: boolean,
  *   trafficVisible?: boolean,
  *   trafficQuietNote?: boolean,
  *   commitsOnLeft?: boolean,
  *   bothHidden?: boolean,
- *   colWidth?: number
+ *   rootPx?: number
  * }} [opts]
  */
 export function planLargeCounts(mode, availHeight, opts = {}) {
+	const rem = opts.rootPx ?? 16;
 	const runCount = opts.runCount ?? 15;
 	const prCount = opts.prCount ?? 10;
 	const commitCount = opts.commitCount ?? 15;
 	const showActivity = opts.showActivity ?? !opts.bothHidden;
 	const trafficVisible = opts.trafficVisible ?? false;
 	const trafficQuietNote = opts.trafficQuietNote ?? false;
-	const colWidth = opts.colWidth ?? (mode === 'narrow' ? 820 : 540);
 
-	// Avant la première mesure clientHeight : repli raisonnable, recalculé immédiatement au montage.
-	if (!availHeight || availHeight <= 0) {
-		return {
-			maxRuns: Math.min(runCount, 4),
-			maxPrs: Math.min(prCount, 3),
-			maxCommits: Math.min(commitCount, 4),
-			maxTrafficItems: 3,
-			inlineActivity: false,
-			growActivity: false,
-			growTraffic: false
-		};
-	}
-
-	if (mode === 'narrow') {
-		const narrowRepoH = colWidth < 680 ? 68 : 44;
-		const minRunsH =
-			SEC_HEAD_H +
-			(runCount === 0
-				? EMPTY_STATE_H
-				: (opts.runHeights?.[0] ?? RUN_DEFAULT_H) +
-					(runCount >= 2 ? (opts.runHeights?.[1] ?? RUN_DEFAULT_H) + RUN_GAP : 0));
-		const minPrsH =
-			SEC_HEAD_H + (prCount === 0 ? EMPTY_STATE_H : (opts.prHeights?.[0] ?? PR_DEFAULT_H));
-		const minCommitsH =
-			SEC_HEAD_H +
-			(commitCount === 0 ? EMPTY_STATE_H : (opts.commitHeights?.[0] ?? COMMIT_DEFAULT_H));
-		const minOverviewNeed =
-			narrowRepoH +
-			BLOCK_GAP +
-			ACTIVITY_COMPACT_H +
-			BLOCK_GAP +
-			minRunsH +
-			BLOCK_GAP +
-			minPrsH +
-			BLOCK_GAP +
-			minCommitsH;
-
-		const inlineActivity = Boolean(showActivity && availHeight >= minOverviewNeed);
-		const usedTop = narrowRepoH + BLOCK_GAP + (inlineActivity ? ACTIVITY_COMPACT_H + BLOCK_GAP : 0);
-		const { taken, leftover, allShown } = allocateColumnSections(availHeight - usedTop, [
-			{
-				key: 'runs',
-				count: runCount,
-				heights: opts.runHeights,
-				defaultH: RUN_DEFAULT_H,
-				gap: RUN_GAP
-			},
-			{ key: 'prs', count: prCount, heights: opts.prHeights, defaultH: PR_DEFAULT_H, gap: PR_GAP },
-			{
-				key: 'commits',
-				count: commitCount,
-				heights: opts.commitHeights,
-				defaultH: COMMIT_DEFAULT_H,
-				gap: COMMIT_GAP
-			}
-		]);
-		const trafficItems = Math.max(
-			2,
-			Math.min(4, Math.floor((availHeight - 92 - TRAFFIC_BASE_H) / TRAFFIC_ITEM_H))
-		);
-		return {
-			maxRuns: taken.runs,
-			maxPrs: taken.prs,
-			maxCommits: taken.commits,
-			maxTrafficItems: trafficItems,
-			inlineActivity,
-			growActivity: Boolean(inlineActivity && allShown && leftover >= 36),
-			growTraffic: true
-		};
-	}
-
-	// Mode `wide` (2 colonnes) :
-	// Colonne gauche : Dépôt + Activité? + Trafic? (ou note 403 + Derniers commits si !trafficVisible)
-	// Colonne droite : Actions récentes + Pull Requests ouvertes (+ Derniers commits si trafficVisible)
-	const commitsOnLeft = opts.commitsOnLeft ?? !trafficVisible;
-
-	const repoBlockH = colWidth < 500 ? 104 : 86;
-	const quietNoteH = colWidth < 520 ? 50 : 34;
-	const compactWideActivity = Boolean(showActivity && trafficVisible && availHeight < 480);
-	let leftFixed = repoBlockH;
-	if (showActivity)
-		leftFixed += BLOCK_GAP + (compactWideActivity ? ACTIVITY_COMPACT_H : ACTIVITY_MIN_H);
-	if (trafficQuietNote && !trafficVisible) leftFixed += BLOCK_GAP + quietNoteH;
-
-	let maxCommits = 0;
-	let maxTrafficItems = 3;
-	let growActivity = false;
-	let growTraffic = false;
-
-	if (commitsOnLeft) {
-		const leftForCommits = availHeight - leftFixed - BLOCK_GAP;
-		const leftAlloc = allocateColumnSections(leftForCommits, [
-			{
-				key: 'commits',
-				count: commitCount,
-				heights: opts.commitHeights,
-				defaultH: COMMIT_DEFAULT_H,
-				gap: COMMIT_GAP
-			}
-		]);
-		maxCommits = leftAlloc.taken.commits;
-		growActivity = Boolean(showActivity && leftAlloc.allShown && leftAlloc.leftover >= 24);
-	} else {
-		// Trafic affiché en colonne gauche : calcule combien d'items de top tiennent (0..4) sans jamais rogner.
-		const freeForTraffic = availHeight - leftFixed - BLOCK_GAP;
-		const trafficChartOnlyH = 186;
-		const trafficListsHeaderH = 34;
-		maxTrafficItems =
-			freeForTraffic < trafficChartOnlyH + trafficListsHeaderH + TRAFFIC_ITEM_H
-				? 0
-				: Math.min(
-						4,
-						Math.floor((freeForTraffic - trafficChartOnlyH - trafficListsHeaderH) / TRAFFIC_ITEM_H)
-					);
-		const trafficUsed =
-			trafficChartOnlyH +
-			(maxTrafficItems > 0 ? trafficListsHeaderH + maxTrafficItems * TRAFFIC_ITEM_H : 0);
-		const leftSurplus = freeForTraffic - trafficUsed;
-		growActivity = Boolean(showActivity && leftSurplus >= 36);
-		growTraffic = leftSurplus >= 16;
-	}
-
-	const rightSections = [
-		{
+	return planMeasuredLarge(mode, availHeight, {
+		colGap: 0.75 * rem,
+		repoH: (mode === 'narrow' ? 2.8 : 5.4) * rem,
+		activityH: showActivity ? (mode === 'narrow' ? 10.2 : 10.8) * rem : 0,
+		trafficBaseH: trafficVisible ? 11.6 * rem : 0,
+		trafficListsOverheadH: 2.1 * rem,
+		trafficItemHeights: trafficVisible ? [1.9 * rem, 1.9 * rem, 1.9 * rem, 1.9 * rem] : [],
+		trafficItemGap: 0.36 * rem,
+		trafficQuietNoteH: trafficQuietNote && !trafficVisible ? 2.1 * rem : 0,
+		runs: {
 			key: 'runs',
 			count: runCount,
-			heights: opts.runHeights,
-			defaultH: RUN_DEFAULT_H,
-			gap: RUN_GAP
+			headH: 1.5 * rem,
+			emptyH: 2.25 * rem,
+			heights: new Array(runCount).fill(3.0 * rem),
+			gap: 0.25 * rem
 		},
-		{ key: 'prs', count: prCount, heights: opts.prHeights, defaultH: PR_DEFAULT_H, gap: PR_GAP }
-	];
-	if (!commitsOnLeft) {
-		rightSections.push({
+		prs: {
+			key: 'prs',
+			count: prCount,
+			headH: 1.5 * rem,
+			emptyH: 2.25 * rem,
+			heights: new Array(prCount).fill(3.8 * rem),
+			gap: 0.3 * rem
+		},
+		commits: {
 			key: 'commits',
 			count: commitCount,
-			heights: opts.commitHeights,
-			defaultH: COMMIT_DEFAULT_H,
-			gap: COMMIT_GAP
-		});
-	}
-
-	const rightAlloc = allocateColumnSections(availHeight, rightSections);
-	if (!commitsOnLeft) {
-		maxCommits = rightAlloc.taken.commits;
-	}
-
-	return {
-		maxRuns: rightAlloc.taken.runs,
-		maxPrs: rightAlloc.taken.prs,
-		maxCommits,
-		maxTrafficItems,
-		inlineActivity: false,
-		growActivity,
-		growTraffic
-	};
+			headH: 1.5 * rem,
+			emptyH: 2.25 * rem,
+			heights: new Array(commitCount).fill(3.0 * rem),
+			gap: 0.2 * rem
+		},
+		showActivity,
+		trafficVisible,
+		trafficQuietNote,
+		defaultCommitsOnLeft: opts.commitsOnLeft
+	});
 }
 
 /**

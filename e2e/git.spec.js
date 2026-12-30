@@ -544,8 +544,50 @@ async function auditGitCard(page) {
 		const panelOverflowX = panel.scrollWidth - panel.clientWidth;
 		const panelOverflowY = panel.scrollHeight - panel.clientHeight;
 		let colOverflowY = 0;
+		/** @type {string[]} */
+		const wastedPlusN = [];
 		for (const col of panel.querySelectorAll('.col-left, .col-right, .col-narrow')) {
-			colOverflowY = Math.max(colOverflowY, col.scrollHeight - col.clientHeight);
+			const cOver = col.scrollHeight - col.clientHeight;
+			colOverflowY = Math.max(colOverflowY, cOver);
+
+			// Vrai contrôle « +N » : si une section de cette colonne affiche « +N », l'espace libre
+			// sous le dernier contenu doit être inférieur à une ligne (ligne la plus basse + marge).
+			const colRect = col.getBoundingClientRect();
+			const kids = [...col.children].filter((el) => el.getBoundingClientRect().height > 0);
+			const lastKid = kids[kids.length - 1];
+			const freeSpace = lastKid ? colRect.bottom - lastKid.getBoundingClientRect().bottom : 0;
+			for (const sec of col.querySelectorAll('[data-sec]')) {
+				const metaText = sec.querySelector('.sec-head .meta')?.textContent ?? '';
+				const m = metaText.match(/\+\d+\s+(?:action|PR|commit)/i);
+				if (!m) continue;
+				const list = sec.querySelector('ul');
+				const items = list ? [...list.querySelectorAll(':scope > li')] : [];
+				const lastRow = items[items.length - 1];
+				if (!lastRow) continue;
+				const rowH = lastRow.getBoundingClientRect().height;
+				const maxRowH = Math.max(...items.map((el) => el.getBoundingClientRect().height));
+				const gap = list ? parseFloat(getComputedStyle(list).rowGap) || 0 : 0;
+				const lineNeed = Math.max(rowH, maxRowH) + gap;
+				if (freeSpace >= lineNeed + 2) {
+					wastedPlusN.push(
+						`${col.className}/${sec.getAttribute('data-sec')} (${m[0]}): free=${Math.round(freeSpace)}px >= line=${Math.round(lineNeed)}px (last=${Math.round(rowH)}px, max=${Math.round(maxRowH)}px)`
+					);
+				}
+			}
+		}
+
+		// Vérifie que le cadre ACTIVITÉ suit sa matrice (aucun grand vide interne mort).
+		let activityInnerVoid = 0;
+		const actBox = panel.querySelector('.activity-matrix');
+		const actWrap = actBox?.querySelector('.matrix-wrap');
+		const actFoot = actBox?.querySelector('.matrix-foot');
+		if (actBox && actWrap && actFoot) {
+			activityInnerVoid = Math.round(
+				Math.max(
+					0,
+					actFoot.getBoundingClientRect().top - actWrap.getBoundingClientRect().bottom - 20
+				)
+			);
 		}
 		const hasCompactMention = (panel.textContent ?? '').includes('Vue compacte');
 
@@ -611,6 +653,9 @@ async function auditGitCard(page) {
 			docOverflowX,
 			panelOverflowX,
 			panelOverflowY: Math.max(panelOverflowY, colOverflowY),
+			colOverflowY,
+			wastedPlusN,
+			activityInnerVoid,
 			hasCompactMention,
 			overlaps
 		};
@@ -1242,7 +1287,7 @@ test('point 15 : au doigt (pointer: coarse), bouton +N et lignes condensées >= 
 test('lot 4 : cas réel (1 dépôt, sans jeton, 10 actions identiques, 0 PR, pré-version), hauteurs 500/700/940/1300 et Pages vues', async ({
 	page
 }) => {
-	test.setTimeout(90_000);
+	test.setTimeout(180_000);
 	// 1. Alignement « Pages vues » vs « Origines » (point 7) sur holo-relay (3 origines, 2 pages vues)
 	await setConfig({
 		title: 'GIT//LOT4',
@@ -1340,12 +1385,28 @@ test('lot 4 : cas réel (1 dépôt, sans jeton, 10 actions identiques, 0 PR, pr�
 		expect(audit.overlaps, `${w}×${h} overlaps`).toEqual([]);
 	}
 
-	// 3. Matrice hauteurs 500, 700, 940 et 1300 px × 0, 1 et 5 PR : jamais débordement ni texte coupé ni +N avec une ligne libre
-	for (const [slug, prLabel] of /** @type {const} */ ([
-		['nova/pre-dock', '0 PR'],
-		['nova/pulse-agent', '1 PR'],
-		['nova/five-prs', '5 PR']
-	])) {
+	// 3. Matrice complète (carte-git-code-6) : 7 tailles (racines 14 / 16 / 19,2 / 28,8 px) × 4 dépôts × avec et sans trafic
+	// Vérifie : débordement <= 2 px par colonne, zéro « +N » avec une ligne libre, zéro vide mort dans ACTIVITÉ, zéro chevauchement.
+	const sizes = /** @type {const} */ ([
+		[850, 940],
+		[1040, 940],
+		[1200, 700],
+		[1200, 1300],
+		[1460, 880],
+		[2560, 1440],
+		[3840, 2160]
+	]);
+	const repoCases = /** @type {const} */ ([
+		['nova/holo-relay', true],
+		['nova/holo-relay', false],
+		['nova/pre-dock', false],
+		['nova/pulse-agent', true],
+		['nova/pulse-agent', false],
+		['nova/five-prs', true],
+		['nova/five-prs', false]
+	]);
+
+	for (const [slug, withTraffic] of repoCases) {
 		await setConfig({
 			title: 'GIT//MATRIX',
 			locale: 'fr-FR',
@@ -1353,20 +1414,33 @@ test('lot 4 : cas réel (1 dépôt, sans jeton, 10 actions identiques, 0 PR, pr�
 			providers: {
 				github: { repos: [slug], key: '${GITHUB_TOKEN}', severity: 'warning' }
 			},
-			layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+			layouts: {
+				desktop: {
+					columns: ['1fr'],
+					widgets: [
+						{
+							type: 'git',
+							col: 1,
+							...(withTraffic ? {} : { options: { hide: ['traffic'] } })
+						}
+					]
+				},
+				desks: []
+			}
 		});
-		for (const h of [500, 700, 940, 1300]) {
-			await page.setViewportSize({ width: 1200, height: Math.max(h + 120, 620) });
+		for (const [w, h] of sizes) {
+			const tag = `${slug} (${withTraffic ? 'avec trafic' : 'sans trafic'}) @ ${w}×${h}`;
+			await page.setViewportSize({ width: w, height: h });
 			await page.goto(`${baseUrl}/`);
 			await expect(page.locator('.git-panel .repo-full')).toBeVisible();
-			await page.locator('.git-panel').evaluate((el, targetH) => {
-				/** @type {HTMLElement} */ (el).style.height = `${targetH}px`;
-			}, h);
-			await page.waitForTimeout(200);
+			await page.waitForTimeout(180);
 			const audit = await auditGitCard(page);
-			expect(audit.panelOverflowX, `${prLabel} @ ${h}px overflowX`).toBeLessThanOrEqual(2);
-			expect(audit.panelOverflowY, `${prLabel} @ ${h}px overflowY`).toBeLessThanOrEqual(2);
-			expect(audit.overlaps, `${prLabel} @ ${h}px overlaps`).toEqual([]);
+			expect(audit.panelOverflowX, `${tag} overflowX`).toBeLessThanOrEqual(2);
+			expect(audit.colOverflowY, `${tag} colOverflowY`).toBeLessThanOrEqual(2);
+			expect(audit.panelOverflowY, `${tag} panelOverflowY`).toBeLessThanOrEqual(2);
+			expect(audit.wastedPlusN, `${tag} +N avec ligne libre`).toEqual([]);
+			expect(audit.activityInnerVoid, `${tag} vide interne ACTIVITÉ`).toBeLessThanOrEqual(24);
+			expect(audit.overlaps, `${tag} overlaps`).toEqual([]);
 		}
 	}
 });

@@ -1,5 +1,5 @@
 <script>
-	import { getContext } from 'svelte';
+	import { flushSync, getContext } from 'svelte';
 	import { marquee } from '#lib/fx/marquee.js';
 	import { t } from '#lib/i18n/t.js';
 	import { repoNeedsAction, safeGitHubHref } from '#lib/providers/git.js';
@@ -12,15 +12,15 @@
 	import ActivityMatrix from './ActivityMatrix.svelte';
 	import TrafficView from './TrafficView.svelte';
 	import {
-		estimateCommitHeights,
-		estimatePrHeights,
-		estimateRunHeights,
+		buildSmallOverflow,
 		fmtInt,
 		formatRunDuration,
 		gitCardMode,
 		overflowDetail,
 		planLargeCounts,
+		planMeasuredLarge,
 		planSmallRows,
+		planSmallRowsMeasured,
 		shortAge,
 		sortGitRepos
 	} from './layout.js';
@@ -114,23 +114,66 @@
 		}
 	}
 
-	// Taille réelle de la carte (largeur ET hauteur) + mesure exacte de la grille + détection du pointeur tactile
+	// Taille réelle de la carte (largeur ET hauteur), taille racine `rem`, polices chargées et pointeur tactile
 	let hostWidth = $state(0);
 	let hostHeight = $state(0);
 	let gridHeight = $state(0);
 	let gridWidth = $state(0);
 	let smallListHeight = $state(0);
 	let smallListWidth = $state(0);
+	let rootFontPx = $state(16);
+	let fontsTick = $state(0);
 	let isCoarse = $state(false);
+	/** @type {HTMLElement | undefined} */
+	let largeGridEl = $state();
+	/** @type {HTMLElement | undefined} */
+	let smallWrapEl = $state();
+	/** @type {HTMLElement | undefined} */
+	let smallListEl = $state();
+
 	$effect(() => {
-		if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-		const mq = window.matchMedia('(pointer: coarse)');
-		const update = () => {
-			isCoarse = mq.matches;
+		if (typeof window === 'undefined') return;
+		const readRoot = () => {
+			const px = parseFloat(getComputedStyle(document.documentElement).fontSize);
+			if (Number.isFinite(px) && px > 0) rootFontPx = Math.round(px * 100) / 100;
 		};
-		update();
-		mq.addEventListener?.('change', update);
-		return () => mq.removeEventListener?.('change', update);
+		readRoot();
+
+		const mq =
+			typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: coarse)') : null;
+		const updateCoarse = () => {
+			if (mq) isCoarse = mq.matches;
+		};
+		updateCoarse();
+		mq?.addEventListener?.('change', updateCoarse);
+
+		const onResize = () => readRoot();
+		window.addEventListener('resize', onResize, { passive: true });
+
+		// Détecte un changement de `--ui-scale` ou de classe sur `<html>`
+		const mo = new MutationObserver(readRoot);
+		mo.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['style', 'class']
+		});
+
+		// Recalcule dès que les polices (Rajdhani / JetBrains Mono) finissent de charger
+		let alive = true;
+		const bumpFonts = () => {
+			if (!alive) return;
+			readRoot();
+			fontsTick += 1;
+		};
+		document.fonts?.ready?.then(bumpFonts);
+		document.fonts?.addEventListener?.('loadingdone', bumpFonts);
+
+		return () => {
+			alive = false;
+			mq?.removeEventListener?.('change', updateCoarse);
+			window.removeEventListener('resize', onResize);
+			mo.disconnect();
+			document.fonts?.removeEventListener?.('loadingdone', bumpFonts);
+		};
 	});
 
 	const mode = $derived(gitCardMode(hostWidth, hostHeight));
@@ -163,12 +206,10 @@
 		showTrafficPref && (trafficStatus === 'forbidden' || trafficStatus === 'unavailable')
 	);
 	const bothHidden = $derived(!showActivity && !showTrafficPref);
-	// Point 5 : DÉPÔT puis ACTIVITÉ en haut à gauche ; sans trafic, Derniers commits passe en colonne gauche sous l'activité.
-	const commitsOnLeft = $derived(mode === 'wide' && !trafficVisible);
 	// Activité seule (trafic masqué, hors LAN ou sans droit Administration) -> 26 semaines au lieu de 12 !
 	const activityWeeks = $derived(/** @type {12 | 26} */ (trafficVisible ? 12 : 26));
 
-	// Tri des actions (échecs de main puis autres échecs d'abord) avant le calcul exact des hauteurs de lignes.
+	// Tri des actions (échecs de main puis autres échecs d'abord) avant mesure et affichage.
 	const orderedRuns = $derived.by(() => {
 		const list = activeRepo?.runs ?? [];
 		return [...list].sort((a, b) => {
@@ -178,32 +219,468 @@
 		});
 	});
 
-	// Planification de la petite carte (hauteur réelle + cible tactile 44 px au doigt) et calcul par colonne de la grande carte
-	const smallPlan = $derived(
-		planSmallRows(repos, smallListHeight, smallListWidth || hostWidth, { coarse: isCoarse })
-	);
 	const effectiveGridHeight = $derived(gridHeight || Math.max(0, hostHeight - 92));
-	const effectiveColWidth = $derived(
-		mode === 'narrow'
-			? gridWidth || Math.max(520, hostWidth - 36)
-			: Math.max(360, ((gridWidth || Math.max(960, hostWidth - 36)) - 14) / 2)
+
+	// Repli SSR (en rem proportionnés à rootFontPx) avant la première mesure DOM synchrone.
+	const fallbackSmallPlan = $derived(
+		planSmallRows(repos, smallListHeight, smallListWidth || hostWidth, {
+			coarse: isCoarse,
+			rootPx: rootFontPx
+		})
 	);
-	const largeCounts = $derived(
+	const fallbackLargeCounts = $derived(
 		planLargeCounts(mode === 'narrow' ? 'narrow' : 'wide', effectiveGridHeight, {
 			runCount: orderedRuns.length,
 			prCount: activeRepo?.prs?.length ?? 0,
 			commitCount: activeRepo?.commits?.length ?? 0,
-			runHeights: estimateRunHeights(orderedRuns, effectiveColWidth),
-			prHeights: estimatePrHeights(activeRepo?.prs ?? [], effectiveColWidth),
-			commitHeights: estimateCommitHeights(activeRepo?.commits ?? [], effectiveColWidth),
 			showActivity,
 			trafficVisible,
 			trafficQuietNote,
-			commitsOnLeft,
+			commitsOnLeft: mode === 'wide' && !trafficVisible,
 			bothHidden,
-			colWidth: effectiveColWidth
+			rootPx: rootFontPx
 		})
 	);
+
+	// État ajusté sur les VRAIES hauteurs DOM mesurées (aucune constante px fixe dans le navigateur).
+	let isMeasuring = $state(false);
+	let fittedSmall = $state(
+		/** @type {{ rows: import('./layout.js').SmallRowPlan[], overflow: import('./layout.js').SmallOverflow | null } | null} */ (
+			null
+		)
+	);
+	let fittedLarge = $state(
+		/** @type {{
+		 *   maxRuns: number,
+		 *   maxPrs: number,
+		 *   maxCommits: number,
+		 *   maxTrafficItems: number,
+		 *   inlineActivity: boolean,
+		 *   commitsOnLeft: boolean,
+		 *   rowScale: number,
+		 *   actScale: number
+		 * } | null} */ (null)
+	);
+
+	const smallPlan = $derived(fittedSmall ?? fallbackSmallPlan);
+	const largeCounts = $derived(fittedLarge ?? fallbackLargeCounts);
+	const commitsOnLeft = $derived(mode === 'wide' && largeCounts.commitsOnLeft);
+
+	// Clé déterministe des entrées géométriques et de contenu : évite toute boucle de recalcul.
+	const fitKey = $derived.by(() => {
+		const repoKey =
+			mode === 'small'
+				? repos
+						.map(
+							(r) =>
+								`${r.id}:${r.mainCi}:${r.conflictCount}:${r.reviewCount}:${r.commits[0]?.sha ?? ''}`
+						)
+						.join('|')
+				: `${activeRepo?.id ?? ''}:${orderedRuns.length}:${activeRepo?.prs?.length ?? 0}:${activeRepo?.commits?.length ?? 0}:${activeRepo?.runs.map((r) => r.title?.length ?? 0).join(',') ?? ''}:${activeRepo?.prs.map((p) => p.title.length).join(',') ?? ''}:${activeRepo?.commits.map((c) => c.message.length).join(',') ?? ''}:${activeRepo?.traffic?.referrers?.length ?? 0}:${activeRepo?.traffic?.paths?.length ?? 0}`;
+		return [
+			mode,
+			narrowTab,
+			Math.round(hostWidth),
+			Math.round(hostHeight),
+			Math.round(gridWidth),
+			Math.round(gridHeight),
+			Math.round(smallListWidth),
+			Math.round(smallListHeight),
+			rootFontPx,
+			fontsTick,
+			isCoarse ? 1 : 0,
+			showActivity ? 1 : 0,
+			trafficVisible ? 1 : 0,
+			trafficQuietNote ? 1 : 0,
+			repoKey
+		].join('#');
+	});
+
+	let lastFitKey = '';
+	let fitQueued = false;
+	let isFitting = false;
+	let lastNarrowInlineActivity = false;
+
+	/**
+	 * Mesure les hauteurs réelles d'une section (`runs`, `prs`, `commits`) dans le DOM courant.
+	 * @param {HTMLElement} root
+	 * @param {'runs' | 'prs' | 'commits'} key
+	 * @param {number} count
+	 * @returns {import('./layout.js').MeasuredSection}
+	 */
+	function measureSection(root, key, count) {
+		const block = /** @type {HTMLElement | null} */ (root.querySelector(`[data-sec="${key}"]`));
+		if (!block) return { key, count, headH: 0, emptyH: 0, heights: [], gap: 0 };
+		const headH = block.querySelector('.sec-head')?.getBoundingClientRect().height ?? 0;
+		const blockGap = parseFloat(getComputedStyle(block).rowGap) || 0;
+		const emptyH = block.querySelector('.empty-state')?.getBoundingClientRect().height ?? 0;
+		const list = /** @type {HTMLElement | null} */ (block.querySelector('ul'));
+		const gap = list ? parseFloat(getComputedStyle(list).rowGap) || 0 : 0;
+		const heights = list
+			? [...list.querySelectorAll(':scope > li')].map((el) => el.getBoundingClientRect().height)
+			: [];
+		return {
+			key,
+			count,
+			headH: headH + (count > 0 || emptyH > 0 ? blockGap : 0),
+			emptyH,
+			heights,
+			gap
+		};
+	}
+
+	/**
+	 * Mesure les hauteurs réelles du bloc Trafic dans le DOM courant (base + entête + lignes top).
+	 * @param {HTMLElement} root
+	 */
+	function measureTraffic(root) {
+		const socle = /** @type {HTMLElement | null} */ (root.querySelector('.traffic-socle'));
+		if (!socle) {
+			return {
+				trafficBaseH: 0,
+				trafficListsOverheadH: 0,
+				trafficItemHeights: /** @type {number[]} */ ([]),
+				trafficItemGap: 0
+			};
+		}
+		const socleH = socle.getBoundingClientRect().height;
+		const box = /** @type {HTMLElement | null} */ (socle.querySelector('.traffic-box'));
+		const boxGap = box ? parseFloat(getComputedStyle(box).rowGap) || 0 : 0;
+		const lists = /** @type {HTMLElement | null} */ (socle.querySelector('.traffic-lists'));
+		if (!lists) {
+			return {
+				trafficBaseH: socleH,
+				trafficListsOverheadH: 0,
+				trafficItemHeights: [],
+				trafficItemGap: 0
+			};
+		}
+		const listsH = lists.getBoundingClientRect().height;
+		const trafficBaseH = Math.max(0, socleH - listsH - boxGap);
+		const subCols = [...lists.querySelectorAll(':scope > div')];
+		const firstList = subCols[0]?.querySelector('.tr-items');
+		const trafficItemGap = firstList ? parseFloat(getComputedStyle(firstList).rowGap) || 0 : 0;
+		const maxRows = Math.max(0, ...subCols.map((c) => c.querySelectorAll('.tr-item').length));
+		const trafficItemHeights = Array.from({ length: maxRows }, (_, i) =>
+			Math.max(
+				0,
+				...subCols.map(
+					(c) => c.querySelectorAll('.tr-item')[i]?.getBoundingClientRect().height ?? 0
+				)
+			)
+		);
+		const itemsSum =
+			trafficItemHeights.reduce((s, h) => s + h, 0) + Math.max(0, maxRows - 1) * trafficItemGap;
+		const trafficListsOverheadH = Math.max(0, listsH - itemsSum) + boxGap;
+		return { trafficBaseH, trafficListsOverheadH, trafficItemHeights, trafficItemGap };
+	}
+
+	/** Ajuste la petite carte sur les vraies hauteurs DOM (avant peinture : zéro clignotement). */
+	function fitSmallDom() {
+		if (!smallWrapEl || !smallListEl || !repos.length) return;
+		const availH = smallWrapEl.clientHeight;
+		if (availH <= 0) return;
+		const gap = parseFloat(getComputedStyle(smallListEl).rowGap) || 0;
+
+		// Passe 1 : essai tout en entier (`full`)
+		fittedSmall = {
+			rows: repos.map((repo) => ({ repo, density: 'full' })),
+			overflow: null
+		};
+		flushSync();
+		const fullHeights = [...smallListEl.querySelectorAll(':scope > .small-row')].map(
+			(el) => el.getBoundingClientRect().height
+		);
+		if (smallListEl.scrollHeight <= availH + 1) return;
+
+		// Passe 2 : mesure exacte de chaque ligne compacte et du bouton `+N`
+		fittedSmall = {
+			rows: repos.map((repo) => ({ repo, density: 'compact' })),
+			overflow: buildSmallOverflow([repos[repos.length - 1]])
+		};
+		flushSync();
+		const compactHeights = [...smallListEl.querySelectorAll(':scope > .small-row')].map(
+			(el) => el.getBoundingClientRect().height
+		);
+		const moreH =
+			smallListEl.querySelector('.small-more-btn')?.getBoundingClientRect().height ?? 44;
+
+		let plan = planSmallRowsMeasured(repos, availH, {
+			fullHeights,
+			compactHeights,
+			moreH,
+			gap,
+			safetyPx: 1
+		});
+		fittedSmall = plan;
+		flushSync();
+
+		// Garde-fou final : retire si une ligne dépasse encore de > 2 px
+		for (let step = 0; step < repos.length && smallListEl.scrollHeight > availH + 2; step += 1) {
+			const fullIdx = plan.rows.findLastIndex((r) => r.density === 'full');
+			if (fullIdx >= 0) {
+				plan = {
+					...plan,
+					rows: plan.rows.map((r, i) => (i === fullIdx ? { ...r, density: 'compact' } : r))
+				};
+			} else if (plan.rows.length > 1) {
+				const kept = plan.rows.slice(0, -1);
+				const hiddenList = repos.slice(kept.length);
+				plan = { rows: kept, overflow: buildSmallOverflow(hiddenList) };
+			} else {
+				break;
+			}
+			fittedSmall = plan;
+			flushSync();
+		}
+	}
+
+	/** Ajuste la grande carte (étroite ou large) sur les vraies hauteurs DOM (avant peinture). */
+	function fitLargeDom() {
+		if (!largeGridEl || !activeRepo) return;
+		const availH = largeGridEl.clientHeight;
+		if (availH <= 0) return;
+
+		const runTotal = orderedRuns.length;
+		const prTotal = activeRepo.prs.length;
+		const commitTotal = activeRepo.commits.length;
+		const maxTrafficAvail = Math.min(
+			4,
+			Math.max(activeRepo.traffic?.referrers?.length ?? 0, activeRepo.traffic?.paths?.length ?? 0)
+		);
+
+		// En mode étroit sur l'onglet 2 (Trafic / Activité), on conserve `inlineActivity` calculé sur l'APERÇU
+		// et on ajuste uniquement `maxTrafficItems` pour que la colonne tienne sans déborder.
+		if (mode === 'narrow' && narrowTab === 'details') {
+			isMeasuring = true;
+			fittedLarge = {
+				...(fittedLarge ?? fallbackLargeCounts),
+				inlineActivity: lastNarrowInlineActivity,
+				maxTrafficItems: maxTrafficAvail,
+				rowScale: 1,
+				actScale: 1
+			};
+			flushSync();
+			const col = /** @type {HTMLElement | null} */ (largeGridEl.querySelector('.col-narrow'));
+			const colGap = col ? parseFloat(getComputedStyle(col).rowGap) || 0 : 0;
+			const repoH = largeGridEl.querySelector('.repo-block')?.getBoundingClientRect().height ?? 0;
+			const actH =
+				largeGridEl.querySelector('.activity-matrix')?.getBoundingClientRect().height ?? 0;
+			const tr = measureTraffic(largeGridEl);
+			let bestItems = maxTrafficAvail;
+			const fixedTop = repoH + (actH > 0 ? colGap + actH : 0) + colGap;
+			for (let k = maxTrafficAvail; k >= 0; k -= 1) {
+				const itemsH =
+					k > 0
+						? tr.trafficListsOverheadH +
+							tr.trafficItemHeights.slice(0, k).reduce((s, h) => s + h, 0) +
+							Math.max(0, k - 1) * tr.trafficItemGap
+						: 0;
+				if (fixedTop + tr.trafficBaseH + itemsH <= availH - 1) {
+					bestItems = k;
+					break;
+				}
+				bestItems = k;
+			}
+			isMeasuring = false;
+			fittedLarge = {
+				...(fittedLarge ?? fallbackLargeCounts),
+				inlineActivity: lastNarrowInlineActivity,
+				maxTrafficItems: bestItems,
+				rowScale: 1,
+				actScale: 1
+			};
+			flushSync();
+			if (col) {
+				while (col.scrollHeight > col.clientHeight + 2 && fittedLarge.maxTrafficItems > 0) {
+					fittedLarge = { ...fittedLarge, maxTrafficItems: fittedLarge.maxTrafficItems - 1 };
+					flushSync();
+				}
+			}
+			return;
+		}
+
+		/** @param {boolean} trialCommitsOnLeft */
+		const measureWith = (trialCommitsOnLeft) => {
+			isMeasuring = true;
+			fittedLarge = {
+				maxRuns: runTotal,
+				maxPrs: prTotal,
+				maxCommits: commitTotal,
+				maxTrafficItems: maxTrafficAvail,
+				inlineActivity: mode === 'narrow' ? showActivity : false,
+				commitsOnLeft: mode === 'wide' ? trialCommitsOnLeft : false,
+				rowScale: 1,
+				actScale: 1
+			};
+			flushSync();
+
+			const col = /** @type {HTMLElement | null} */ (
+				largeGridEl?.querySelector(mode === 'narrow' ? '.col-narrow' : '.col-right')
+			);
+			const colGap = col ? parseFloat(getComputedStyle(col).rowGap) || 0 : 0;
+			const repoH = largeGridEl?.querySelector('.repo-block')?.getBoundingClientRect().height ?? 0;
+			const activityH =
+				largeGridEl?.querySelector('.activity-matrix')?.getBoundingClientRect().height ?? 0;
+			const trafficQuietNoteH =
+				largeGridEl?.querySelector('.traffic-quiet-note')?.getBoundingClientRect().height ?? 0;
+			const tr =
+				trafficVisible && largeGridEl
+					? measureTraffic(largeGridEl)
+					: {
+							trafficBaseH: 0,
+							trafficListsOverheadH: 0,
+							trafficItemHeights: /** @type {number[]} */ ([]),
+							trafficItemGap: 0
+						};
+
+			return {
+				colGap,
+				repoH,
+				activityH,
+				...tr,
+				trafficQuietNoteH,
+				runs: measureSection(/** @type {HTMLElement} */ (largeGridEl), 'runs', runTotal),
+				prs: measureSection(/** @type {HTMLElement} */ (largeGridEl), 'prs', prTotal),
+				commits: measureSection(/** @type {HTMLElement} */ (largeGridEl), 'commits', commitTotal),
+				showActivity,
+				trafficVisible,
+				trafficQuietNote,
+				defaultCommitsOnLeft: mode === 'wide' && !trafficVisible,
+				safetyPx: 1
+			};
+		};
+
+		const defaultOnLeft = mode === 'wide' && !trafficVisible;
+		let metrics = measureWith(defaultOnLeft);
+		let plan = planMeasuredLarge(mode === 'narrow' ? 'narrow' : 'wide', availH, metrics);
+
+		// Si Derniers commits change de colonne en mode large (largeurs 1fr vs 1.12fr différentes),
+		// on remesure une fois dans sa colonne cible pour des hauteurs de lignes exactes au pixel près.
+		if (mode === 'wide' && plan.commitsOnLeft !== defaultOnLeft) {
+			metrics = measureWith(plan.commitsOnLeft);
+			plan = planMeasuredLarge('wide', availH, metrics);
+		}
+
+		if (mode === 'narrow') lastNarrowInlineActivity = plan.inlineActivity;
+
+		isMeasuring = false;
+		let curPlan = plan;
+		fittedLarge = curPlan;
+		flushSync();
+
+		const cols = () =>
+			/** @type {HTMLElement[]} */ ([
+				...(largeGridEl?.querySelectorAll('.col-left, .col-right, .col-narrow') ?? [])
+			]);
+
+		// 1. Si l'agrandissement de confort fait déborder une colonne, on revient immédiatement à l'échelle 1.
+		if (
+			(curPlan.rowScale > 1 || curPlan.actScale > 1) &&
+			cols().some((c) => c.scrollHeight > c.clientHeight + 2)
+		) {
+			curPlan = { ...curPlan, rowScale: 1, actScale: 1 };
+			fittedLarge = curPlan;
+			flushSync();
+		}
+
+		// 2. Garde-fou descendant : retire 1 ligne tant qu'une colonne dépasse de > 2 px.
+		for (let step = 0; step < 12; step += 1) {
+			const overCol = cols().find((c) => c.scrollHeight > c.clientHeight + 2);
+			if (!overCol) break;
+			if (overCol.classList.contains('col-left')) {
+				if (curPlan.commitsOnLeft && curPlan.maxCommits > 1) {
+					curPlan = { ...curPlan, maxCommits: curPlan.maxCommits - 1 };
+				} else if (trafficVisible && curPlan.maxTrafficItems > 0) {
+					curPlan = { ...curPlan, maxTrafficItems: curPlan.maxTrafficItems - 1 };
+				} else if (curPlan.commitsOnLeft && curPlan.maxCommits > 0) {
+					curPlan = { ...curPlan, maxCommits: 0 };
+				} else {
+					break;
+				}
+			} else {
+				/** @type {{ k: 'maxRuns' | 'maxPrs' | 'maxCommits', n: number }[]} */
+				const candidates = [
+					{ k: 'maxRuns', n: curPlan.maxRuns },
+					{ k: 'maxPrs', n: curPlan.maxPrs }
+				];
+				if (!curPlan.commitsOnLeft) {
+					candidates.push({ k: 'maxCommits', n: curPlan.maxCommits });
+				}
+				candidates.sort((a, b) => b.n - a.n);
+				if (candidates[0].n > 1) {
+					curPlan = { ...curPlan, [candidates[0].k]: candidates[0].n - 1 };
+				} else {
+					break;
+				}
+			}
+			fittedLarge = curPlan;
+			flushSync();
+		}
+
+		// 3. Garde-fou ascendant : si une section affiche encore `+N` et qu'une ligne supplémentaire
+		// tient réellement dans la colonne sans dépasser de > 2 px, on l'ajoute.
+		/** @type {Set<string>} */
+		const exhausted = new Set();
+		for (let step = 0; step < 10; step += 1) {
+			let added = false;
+			for (const col of cols()) {
+				const isLeft = col.classList.contains('col-left');
+				/** @type {{ key: 'maxRuns' | 'maxPrs' | 'maxCommits', total: number }[]} */
+				const secs = [];
+				if (isLeft) {
+					if (curPlan.commitsOnLeft) secs.push({ key: 'maxCommits', total: commitTotal });
+				} else {
+					secs.push({ key: 'maxRuns', total: runTotal });
+					secs.push({ key: 'maxPrs', total: prTotal });
+					if (!curPlan.commitsOnLeft) secs.push({ key: 'maxCommits', total: commitTotal });
+				}
+				for (const sec of secs) {
+					if (exhausted.has(sec.key) || curPlan[sec.key] >= sec.total) continue;
+					const prev = curPlan;
+					curPlan = { ...curPlan, [sec.key]: curPlan[sec.key] + 1 };
+					fittedLarge = curPlan;
+					flushSync();
+					if (col.scrollHeight <= col.clientHeight + 2) {
+						added = true;
+					} else {
+						curPlan = prev;
+						fittedLarge = curPlan;
+						flushSync();
+						exhausted.add(sec.key);
+					}
+				}
+			}
+			if (!added) break;
+		}
+	}
+
+	function runFit() {
+		fitQueued = false;
+		if (isFitting || typeof window === 'undefined') return;
+		const key = fitKey;
+		if (key === lastFitKey) return;
+		isFitting = true;
+		try {
+			if (mode === 'small') {
+				fitSmallDom();
+			} else {
+				fitLargeDom();
+			}
+			lastFitKey = key;
+		} finally {
+			isMeasuring = false;
+			isFitting = false;
+		}
+	}
+
+	$effect(() => {
+		// Lit `fitKey` pour re-planifier dès qu'une taille, la racine `rem`, les polices ou les données changent.
+		void fitKey;
+		if (typeof window === 'undefined' || isFitting || fitQueued) return;
+		fitQueued = true;
+		queueMicrotask(runFit);
+	});
 
 	// En mode étroit, le 2e onglet ne s'affiche que s'il reste un bloc hors APERÇU (Trafic, note 403 ou Activité si hauteur serrée).
 	const hasNarrowDetailsTab = $derived(
@@ -438,8 +915,13 @@
 			</div>
 		{:else if mode === 'small'}
 			<!-- ==================== PETITE CARTE (largeur < 560 px ou hauteur < 420 px) ==================== -->
-			<div class="small-wrap" bind:clientHeight={smallListHeight} bind:clientWidth={smallListWidth}>
-				<ul class="small-list">
+			<div
+				class="small-wrap"
+				bind:this={smallWrapEl}
+				bind:clientHeight={smallListHeight}
+				bind:clientWidth={smallListWidth}
+			>
+				<ul class="small-list" bind:this={smallListEl}>
 					{#each smallPlan.rows as item (item.repo.id)}
 						{@const r = item.repo}
 						{@const latest = r.commits[0]}
@@ -769,18 +1251,18 @@
 				<p class="traffic-quiet-note m-0 font-mono">
 					{#if activeRepo.traffic?.noToken}
 						{t(
-							'Trafic 14 j masqué · exige un jeton avec le droit facultatif « Administration : read ».'
+							'Trafic 14 j masqué · exige un jeton avec le droit facultatif «\u00a0Administration\u00a0: read\u00a0».'
 						)}
 					{:else}
 						{t(
-							'Trafic 14 j masqué · droit facultatif « Administration : read » absent sur ce dépôt.'
+							'Trafic 14 j masqué · droit facultatif «\u00a0Administration\u00a0: read\u00a0» absent sur ce dépôt.'
 						)}
 					{/if}
 				</p>
 			{/snippet}
 
 			{#snippet commitsBlock()}
-				<div class="block">
+				<div class="block" data-sec="commits">
 					<div class="sec-head">
 						<b>{t('Derniers commits')}</b>
 						<span class="rule"></span>
@@ -855,6 +1337,8 @@
 				class="large-grid"
 				class:is-narrow={mode === 'narrow'}
 				data-narrow-tab={mode === 'narrow' ? narrowTab : 'all'}
+				style:--git-scale={largeCounts.rowScale}
+				bind:this={largeGridEl}
 				bind:clientHeight={gridHeight}
 				bind:clientWidth={gridWidth}
 			>
@@ -868,12 +1352,16 @@
 								activity={activeRepo.activity}
 								weeks={activityWeeks}
 								compact={trafficVisible && effectiveGridHeight > 0 && effectiveGridHeight < 480}
-								grow={largeCounts.growActivity}
+								scale={largeCounts.actScale}
 							/>
 						{/if}
 
 						{#if trafficVisible && activeRepo.traffic}
-							<TrafficView traffic={activeRepo.traffic} maxItems={largeCounts.maxTrafficItems} />
+							<TrafficView
+								traffic={activeRepo.traffic}
+								maxItems={largeCounts.maxTrafficItems}
+								allowGrow={!isMeasuring && !commitsOnLeft}
+							/>
 						{:else if trafficQuietNote}
 							{@render trafficQuietBlock()}
 						{/if}
@@ -886,7 +1374,7 @@
 					<!-- COLONNE DROITE : Actions récentes -> Pull Requests ouvertes -> (Derniers commits si Trafic à gauche) -->
 					<div class="col-right">
 						<!-- 1. ACTIONS RÉCENTES -->
-						<div class="block">
+						<div class="block" data-sec="runs">
 							<div class="sec-head">
 								<b>{t('Actions récentes')}</b>
 								<span class="rule"></span>
@@ -987,7 +1475,7 @@
 						</div>
 
 						<!-- 2. PULL REQUESTS OUVERTES -->
-						<div class="block">
+						<div class="block" data-sec="prs">
 							<div class="sec-head">
 								<b>{t('Pull Requests ouvertes')}</b>
 								<span class="rule"></span>
@@ -1091,11 +1579,11 @@
 								activity={activeRepo.activity}
 								weeks={activityWeeks}
 								compact={true}
-								grow={largeCounts.growActivity}
+								scale={largeCounts.actScale}
 							/>
 						{/if}
 
-						<div class="block">
+						<div class="block" data-sec="runs">
 							<div class="sec-head">
 								<b>{t('Actions récentes')}</b>
 								<span class="rule"></span>
@@ -1195,7 +1683,7 @@
 							{/if}
 						</div>
 
-						<div class="block">
+						<div class="block" data-sec="prs">
 							<div class="sec-head">
 								<b>{t('Pull Requests ouvertes')}</b>
 								<span class="rule"></span>
@@ -1295,12 +1783,16 @@
 							<ActivityMatrix
 								activity={activeRepo.activity}
 								weeks={activityWeeks}
-								grow={!trafficVisible}
+								scale={largeCounts.actScale}
 							/>
 						{/if}
 
 						{#if trafficVisible && activeRepo.traffic}
-							<TrafficView traffic={activeRepo.traffic} maxItems={largeCounts.maxTrafficItems} />
+							<TrafficView
+								traffic={activeRepo.traffic}
+								maxItems={largeCounts.maxTrafficItems}
+								allowGrow={!isMeasuring}
+							/>
 						{:else if trafficQuietNote}
 							{@render trafficQuietBlock()}
 						{/if}
@@ -1491,16 +1983,16 @@
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 5px;
+		gap: 0.3rem;
 		min-width: 0;
 		overflow: hidden;
 	}
 	.small-row {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		padding: 6px 9px 7px 10px;
-		min-height: 44px;
+		gap: 0.25rem;
+		padding: 0.38rem 0.56rem 0.44rem 0.62rem;
+		min-height: 2.75rem;
 		min-width: 0;
 		border-left: 2px solid var(--color-line);
 		border-bottom: 1px solid var(--color-line-soft);
@@ -1622,9 +2114,9 @@
 	.small-row.is-condensed {
 		flex-direction: row;
 		align-items: center;
-		gap: 6px;
-		padding: 3px 9px 3px 10px;
-		min-height: 34px;
+		gap: 0.38rem;
+		padding: 0.18rem 0.56rem 0.18rem 0.62rem;
+		min-height: 2.15rem;
 	}
 	.small-row.is-condensed .small-repo {
 		flex: 1 1 0;
@@ -1645,10 +2137,10 @@
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
-		gap: 8px;
+		gap: 0.5rem;
 		width: 100%;
-		min-height: 36px;
-		padding: 0 10px;
+		min-height: 2.25rem;
+		padding: 0 0.62rem;
 		border: 1px dashed var(--color-line);
 		background: rgb(255 255 255 / 0.02);
 		font-family: var(--font-mono);
@@ -1659,9 +2151,10 @@
 		min-width: 0;
 	}
 	@media (pointer: coarse) {
+		.small-row,
 		.small-row.is-condensed,
 		.small-more-btn {
-			min-height: 44px;
+			min-height: max(2.75rem, 44px);
 		}
 	}
 	.small-more-btn.has-action {
@@ -1760,6 +2253,7 @@
 	}
 
 	.large-grid {
+		--gs: var(--git-scale, 1);
 		flex: 1 1 0;
 		min-height: 0;
 		min-width: 0;
@@ -1778,7 +2272,7 @@
 	.col-narrow {
 		display: flex;
 		flex-direction: column;
-		gap: 0.75rem;
+		gap: calc(0.75rem * var(--gs));
 		min-width: 0;
 		min-height: 0;
 		overflow: hidden;
@@ -1831,19 +2325,19 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
+		gap: calc(0.25rem * var(--gs));
 	}
 	.run-row {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 0.55rem;
-		padding: 0.32rem 0.55rem;
-		min-height: 38px;
+		padding: calc(0.32rem * var(--gs)) 0.55rem;
+		min-height: calc(2.35rem * var(--gs));
 		border-left: 2px solid var(--color-line);
 		background: rgb(255 255 255 / 0.02);
 		font-family: var(--font-mono);
-		font-size: 0.72rem;
+		font-size: calc(0.72rem * var(--gs));
 	}
 	.run-row.main-fail {
 		border-left: 3px solid var(--color-red);
@@ -1875,7 +2369,7 @@
 	}
 	.run-name {
 		font-family: var(--font-display);
-		font-size: 0.92rem;
+		font-size: calc(0.92rem * var(--gs));
 		font-weight: 700;
 		color: var(--color-bright);
 		line-height: 1.2;
@@ -1902,7 +2396,7 @@
 	.run-title {
 		color: var(--color-ink);
 		font-family: var(--font-display);
-		font-size: 0.84rem;
+		font-size: calc(0.84rem * var(--gs));
 		font-weight: 500;
 		line-height: 1.24;
 		white-space: normal;
@@ -1940,14 +2434,14 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 5px;
+		gap: calc(0.3rem * var(--gs));
 	}
 	.pr-row {
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		padding: 0.42rem 0.6rem;
-		min-height: 40px;
+		gap: calc(0.25rem * var(--gs));
+		padding: calc(0.42rem * var(--gs)) 0.6rem;
+		min-height: calc(2.5rem * var(--gs));
 		border-left: 2px solid var(--color-line);
 		background: rgb(255 255 255 / 0.02);
 	}
@@ -1982,7 +2476,7 @@
 	}
 	.pr-title {
 		font-family: var(--font-display);
-		font-size: 0.92rem;
+		font-size: calc(0.92rem * var(--gs));
 		font-weight: 600;
 		color: var(--color-bright);
 		line-height: 1.25;
@@ -2025,15 +2519,15 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
+		gap: calc(0.2rem * var(--gs));
 	}
 	.commit-row {
 		display: grid;
 		grid-template-columns: auto 3.8rem minmax(0, 1fr);
 		align-items: start;
 		gap: 0.35rem 0.55rem;
-		padding: 0.35rem 0.5rem;
-		min-height: 36px;
+		padding: calc(0.35rem * var(--gs)) 0.5rem;
+		min-height: calc(2.25rem * var(--gs));
 		border-bottom: 1px solid var(--color-line-soft);
 	}
 	.commit-row:last-child {
@@ -2084,7 +2578,7 @@
 	}
 	.commit-msg {
 		font-family: var(--font-display);
-		font-size: 0.88rem;
+		font-size: calc(0.88rem * var(--gs));
 		font-weight: 600;
 		color: var(--color-bright);
 		line-height: 1.28;
