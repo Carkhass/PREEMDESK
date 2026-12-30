@@ -1253,12 +1253,6 @@
 		padding: 3px 9px 3px 10px;
 		min-height: 34px;
 	}
-	@media (pointer: coarse) {
-		.small-row.is-condensed,
-		.small-more-btn {
-			min-height: 44px;
-		}
-	}
 	.small-row.is-condensed .small-repo {
 		flex: 1 1 0;
 	}
@@ -1290,6 +1284,12 @@
 		text-align: left;
 		cursor: pointer;
 		min-width: 0;
+	}
+	@media (pointer: coarse) {
+		.small-row.is-condensed,
+		.small-more-btn {
+			min-height: 44px;
+		}
 	}
 	.small-more-btn.has-action {
 		border-color: color-mix(in srgb, var(--color-warn) 70%, transparent);
