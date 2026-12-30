@@ -9,7 +9,8 @@
 		fmtInt,
 		overflowDetail,
 		planTileGrid,
-		shortAge
+		shortAge,
+		sortGitRepos
 	} from './layout.js';
 
 	/**
@@ -42,8 +43,9 @@
 	/** @type {HTMLElement | undefined} */
 	let gridEl = $state();
 
+	const sortedRepos = $derived(sortGitRepos(repos));
 	const fallbackPlan = $derived(
-		planTileGrid(repos, wrapW, wrapH, {
+		planTileGrid(sortedRepos, wrapW, wrapH, {
 			minTileW: 16.5 * rootFontPx,
 			minTileH:
 				(showActivity ? 11.2 : 7.4) * rootFontPx +
@@ -56,7 +58,18 @@
 	);
 
 	let fitted = $state(/** @type {ReturnType<typeof planTileGrid> | null} */ (null));
-	const plan = $derived(fitted ?? fallbackPlan);
+	const plan = $derived.by(() => {
+		const base = fitted ?? fallbackPlan;
+		// Toujours projeter la géométrie calculée sur les objets `sortedRepos` frais (jamais d'instantané figé).
+		const count = Math.min(sortedRepos.length, base.visible.length);
+		const visible = sortedRepos.slice(0, count);
+		const hiddenRepos = sortedRepos.slice(count);
+		return {
+			...base,
+			visible,
+			overflow: hiddenRepos.length ? buildSmallOverflow(hiddenRepos) : null
+		};
+	});
 
 	const fitKey = $derived(
 		[

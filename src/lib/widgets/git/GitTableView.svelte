@@ -11,6 +11,7 @@
 		planTableRows,
 		planTableRowsMeasured,
 		shortAge,
+		sortGitRepos,
 		sparklinePoints
 	} from './layout.js';
 
@@ -72,12 +73,24 @@
 		return cols.join(' ');
 	});
 
+	const sortedRepos = $derived(sortGitRepos(repos));
 	const fallbackPlan = $derived(
-		planTableRows(repos, wrapH, { hasBanner, rootPx: rootFontPx, coarse: isCoarse })
+		planTableRows(sortedRepos, wrapH, { hasBanner, rootPx: rootFontPx, coarse: isCoarse })
 	);
 
 	let fitted = $state(/** @type {ReturnType<typeof planTableRowsMeasured> | null} */ (null));
-	const plan = $derived(fitted ?? fallbackPlan);
+	const plan = $derived.by(() => {
+		const base = fitted ?? fallbackPlan;
+		// Toujours projeter la géométrie calculée sur les objets `sortedRepos` frais (jamais d'instantané figé).
+		const count = Math.min(sortedRepos.length, base.visible.length);
+		const visible = sortedRepos.slice(0, count);
+		const hiddenRepos = sortedRepos.slice(count);
+		return {
+			...base,
+			visible,
+			overflow: hiddenRepos.length ? buildSmallOverflow(hiddenRepos) : null
+		};
+	});
 	// Mode ligne haute : quand les lignes ont assez de hauteur, on exploite la place
 	// (commit sur 2 lignes + sha/auteur/âge, version avec son âge, courbe agrandie).
 	const tallRow = $derived(plan.rowHeight >= 4.2 * rootFontPx);
