@@ -28,6 +28,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
     compte.
   - Une panne ou une mesure qui change ne déplace rien.
 - **Topologie `3D ISO` : la scène ne suit plus le survol** après un bouton de souris relâché hors d’elle.
+- **Réseau local : étiquettes sur les arcs Wi-Fi et palette mieux différenciée.** Chaque arc de couleur d’une borne
+  affiche sa classe et son nombre (`ORDINATEURS · 8`), raccourcis puis retirés quand la place manque, présents aussi
+  dans l’export (anonyme compris). Les classes `tv` (`#3d7eff`) et `home` (`#809126`) sont mieux séparées du mauve
+  (`computer`), du rose (`phone`) et du sable (`server`).
 - **Réseau local : un appui compte de nouveau** après un glissé au doigt. Le premier, dans le vide, était ignoré.
 - **`EXPORT` sur la carte.** Le bouton est à côté de `3D ISO` et `PLAN 2D`, sans passer par le plein écran, et donne
   toujours le schéma complet. Les polices sont dans le fichier : un SVG ouvert seul garde son allure.

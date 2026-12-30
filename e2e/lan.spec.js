@@ -208,3 +208,64 @@ test('réseau local : au doigt, un appui dans le vide après un glissé rend la 
 	await expect(fiche).toHaveCount(0);
 	await context.close();
 });
+
+test("réseau local : les étiquettes d'arcs nomment chaque classe avec son nombre et suivent les filtres", async ({
+	page
+}) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await page.goto(`${base}/?desk=main`);
+	await expect(page.locator('.lan .scene.ready')).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
+
+	const labels = page.locator('.lan .arc-label');
+	await expect(labels.first()).toBeVisible();
+	const initial = await labels.allTextContents();
+	expect(initial.length).toBeGreaterThanOrEqual(3);
+	expect(initial.some((txt) => /TÉLÉPHONES\s*·\s*3/.test(txt))).toBe(true);
+	expect(initial.some((txt) => /MAISON\s*·\s*\d+/.test(txt))).toBe(true);
+
+	// Lisibles (>= 11 px rendus) et sans chevauchement entre elles ni sortie de la scène
+	const check = await page.evaluate(() => {
+		const stage = /** @type {Element} */ (
+			document.querySelector('.lan .stage')
+		).getBoundingClientRect();
+		const els = [...document.querySelectorAll('.lan .arc-label')];
+		const rects = els.map((el) => ({ text: el.textContent, r: el.getBoundingClientRect() }));
+		const bad = [];
+		for (let i = 0; i < rects.length; i++) {
+			const { text, r } = rects[i];
+			if (r.height < 11) bad.push(`trop petit : ${text} (${r.height.toFixed(1)}px)`);
+			if (
+				r.left < stage.left - 1 ||
+				r.right > stage.right + 1 ||
+				r.top < stage.top - 1 ||
+				r.bottom > stage.bottom + 1
+			)
+				bad.push(`hors cadre : ${text}`);
+			for (const other of rects.slice(i + 1)) {
+				const overlapX = Math.min(r.right, other.r.right) - Math.max(r.left, other.r.left);
+				const overlapY = Math.min(r.bottom, other.r.bottom) - Math.max(r.top, other.r.top);
+				if (overlapX > 1 && overlapY > 1) bad.push(`chevauchement : ${text} / ${other.text}`);
+			}
+		}
+		return bad;
+	});
+	expect(check).toEqual([]);
+
+	// Masquer la classe Téléphones retire son étiquette d'arc ; la réactiver la remet.
+	const phoneFilter = page.locator('.lan .filters button', { hasText: /TÉLÉPHONES/i }).first();
+	await phoneFilter.click();
+	await expect(page.locator('.lan .arc-label[data-kind="phone"]')).toHaveCount(0);
+	await phoneFilter.click();
+	await expect(page.locator('.lan .arc-label[data-kind="phone"]').first()).toBeVisible();
+
+	// Activer HORS LIGNE met à jour le compte des classes Wi-Fi.
+	const offlineFilter = page.locator('.lan .filters button', { hasText: /HORS LIGNE/i }).first();
+	await offlineFilter.click();
+	await expect
+		.poll(async () => (await labels.allTextContents()).some((txt) => /·\s*\d+/.test(txt)))
+		.toBe(true);
+	const afterOff = await labels.allTextContents();
+	expect(afterOff).not.toEqual(initial);
+});

@@ -12,6 +12,7 @@
 	import {
 		DEVICE_KINDS,
 		KIND_COLORS,
+		KIND_NAMES,
 		frameScene,
 		layoutScene,
 		speedColor,
@@ -24,17 +25,6 @@
 	 * @type {{ data: any, status: 'ok' | 'warn' | 'down' | 'loading' }}
 	 */
 	let { data, status } = $props();
-
-	const KIND_NAMES = /** @type {Record<string, () => string>} */ ({
-		phone: () => t('Téléphones'),
-		computer: () => t('Ordinateurs'),
-		server: () => t('Serveurs'),
-		tv: () => t('Télés et médias'),
-		console: () => t('Consoles'),
-		home: () => t('Maison'),
-		network: () => t('Réseau'),
-		other: () => t('Autres')
-	});
 
 	let filters = $state({
 		wifi: true,
@@ -115,7 +105,15 @@
 	);
 	const scene = $derived(
 		data
-			? layoutScene(data, filters, { limit, picked, unfolded, roomy, open: rest.open, aspect })
+			? layoutScene(data, filters, {
+					limit,
+					picked,
+					unfolded,
+					roomy,
+					open: rest.open,
+					aspect,
+					viewScale: rest.scale * zoom
+				})
 			: null
 	);
 	/** Ce que la fiche prend à droite de la scène, avec un peu d’air ; rien quand elle est à plat (carte étroite). */
@@ -224,7 +222,9 @@
 			picked: null,
 			open: true,
 			roomy: true,
-			aspect: 16 / 9
+			aspect: 16 / 9,
+			viewScale: 1,
+			allNodeLabels: true
 		});
 		const out = buildLanExportSvg(drawn, shown, {
 			kindColors: KIND_COLORS,
@@ -504,6 +504,18 @@
 								{/each}
 								{#each scene.arcs as arc, i (i)}
 									<path d={arc.d} style:d="path('{arc.d}')" class="arc" stroke={arc.color}></path>
+								{/each}
+								{#each scene.arcLabels as label (label.id)}
+									<text
+										class="arc-label slide"
+										data-kind={label.kind}
+										data-star={label.star}
+										text-anchor={label.anchor}
+										dominant-baseline="central"
+										fill={label.color}
+										style:font-size="{label.size}px"
+										style:transform="translate({label.x}px, {label.y}px)">{label.text}</text
+									>
 								{/each}
 								{#each scene.traces as tr (tr.id)}
 									{@const grow = tr.k !== undefined}
@@ -1246,6 +1258,16 @@
 		stroke-width: 3;
 		stroke-linecap: round;
 		stroke-opacity: 0.85;
+	}
+	.arc-label {
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		stroke: #07070b;
+		stroke-width: 3;
+		stroke-linejoin: round;
+		paint-order: stroke;
+		pointer-events: none;
+		user-select: none;
 	}
 	.trace-glow {
 		fill: none;

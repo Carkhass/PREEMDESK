@@ -581,7 +581,12 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   droite de la scène, qui garde toute la largeur au repos ; ouverte, `frameScene` fait glisser la scène à gauche dans la
   place restante et ne la rapetisse que si elle n'y tient pas. Plots dépliés, repliages et noms se décident sur la scène au
   repos (`rest`, sans rien de choisi) : ouvrir une fiche ne change que la position et l'échelle, sauf la taille des étoiles
-  quand il y a plusieurs bornes. À plat (carte étroite), la fiche ne décale rien. Restent : corriger la classe d'un appareil depuis
+  quand il y a plusieurs bornes. À plat (carte étroite), la fiche ne décale rien. Chaque arc de classe Wi-Fi reçoit son
+  étiquette (`arcLabels` calculée dans `layout.js`, `KIND_NAMES` / `KIND_SHORT`, `pointer-events: none`, présente dans
+  l'export anonyme compris) : placée hors du disque de l'étoile en évitant points, liens, fils, repères dBm, répéteurs,
+  autres étoiles et bords de scène, à taille ajustée selon `viewScale` pour rester ≥ 11 px à l'écran, raccourcie puis
+  omise plutôt que de chevaucher ; `KIND_COLORS` (`tv` en `#3d7eff`, `home` en `#809126`) garde un écart CIEDE2000 ≥ 19
+  en vision normale et un contraste ≥ 4,5:1 sur le fond sombre. Restent : corriger la classe d'un appareil depuis
   la fiche (`devices:` par MAC, le serveur gardant la table identifiant → MAC), Omada et UniFi `stat/sta`.
 - **Titre des cartes** — `data-card-title` sur la page, le reste en CSS dans `Panel.svelte`. La carte déborde de `--over`
   (.35rem) sur la gouttière, en haut et en bas, et rend ce débord en marge intérieure : le titre et l'heure sortent du trait

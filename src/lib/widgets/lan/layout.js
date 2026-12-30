@@ -4,19 +4,40 @@
  * Wi-Fi (la distance au centre dit le signal, l'arc la classe). Tout se place dans un repère fixe ; la carte le met à
  * l'échelle de sa place.
  */
-import { locale } from '#lib/i18n/t.js';
+import { locale, t } from '#lib/i18n/t.js';
 import { DEVICE_KINDS } from '#lib/providers/devices.js';
 
-/** Les classes : teintes chaudes et roses, loin des couleurs froides qui disent la vitesse d'un fil. */
+/** Les classes : palette contrastée (>= 5:1 sur le fond sombre) et distincte des états et liaisons Wi-Fi. */
 export const KIND_COLORS = /** @type {Record<string, string>} */ ({
 	phone: '#ff5fa0',
 	computer: '#c9a5ef',
 	server: '#d8c88c',
-	tv: '#ee6cfb',
+	tv: '#3d7eff',
 	console: '#ffb0a0',
-	home: '#a6a832',
+	home: '#809126',
 	network: '#e2e2e2',
 	other: '#8a8a8a'
+});
+export const KIND_NAMES = /** @type {Record<string, () => string>} */ ({
+	phone: () => t('Téléphones'),
+	computer: () => t('Ordinateurs'),
+	server: () => t('Serveurs'),
+	tv: () => t('Télés et médias'),
+	console: () => t('Consoles'),
+	home: () => t('Maison'),
+	network: () => t('Réseau'),
+	other: () => t('Autres')
+});
+/** Formes courtes des classes quand la place manque à côté d'un arc Wi-Fi. */
+export const KIND_SHORT = /** @type {Record<string, () => string>} */ ({
+	phone: () => t('Tél.'),
+	computer: () => t('Ordi'),
+	server: () => t('Srv'),
+	tv: () => t('Télés'),
+	console: () => t('Cons.'),
+	home: () => t('Mais.'),
+	network: () => t('Rés.'),
+	other: () => t('Aut.')
 });
 export { DEVICE_KINDS };
 
@@ -170,6 +191,45 @@ const freeRanges = (/** @type {[number, number][]} */ gaps) => {
 	return free.length ? free : [[0, 360]];
 };
 
+/** @param {number[]} a @param {number[]} b */
+const rectsHit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+/** @param {number[]} r @param {number} cx @param {number} cy @param {number} rad */
+const rectHitsCircle = ([x0, y0, x1, y1], cx, cy, rad) => {
+	const dx = Math.max(x0 - cx, 0, cx - x1);
+	const dy = Math.max(y0 - cy, 0, cy - y1);
+	return dx * dx + dy * dy < rad * rad;
+};
+
+/** Intersection exacte segment / rectangle (Liang-Barsky). @param {number} x1 @param {number} y1 @param {number} x2 @param {number} y2 @param {number[]} r */
+const segHitsRect = (x1, y1, x2, y2, [rx0, ry0, rx1, ry1]) => {
+	let t0 = 0;
+	let t1 = 1;
+	const dx = x2 - x1;
+	const dy = y2 - y1;
+	const clips = [
+		[-dx, x1 - rx0],
+		[dx, rx1 - x1],
+		[-dy, y1 - ry0],
+		[dy, ry1 - y1]
+	];
+	for (const [p, q] of clips) {
+		if (p === 0) {
+			if (q < 0) return false;
+		} else {
+			const r = q / p;
+			if (p < 0) {
+				if (r > t1) return false;
+				if (r > t0) t0 = r;
+			} else {
+				if (r < t0) return false;
+				if (r < t1) t1 = r;
+			}
+		}
+	}
+	return t0 <= t1;
+};
+
 /**
  * @typedef {{ wifi: boolean, wired: boolean, offline: boolean, off: Record<string, boolean>, open: Record<string, boolean> }} Filters
  * @typedef {ReturnType<typeof import('#lib/providers/lan.js').lanScene>} Scene
@@ -178,14 +238,23 @@ const freeRanges = (/** @type {[number, number][]} */ gaps) => {
 /**
  * @param {Scene} scene
  * @param {Filters} filters
- * @param {{ limit: number, picked: string | null, unfolded?: Record<string, boolean>, open?: boolean, roomy?: boolean, aspect?: number }} view
+ * @param {{ limit: number, picked: string | null, unfolded?: Record<string, boolean>, open?: boolean, roomy?: boolean, aspect?: number, viewScale?: number, allNodeLabels?: boolean }} view
  *   `unfolded`, les plots partagés ouverts ou fermés à la main ; `open`, l'état des autres ; `roomy`, plus de noms affichés ; `aspect`, largeur / hauteur
- *   de la carte, que les étoiles agrandies ne dépassent pas.
+ *   de la carte, que les étoiles agrandies ne dépassent pas ; `viewScale`, échelle d'affichage pour garder les étiquettes d'arcs >= 11 px ; `allNodeLabels`, vrai pour l'export SVG.
  */
 export function layoutScene(
 	scene,
 	filters,
-	{ limit, picked, unfolded = {}, open = false, roomy = false, aspect = 0 }
+	{
+		limit,
+		picked,
+		unfolded = {},
+		open = false,
+		roomy = false,
+		aspect = 0,
+		viewScale = 1,
+		allNodeLabels = false
+	}
 ) {
 	const devices = scene.devices ?? [];
 	const byId = new Map(devices.map((device) => [device.id, device]));
@@ -694,6 +763,7 @@ export function layoutScene(
 	/** @type {any[]} */ const rings = [];
 	/** @type {any[]} */ const ringLabels = [];
 	/** @type {any[]} */ const arcs = [];
+	/** @type {any[]} */ const arcRequests = [];
 	/** @type {any[]} */ const links = [];
 	/** @type {any[]} */ const nodes = [];
 	/** @type {Record<string, { star: string, kind: string, ids: string[] }>} */
@@ -712,19 +782,21 @@ export function layoutScene(
 			}
 			return ranges[ranges.length - 1][1];
 		};
-		/** @param {number} v0 @param {number} v1 @param {number} r */
-		const arcsOf = (v0, v1, r) => {
-			/** @type {string[]} */
+		/** Les intervalles angulaires réels [a0, a1] d'une plage sur l'axe libre. @param {number} v0 @param {number} v1 */
+		const segmentsOf = (v0, v1) => {
+			/** @type {[number, number][]} */
 			const out = [];
 			let o = 0;
 			for (const [a, b] of ranges) {
 				const lo = Math.max(v0, o);
 				const hi = Math.min(v1, o + b - a);
-				if (hi - lo > 0.5) out.push(arcPath(star, a + lo - o, a + hi - o, r));
+				if (hi - lo > 0.5) out.push([a + lo - o, a + hi - o]);
 				o += b - a;
 			}
 			return out;
 		};
+		/** @param {number} v0 @param {number} v1 @param {number} r */
+		const arcsOf = (v0, v1, r) => segmentsOf(v0, v1).map(([a0, a1]) => arcPath(star, a0, a1, r));
 		for (const dbm of [-50, -65, -80]) {
 			for (const d of arcsOf(0, span, sz * radiusOf(dbm))) rings.push({ d });
 			if (si === 0) {
@@ -754,7 +826,19 @@ export function layoutScene(
 			const v1 = v + c.need * scale;
 			v = v1;
 			const color = KIND_COLORS[c.kind];
-			for (const d of arcsOf(v0 + 1.5, v1 - 1.5, sz * R_ARC)) arcs.push({ d, color });
+			const segs = segmentsOf(v0 + 1.5, v1 - 1.5);
+			for (const [a0, a1] of segs)
+				arcs.push({ d: arcPath(star, a0, a1, sz * R_ARC), color, kind: c.kind, star: star.id });
+			if (segs.length)
+				arcRequests.push({
+					id: `${star.id}:${c.kind}`,
+					star,
+					kind: c.kind,
+					count: c.items.length,
+					color,
+					segs,
+					spanDeg: segs.reduce((s, [a0, a1]) => s + (a1 - a0), 0)
+				});
 			if (c.grouped) {
 				const r = c.live.length
 					? c.live.reduce((s, d) => s + sz * radiusOf(d.signal), 0) / c.live.length
@@ -810,8 +894,145 @@ export function layoutScene(
 		}
 	});
 
-	const [rawWidth, height] = dims(stars);
-	const width = Math.max(rawWidth, relayRight);
+	const [rawWidth, rawHeight] = dims(stars);
+	let width = Math.max(rawWidth, relayRight);
+	let height = rawHeight;
+
+	// Étiquettes d'arcs Wi-Fi : type et nombre (ex. « ORDINATEURS · 8 ») placés à l'extérieur de chaque arc sans
+	// jamais toucher un point, un lien, un fil, un repère dBm, une autre étiquette, une étoile ni sortir de la scène.
+	const effScale = Math.max(0.35, Math.min(1, viewScale || 1));
+	const labelSize = Math.max(12, Math.ceil(12 / effScale));
+	const allowGrow = (viewScale || 1) >= 0.75;
+	const maxWidth = width + (allowGrow ? 115 : 0);
+	const maxHeight = height + (allowGrow ? 20 : 0);
+	/** @type {number[][]} */
+	const obsRects = [
+		...blocks.map(([x0, y0, x1, y1]) => [x0 - 4, y0 - 4, x1 + 4, y1 + 4]),
+		...strips.map((s) => [s.x - 4, s.y - 4, s.x + 98, s.y + 16]),
+		...ringLabels.map((rl) => [rl.x - 22, rl.y - 14, rl.x + 22, rl.y + 6]),
+		...labels.map((l) => [l.x - 6, l.y - 14, l.x + 90, l.y + 24]),
+		...stars.map((s) => [s.x - 28, s.y - 28, s.x + 28, s.y + 28])
+	];
+	for (const n of nodes) {
+		const rDot = n.group ? 18 : 10;
+		obsRects.push([n.x - rDot, n.y - rDot, n.x + rDot, n.y + rDot]);
+		if (n.group) {
+			const w = (KIND_NAMES[n.kind]?.().length ?? 8) * 7.6 + 18;
+			obsRects.push([n.x - w / 2, n.y + 15, n.x + w / 2, n.y + 38]);
+		} else if (n.loud || allNodeLabels) {
+			const text = String(n.name || KIND_NAMES[n.kind]?.() || '');
+			const w = Math.max(text.length * 7.6, n.rate ? 58 : 0) + 18;
+			const halfH = n.rate ? 17 : 11;
+			obsRects.push(
+				n.side === 'left'
+					? [n.x - 10 - w, n.y - halfH, n.x - 8, n.y + halfH]
+					: [n.x + 8, n.y - halfH, n.x + 10 + w, n.y + halfH]
+			);
+		}
+	}
+	const obsCircles = stars.map((s) => ({ x: s.x, y: s.y, r: s.sz * R_ARC + 4 }));
+	/** @type {[number, number, number, number][]} */
+	const obsSegs = [];
+	for (const tr of traces) {
+		const pts = [...tr.d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [+m[1], +m[2]]);
+		for (let i = 0; i < pts.length - 1; i++)
+			obsSegs.push([pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]]);
+	}
+	for (const l of links) obsSegs.push([l.x1, l.y1, l.x2, l.y2]);
+
+	/** @type {any[]} */
+	const arcLabels = [];
+	/** @param {number[]} box */
+	const boxClear = (box) => {
+		if (box[0] < 4 || box[1] < 4 || box[2] > maxWidth - 4 || box[3] > maxHeight - 4) return false;
+		for (const c of obsCircles) if (rectHitsCircle(box, c.x, c.y, c.r)) return false;
+		for (const r of obsRects) if (rectsHit(box, r)) return false;
+		const padded = [box[0] - 4, box[1] - 4, box[2] + 4, box[3] + 4];
+		for (const [x1, y1, x2, y2] of obsSegs) if (segHitsRect(x1, y1, x2, y2, padded)) return false;
+		for (const prev of arcLabels) {
+			const pb = prev.box;
+			if (rectsHit(box, [pb[0] - 5, pb[1] - 3, pb[2] + 5, pb[3] + 3])) return false;
+		}
+		return true;
+	};
+	// Les arcs les plus grands choisissent leur place naturelle d'abord ; les plus courts raccourcissent ou s'effacent.
+	arcRequests.sort((a, b) => b.spanDeg - a.spanDeg);
+	const charW = labelSize * 0.66;
+	const labelH = Math.ceil(labelSize * 1.25) + 2;
+	for (const req of arcRequests) {
+		const fullName = (KIND_NAMES[req.kind]?.() ?? req.kind).toUpperCase();
+		const shortName = (KIND_SHORT[req.kind]?.() ?? fullName).toUpperCase();
+		const full = `${fullName} · ${req.count}`;
+		const short = `${shortName} · ${req.count}`;
+		const variants = short !== full && short.length < full.length ? [full, short] : [full];
+		const segs = [...req.segs].sort((a, b) => b[1] - b[0] - (a[1] - a[0]));
+		const rArc = req.star.sz * R_ARC;
+		let placed = null;
+		for (const text of variants) {
+			const w = text.length * charW + 6;
+			for (const [a0, a1] of segs) {
+				const mid = (a0 + a1) / 2;
+				const half = Math.max(0, (a1 - a0) / 2 - 2);
+				const factors = half > 2 ? [0, -0.3, 0.3, -0.6, 0.6, -0.85, 0.85] : [0];
+				for (const gap of [9, 15]) {
+					for (const f of factors) {
+						const deg = mid + f * half;
+						const rad = (deg * Math.PI) / 180;
+						const ca = Math.cos(rad);
+						const sa = Math.sin(rad);
+						/** @type {'start' | 'end' | 'middle'} */
+						const anchor = ca > 0.32 ? 'start' : ca < -0.32 ? 'end' : 'middle';
+						const bx = req.star.x + (rArc + gap) * ca;
+						const by = req.star.y + (rArc + gap) * sa;
+						for (const nudge of [0, -7, 7]) {
+							let x = bx;
+							let y = by;
+							/** @type {number[]} */
+							let box;
+							if (anchor === 'start') {
+								y = by + nudge;
+								box = [x, y - labelH / 2, x + w, y + labelH / 2];
+							} else if (anchor === 'end') {
+								y = by + nudge;
+								box = [x - w, y - labelH / 2, x, y + labelH / 2];
+							} else {
+								x = bx + nudge;
+								y = sa < 0 ? by - labelH / 2 : by + labelH / 2;
+								box = [x - w / 2, y - labelH / 2, x + w / 2, y + labelH / 2];
+							}
+							if (boxClear(box)) {
+								placed = {
+									id: req.id,
+									star: req.star.id,
+									kind: req.kind,
+									count: req.count,
+									text,
+									short: text !== full,
+									color: req.color,
+									x: f1(x),
+									y: f1(y),
+									anchor,
+									size: labelSize,
+									box: box.map(f1)
+								};
+								break;
+							}
+						}
+						if (placed) break;
+					}
+					if (placed) break;
+				}
+				if (placed) break;
+			}
+			if (placed) break;
+		}
+		if (placed) {
+			arcLabels.push(placed);
+			width = Math.max(width, placed.box[2] + 8);
+			height = Math.max(height, placed.box[3] + 8);
+		}
+	}
+
 	return {
 		width: Math.ceil(width),
 		height: Math.ceil(height),
@@ -828,6 +1049,7 @@ export function layoutScene(
 		rings,
 		ringLabels,
 		arcs,
+		arcLabels,
 		links,
 		nodes,
 		groups,
