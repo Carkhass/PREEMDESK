@@ -579,10 +579,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   Forgejo, Bazarr, Healthchecks, Syncthing) : à l'ajout de la source, ils remplissent l'adresse et l'en-tête ; dans
   CHAMPS › MODÈLE, ils cochent les champs et l'alerte.
 - **GitHub (carte GIT).** Source `github` sur `api.github.com` avec la liste de tes dépôts (`propriétaire/nom`) et un
-  jeton fin en lecture seule facultatif dans `.env` (`GITHUB_TOKEN`). Sans jeton (60 req/h), le relevé ralentit
-  automatiquement ; le droit « Administration : read » est facultatif (sans lui, le trafic 14 jours se masque
-  discrètement). Depuis l'extérieur (`zone=outside`), les dépôts privés (ou de visibilité inconnue) n'existent pas
-  et le trafic ne part jamais.
+  jeton fin en lecture seule facultatif dans `.env` (`GITHUB_TOKEN`) : droits `Metadata`, `Contents`, `Actions` et
+  `Pull requests` (plus `Administration : read` facultatif pour le trafic 14 jours ; sans lui, le trafic se masque
+  discrètement). Sans jeton (60 req/h), le relevé s'adapte automatiquement pour rester sous 50 req/h. Depuis
+  l'extérieur (`zone=outside`), les dépôts privés (ou de visibilité inconnue) n'existent pas et le trafic ne part
+  jamais.
 
 ### Sécurité et accès
 

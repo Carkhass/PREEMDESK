@@ -3908,6 +3908,10 @@ export const UI_EN = {
 		'GitHub rate limit reached: automatic retry after quota reset.',
 	'Sans jeton : 60 req/h sur api.github.com, rythme ralenti.':
 		'No token: 60 req/h on api.github.com, slower polling.',
+	'Données en cache (GitHub temporairement injoignable).':
+		'Cached data (GitHub temporarily unreachable).',
+	'Sans jeton : budget local atteint (< 50 req/h), reprise au prochain créneau.':
+		'No token: local budget reached (< 50 req/h), resuming next window.',
 	'indique au moins un dépôt au format propriétaire/nom':
 		'enter at least one repository in owner/name format',
 	'dépôt invalide : attendu propriétaire/nom': 'invalid repository: expected owner/name',
@@ -3969,9 +3973,9 @@ export const UI_EN = {
 	'{n} conflits': { one: '{n} conflict', other: '{n} conflicts' },
 	'{n} à relire': '{n} to review',
 	CONFLIT: 'CONFLICT',
-	'CHECKS ÉCHOUÉS': 'CHECKS FAILED',
+	'ACTIONS ÉCHOUÉES': 'ACTIONS FAILED',
 	'À RELIRE': 'TO REVIEW',
-	'CHECKS OK': 'CHECKS OK',
+	'ACTIONS OK': 'ACTIONS OK',
 	BROUILLON: 'DRAFT',
 	'Aucune Pull Request ouverte.': 'No open Pull Requests.',
 	VERSION: 'RELEASE',

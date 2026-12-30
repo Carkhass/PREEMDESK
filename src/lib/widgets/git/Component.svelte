@@ -776,13 +776,13 @@
 														<span class="st-badge warn">▲ {t('CONFLIT')}</span>
 													{/if}
 													{#if pr.checks === 'fail'}
-														<span class="st-badge fail">× {t('CHECKS ÉCHOUÉS')}</span>
+														<span class="st-badge fail">× {t('ACTIONS ÉCHOUÉES')}</span>
 													{/if}
 													{#if pr.reviewRequested}
 														<span class="st-badge review">◆ {t('À RELIRE')}</span>
 													{/if}
 													{#if pr.checks === 'ok' && !pr.draft}
-														<span class="st-badge ok">● {t('CHECKS OK')}</span>
+														<span class="st-badge ok">● {t('ACTIONS OK')}</span>
 													{/if}
 													{#if pr.draft}
 														<span class="st-badge muted">○ {t('BROUILLON')}</span>

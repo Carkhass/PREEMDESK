@@ -11,6 +11,12 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   `x-ratelimit-reset`, isolation des pannes par bloc (`403`, `202`, `404`, JSON invalide, taille bornée). Hors LAN,
   les dépôts privés ou de visibilité inconnue disparaissent de tous les chemins (carte, alertes, historique) et le
   trafic ne part jamais ; aucune donnée Git n’entre dans l’assistant, MCP, la boîte noire ni les bilans.
+- **Fiabilisation des lectures GitHub.** Rétention `stale` sur erreur passagère (pas de fausse fin de panne) avec
+  éviction immédiate des données privées sur `401`/`403`/`404` ; backoff exponentiel 1→15 min sur toutes les erreurs,
+  un seul essai sur `401` pour toute la source et déduplication des requêtes simultanées ; actions de la branche
+  principale lues à part (`?branch=`) sans PR de forks et agrégées par workflow sur le dernier commit ; état des PR
+  déduit de `/actions/runs?head_sha=…` (retrait du droit inexistant `Checks`) ; rythme et budget `< 50 req/h` sans
+  jeton quel que soit le nombre de dépôts (1 à 20).
 - **Alertes et démo GitHub.** Échec de la dernière action de la branche principale remonté dans la carte Alertes
   (gravité réglable, une seule alerte par dépôt, disparue au retour au vert, sans doublon avec Automatisations) ;
   données de démo dans `mock.js` exposées dans `?demo=1` (sonde `POULS`, onglet `GIT` de `DESK` et mobile, sans

@@ -7,6 +7,7 @@ import { t } from '#lib/i18n/t.js';
  * @typedef {'ok' | 'fail' | 'running' | 'none'} CiState
  * @typedef {{
  *   id: string,
+ *   workflowId?: string,
  *   name: string,
  *   branch: string,
  *   isMain: boolean,
@@ -80,6 +81,8 @@ import { t } from '#lib/i18n/t.js';
  *   authenticated?: boolean,
  *   outside?: boolean,
  *   selected?: string | null,
+ *   stale?: boolean,
+ *   staleAt?: number | null,
  *   rateLimited?: boolean,
  *   rateResetAt?: number | null,
  *   note?: string | null,
@@ -206,6 +209,8 @@ export function mapRunStatus(status, conclusion) {
 
 /**
  * Traduit la réponse `GET /repos/{o}/{r}/actions/runs` en liste d'exécutions neutre.
+ * Les exécutions issues d'une PR (`pull_request`, `pull_request_target`) ou d'un fork dont la branche
+ * s'appelle aussi `main` ne comptent jamais comme branche principale du dépôt.
  * @param {any} payload
  * @param {string} owner
  * @param {string} name
@@ -214,7 +219,8 @@ export function mapRunStatus(status, conclusion) {
  */
 export function mapGitHubRuns(payload, owner, name, defaultBranch) {
 	const list = Array.isArray(payload?.workflow_runs) ? payload.workflow_runs : [];
-	return list.slice(0, 10).map((/** @type {any} */ run, /** @type {number} */ i) => {
+	const expectedRepo = `${owner}/${name}`.toLowerCase();
+	return list.slice(0, 20).map((/** @type {any} */ run, /** @type {number} */ i) => {
 		const started = parseTime(run?.run_started_at ?? run?.created_at);
 		const updated = parseTime(run?.updated_at);
 		const durationSec =
@@ -222,15 +228,25 @@ export function mapGitHubRuns(payload, owner, name, defaultBranch) {
 				? Math.round((updated - started) / 1000)
 				: null;
 		const branch = cleanText(run?.head_branch ?? '', 80);
+		const event = String(run?.event ?? '').toLowerCase();
+		const isPrEvent = event === 'pull_request' || event === 'pull_request_target';
+		const headRepo = String(run?.head_repository?.full_name ?? '').toLowerCase();
+		const isFork = Boolean(headRepo && headRepo !== expectedRepo);
 		const numId = Number(run?.id);
 		const sha = /^[0-9a-f]{7,40}$/i.test(String(run?.head_sha ?? ''))
 			? String(run.head_sha).slice(0, 7)
 			: '';
+		const runName = cleanText(run?.name ?? t('Action'), 100);
+		const workflowId =
+			run?.workflow_id !== undefined && run?.workflow_id !== null
+				? String(run.workflow_id)
+				: runName;
 		return {
 			id: Number.isInteger(numId) && numId > 0 ? String(numId) : `run-${i}`,
-			name: cleanText(run?.name ?? t('Action'), 100),
+			workflowId,
+			name: runName,
 			branch: branch || defaultBranch,
-			isMain: branch === defaultBranch,
+			isMain: !isPrEvent && !isFork && branch === defaultBranch,
 			status: mapRunStatus(run?.status, run?.conclusion),
 			durationSec,
 			at: updated ?? started,
@@ -244,44 +260,85 @@ export function mapGitHubRuns(payload, owner, name, defaultBranch) {
 }
 
 /**
- * État CI de la branche principale : basé uniquement sur la dernière action de la branche principale.
+ * Retient la dernière exécution terminée de CHAQUE workflow sur le commit le plus récent de `main`
+ * ayant des exécutions terminées.
+ * @param {GitRun[]} runs
+ * @returns {GitRun[]}
+ */
+export function latestMainWorkflowRuns(runs) {
+	const mainRuns = runs.filter((run) => run.isMain);
+	const finished = mainRuns
+		.filter((run) => run.status !== 'running')
+		.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+	if (!finished.length) return [];
+	const latestSha = finished[0].sha;
+	const onLatestCommit = latestSha ? finished.filter((run) => run.sha === latestSha) : finished;
+	/** @type {Map<string, GitRun>} */
+	const byWorkflow = new Map();
+	for (const run of onLatestCommit) {
+		const key = run.workflowId || run.name;
+		if (!byWorkflow.has(key)) byWorkflow.set(key, run);
+	}
+	return [...byWorkflow.values()];
+}
+
+/**
+ * État CI de la branche principale : sur le commit le plus récent de `main` ayant des actions terminées,
+ * dernière exécution de CHAQUE workflow ; un seul échec suffit.
  * @param {GitRun[]} runs
  * @returns {CiState}
  */
 export function mainBranchCi(runs) {
-	const mainRuns = runs.filter((run) => run.isMain).sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+	const mainRuns = runs.filter((run) => run.isMain);
 	if (!mainRuns.length) return 'none';
-	// Si une exécution est en cours sur main, on retient la dernière terminée pour ne pas masquer un échec actif.
-	const latestFinished = mainRuns.find((run) => run.status !== 'running');
-	if (!latestFinished) return 'running';
-	if (latestFinished.status === 'fail') return 'fail';
-	if (latestFinished.status === 'ok') return 'ok';
+	const perWorkflow = latestMainWorkflowRuns(runs);
+	if (!perWorkflow.length) return 'running';
+	if (perWorkflow.some((run) => run.status === 'fail')) return 'fail';
+	if (perWorkflow.some((run) => run.status === 'ok')) return 'ok';
 	return 'none';
 }
 
 /**
- * Traduit les check-runs d'un commit en état agrégé pour une PR.
+ * Déduit l'état des GitHub Actions d'une PR depuis `GET /repos/{o}/{r}/actions/runs?head_sha=…`
+ * (droit Actions: read, sans exiger de droit Checks inexistant sur un jeton fin).
  * @param {any} payload
  * @returns {GitPr['checks']}
  */
-export function mapCheckRuns(payload) {
-	const runs = Array.isArray(payload?.check_runs) ? payload.check_runs : [];
-	if (!runs.length) return 'none';
+export function mapPrActionRuns(payload) {
+	const raw = Array.isArray(payload?.workflow_runs) ? payload.workflow_runs : [];
+	if (!raw.length) return 'none';
+	const sorted = [...raw].sort(
+		(a, b) =>
+			(parseTime(b?.updated_at ?? b?.created_at) ?? 0) -
+			(parseTime(a?.updated_at ?? a?.created_at) ?? 0)
+	);
+	/** @type {Map<string, GitRun['status']>} */
+	const byWorkflow = new Map();
+	for (const run of sorted) {
+		const key =
+			run?.workflow_id !== undefined && run?.workflow_id !== null
+				? String(run.workflow_id)
+				: String(run?.name ?? '');
+		if (byWorkflow.has(key)) continue;
+		byWorkflow.set(key, mapRunStatus(run?.status, run?.conclusion));
+	}
 	let pending = false;
-	for (const run of runs) {
-		const status = mapRunStatus(run?.status, run?.conclusion);
+	let hasOk = false;
+	for (const status of byWorkflow.values()) {
 		if (status === 'fail') return 'fail';
 		if (status === 'running') pending = true;
+		else if (status === 'ok') hasOk = true;
 	}
-	return pending ? 'pending' : 'ok';
+	if (pending) return 'pending';
+	return hasOk ? 'ok' : 'none';
 }
 
 /**
- * Traduit la liste des PR ouvertes et leurs détails optionnels (conflits + checks).
+ * Traduit la liste des PR ouvertes et leurs détails optionnels (conflits + état Actions).
  * @param {any} listPayload
  * @param {string} owner
  * @param {string} name
- * @param {Map<number, { detail?: any, checks?: any }>} [details]
+ * @param {Map<number, { detail?: any, runs?: any }>} [details]
  * @returns {{ prs: GitPr[], prCount: number }}
  */
 export function mapGitHubPrs(listPayload, owner, name, details = new Map()) {
@@ -292,7 +349,7 @@ export function mapGitHubPrs(listPayload, owner, name, details = new Map()) {
 		const extra = details.get(validNum);
 		const mergeableState = String(extra?.detail?.mergeable_state ?? '').toLowerCase();
 		const conflict = mergeableState === 'dirty' || extra?.detail?.mergeable === false;
-		const checks = extra?.checks ? mapCheckRuns(extra.checks) : 'none';
+		const checks = extra?.runs ? mapPrActionRuns(extra.runs) : 'none';
 		const requested =
 			(Array.isArray(pr?.requested_reviewers) && pr.requested_reviewers.length > 0) ||
 			(Array.isArray(pr?.requested_teams) && pr.requested_teams.length > 0);
@@ -467,9 +524,10 @@ export function computeGitSummary(repos) {
  *   meta?: any,
  *   metaError?: null | 'not_found' | 'forbidden' | 'unavailable',
  *   release?: any,
+ *   mainRuns?: any,
  *   runs?: any,
  *   pulls?: any,
- *   prDetails?: Map<number, { detail?: any, checks?: any }>,
+ *   prDetails?: Map<number, { detail?: any, runs?: any }>,
  *   commits?: any,
  *   activity?: GitActivity,
  *   traffic?: GitTraffic | null,
@@ -482,6 +540,7 @@ export function mapGitHubRepo({
 	meta,
 	metaError = null,
 	release,
+	mainRuns: mainRunsPayload,
 	runs: runsPayload,
 	pulls: pullsPayload,
 	prDetails,
@@ -493,10 +552,24 @@ export function mapGitHubRepo({
 	const [owner, name] = slug.split('/');
 	const isPublic = meta?.private === false;
 	const branch = cleanText(meta?.default_branch ?? 'main', 80) || 'main';
-	const runs = mapGitHubRuns(runsPayload, owner, name, branch);
+	const mappedMainRuns = mapGitHubRuns(mainRunsPayload, owner, name, branch);
+	const mappedRecentRuns = mapGitHubRuns(runsPayload, owner, name, branch);
+	// Fusionne les runs de la branche principale et les runs récents sans doublon d'ID.
+	/** @type {Map<string, GitRun>} */
+	const mergedMap = new Map();
+	for (const run of [...mappedMainRuns, ...mappedRecentRuns]) {
+		if (!mergedMap.has(run.id)) mergedMap.set(run.id, run);
+	}
+	const allRuns = [...mergedMap.values()].sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+	const mainCi = mainBranchCi(mappedMainRuns.length ? mappedMainRuns : allRuns);
+	// Pour l'affichage (≤ 10), garde en priorité les échecs du dernier commit de main + les plus récents.
+	const latestMainFails = latestMainWorkflowRuns(
+		mappedMainRuns.length ? mappedMainRuns : allRuns
+	).filter((r) => r.status === 'fail');
+	const displayIds = new Set(latestMainFails.map((r) => r.id));
+	const runs = [...latestMainFails, ...allRuns.filter((r) => !displayIds.has(r.id))].slice(0, 10);
 	const { prs, prCount } = mapGitHubPrs(pullsPayload, owner, name, prDetails);
-	const commits = mapGitHubCommits(commitsPayload, owner, name, runs);
-	const mainCi = mainBranchCi(runs);
+	const commits = mapGitHubCommits(commitsPayload, owner, name, allRuns);
 	const latestAt = commits[0]?.at ?? null;
 	const quiet =
 		latestAt !== null && now - latestAt > QUIET_MS && mainCi !== 'fail' && prs.length === 0;
@@ -588,9 +661,11 @@ export function gitAlerts(data, severity = 'warning') {
 	const alerts = [];
 	for (const repo of data.repos) {
 		if (!repo || repo.mainCi !== 'fail') continue;
-		const latestMainFail = repo.runs
-			.filter((run) => run.isMain && run.status === 'fail')
-			.sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0];
+		const latestMainFail =
+			latestMainWorkflowRuns(repo.runs).find((run) => run.status === 'fail') ??
+			repo.runs
+				.filter((run) => run.isMain && run.status === 'fail')
+				.sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0];
 		const detail = [
 			repo.branch,
 			latestMainFail?.name,

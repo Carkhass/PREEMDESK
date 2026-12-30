@@ -556,6 +556,23 @@ test.beforeAll(async () => {
 			}
 			return res.end(JSON.stringify(entry.release));
 		}
+		if (rest.startsWith('/actions/runs?head_sha=')) {
+			const isFail = rest.includes('9b20d11');
+			return res.end(
+				JSON.stringify({
+					workflow_runs: [
+						{
+							id: 9201,
+							workflow_id: 1,
+							name: 'PR CI',
+							status: 'completed',
+							conclusion: isFail ? 'failure' : 'success',
+							updated_at: new Date().toISOString()
+						}
+					]
+				})
+			);
+		}
 		if (rest.startsWith('/actions/runs'))
 			return res.end(JSON.stringify({ workflow_runs: entry.runs }));
 		if (rest.startsWith('/pulls?')) return res.end(JSON.stringify(entry.pulls));
@@ -566,17 +583,6 @@ test.beforeAll(async () => {
 				mergeable_state: 'clean'
 			};
 			return res.end(JSON.stringify(detail));
-		}
-		if (rest.includes('/check-runs')) {
-			const found = Object.values(entry.prDetails).find(
-				(/** @type {any} */ d) => d.checkConclusion === 'failure'
-			);
-			const isFail = found && rest.includes('9b20d11');
-			return res.end(
-				JSON.stringify({
-					check_runs: [{ status: 'completed', conclusion: isFail ? 'failure' : 'success' }]
-				})
-			);
 		}
 		if (rest.startsWith('/commits')) return res.end(JSON.stringify(entry.commits));
 		if (rest === '/stats/commit_activity') return res.end(JSON.stringify(makeWeeks52(slug.length)));

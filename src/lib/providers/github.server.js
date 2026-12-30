@@ -14,24 +14,75 @@ export const GITHUB_API_ORIGIN = 'https://api.github.com';
 const GITHUB_TIMEOUT_MS = 8000;
 const GITHUB_MAX_BYTES = 2 * 1024 * 1024;
 const MAX_PR_DETAILS = 5;
+const HOUR_MS = 60 * 60_000;
+/** Budget maximal sans jeton (60 req/h côté GitHub ; plafond local à 48 pour rester < 50 req/h). */
+const ANON_MAX_PER_HOUR = 48;
 
 const TTL_AUTH = {
-	dynamic: 5 * 60_000, // commits, actions/runs, pulls : 5 min (ETag 304 gratuit)
+	dynamic: 5 * 60_000, // commits, actions/runs (main + récents), pulls : 5 min (ETag 304 gratuit)
 	meta: 15 * 60_000, // repo, releases/latest : 15 min
-	prDetail: 15 * 60_000, // pulls/{n}, check-runs (dépôt regardé seul) : 15 min
+	prDetail: 15 * 60_000, // pulls/{n}, actions/runs?head_sha= (dépôt regardé seul) : 15 min
 	traffic: 15 * 60_000, // views, clones, referrers, paths (dépôt regardé seul) : 15 min
 	activity: 60 * 60_000, // stats/commit_activity (dépôt regardé seul) : 1 h
 	pending: 2 * 60_000 // HTTP 202 (calcul des stats en cours) : réessai doux après 2 min
 };
 
-const TTL_ANON = {
-	dynamic: 30 * 60_000, // sans jeton (60 req/h) : rythme ralenti à 30 min
-	meta: 60 * 60_000,
-	prDetail: 60 * 60_000,
-	traffic: 60 * 60_000,
-	activity: 60 * 60_000,
-	pending: 5 * 60_000
-};
+/**
+ * Calcule des TTL adaptés au nombre de dépôts sans jeton pour rester strictement sous 50 req/h,
+ * lectures du dépôt regardé (activité) comprises.
+ * @param {number} repoCount
+ */
+export function anonTtlsFor(repoCount) {
+	const n = Math.max(1, repoCount);
+	if (n <= 1) {
+		return {
+			dynamic: 15 * 60_000,
+			meta: 60 * 60_000,
+			prDetail: 60 * 60_000,
+			traffic: 60 * 60_000,
+			activity: 60 * 60_000,
+			pending: 5 * 60_000
+		};
+	}
+	if (n <= 4) {
+		return {
+			dynamic: 30 * 60_000,
+			meta: 60 * 60_000,
+			prDetail: 60 * 60_000,
+			traffic: 60 * 60_000,
+			activity: 60 * 60_000,
+			pending: 5 * 60_000
+		};
+	}
+	// Au-delà de 4 dépôts : chaque cycle sans jeton lit 5 endpoints/dépôt (meta, release, commits, main runs, pulls)
+	// + 1 activité. On allonge les TTL proportionnellement à N et le garde-fou horaire (48 req/h) borne la pointe.
+	const scale = Math.ceil((n * 5) / 40);
+	const dynamic = Math.max(65 * 60_000, scale * 65 * 60_000);
+	const meta = Math.max(120 * 60_000, scale * 120 * 60_000);
+	return {
+		dynamic,
+		meta,
+		prDetail: meta,
+		traffic: meta,
+		activity: meta,
+		pending: 10 * 60_000
+	};
+}
+
+/**
+ * Erreurs passagères : on conserve la dernière bonne valeur en cache (`stale: true`) avec un
+ * backoff exponentiel (1 min → 2 → 4 → 8 → 15 min) pour éviter toute fausse fin de panne ou rafale.
+ */
+const TRANSIENT_KINDS = new Set(['network', 'timeout', 'http_error', 'toobig', 'malformed']);
+
+/**
+ * Attente croissante sur erreur : 1 min, 2 min, 4 min, 8 min, plafonnée à 15 min.
+ * @param {number} failures
+ */
+export function errorBackoffMs(failures) {
+	const exp = Math.max(0, Math.min(4, failures - 1));
+	return Math.min(15 * 60_000, 60_000 * 2 ** exp);
+}
 
 /**
  * Lit les en-têtes `Retry-After` et `x-ratelimit-reset` pour calculer l'heure de reprise (ms).
@@ -252,14 +303,19 @@ export async function githubFetch({
 			ok: false,
 			status,
 			kind: /** @type {const} */ ('malformed'),
-			headers: resHeaders,
+			headers: emptyHeaders,
 			data: null
 		};
 	}
 }
 
 /**
- * Crée un lecteur GitHub REST v3 avec cache serveur, ETag (304), gestion de quota et isolation des pannes par bloc.
+ * Crée un lecteur GitHub REST v3 avec :
+ * - cache serveur + ETag (304) + déduplication des requêtes simultanées (`inFlight`) ;
+ * - rétention des dernières bonnes données sur erreur passagère (`stale: true`, backoff 1→15 min) ;
+ * - éviction immédiate des données privées sur vrai 401/403/404 sur les métadonnées ;
+ * - 1 seul essai 401 pour toute la source avec backoff exponentiel ;
+ * - budget horaire borné sous 50 req/h sans jeton (1 à 20 dépôts).
  * @param {{ repos?: string[], key?: string, sourceName?: string }} config
  * @param {{
  *   baseUrl?: string,
@@ -277,93 +333,321 @@ export function createGitHub(config, options = {}) {
 	const baseUrl = options.baseUrl ?? GITHUB_API_ORIGIN;
 	const requestFn = options.requestFn ?? defaultRequest;
 	const nowFn = options.now ?? Date.now;
-	const ttls = hasToken ? TTL_AUTH : TTL_ANON;
+	const ttls = hasToken ? TTL_AUTH : anonTtlsFor(repos.length);
 
 	/**
-	 * Cache par chemin d'endpoint : garde la valeur, l'ETag, la date de lecture et le type d'état.
-	 * @type {Map<string, { at: number, ttl: number, etag?: string, kind: string, data: any }>}
+	 * Cache par chemin d'endpoint.
+	 * @typedef {{
+	 *   at: number,
+	 *   ttl: number,
+	 *   etag?: string,
+	 *   kind: string,
+	 *   data: any,
+	 *   goodData?: any,
+	 *   goodAt?: number,
+	 *   failures: number,
+	 *   stale: boolean
+	 * }} CacheEntry
+	 * @type {Map<string, CacheEntry>}
 	 */
 	const cache = new Map();
+	/** Requêtes en vol par chemin : deux appels simultanés (carte + alertes) partagent une seule requête. @type {Map<string, Promise<{ kind: string, data: any, stale: boolean, staleAt?: number | null, fromCache: boolean }>>} */
+	const inFlight = new Map();
+	/** Horodatages des appels anonymes de la dernière heure glissante. @type {number[]} */
+	let anonCallTimes = [];
+	let anonBudgetHit = false;
+
 	let rateBlockedUntil = 0;
 	let authFailed = false;
+	let authVerified = !hasToken;
+	let authFailures = 0;
+	let authBlockedUntil = 0;
+	/** @type {Promise<void> | null} */
+	let authProbeInFlight = null;
+
 	/** @type {string | null} */
 	let lastSelected = null;
 
+	/** Évince du cache les entrées liées à un dépôt (ex. vrai 404/401/403 sur ses métadonnées). @param {string} slug */
+	function evictRepoCache(slug) {
+		const prefix = `/repos/${slug}`;
+		for (const key of [...cache.keys()]) {
+			if (key === prefix || key.startsWith(`${prefix}/`)) {
+				const existing = cache.get(key);
+				if (existing) {
+					delete existing.goodData;
+					delete existing.goodAt;
+					existing.data = null;
+					existing.stale = false;
+				}
+			}
+		}
+	}
+
+	/** Évince du cache toutes les données de dépôts non publics lors d'un 401 (jeton révoqué/refusé). */
+	function evictPrivateOnUnauthorized() {
+		for (const slug of repos) {
+			const metaEntry = cache.get(`/repos/${slug}`);
+			if (!metaEntry || metaEntry.goodData?.private !== false) {
+				evictRepoCache(slug);
+			}
+		}
+	}
+
+	/** @param {number} now */
+	function anonBudgetAvailable(now) {
+		if (hasToken) return true;
+		anonCallTimes = anonCallTimes.filter((ts) => now - ts < HOUR_MS);
+		return anonCallTimes.length < ANON_MAX_PER_HOUR;
+	}
+
 	/**
-	 * Lit un endpoint avec cache serveur + ETag (304) + pause globale en cas de limite de débit.
+	 * Lit un endpoint avec cache serveur, ETag 304, déduplication in-flight, backoff exponentiel
+	 * sur toutes les erreurs et rétention `stale` sur erreur passagère.
 	 * @param {string} path
 	 * @param {number} ttl
-	 * @param {{ cacheErrors?: Set<string> }} [opts]
+	 * @param {{ cacheErrors?: Set<string>, isMeta?: boolean, slug?: string }} [opts]
+	 * @returns {Promise<{ kind: string, data: any, stale: boolean, staleAt?: number | null, fromCache: boolean }>}
 	 */
 	async function cachedGet(path, ttl, opts = {}) {
 		const now = nowFn();
 		const entry = cache.get(path);
 		if (entry && now - entry.at < entry.ttl) {
-			return { kind: entry.kind, data: entry.data, fromCache: true };
+			if (entry.stale && entry.goodData !== undefined) {
+				return {
+					kind: 'ok',
+					data: entry.goodData,
+					stale: true,
+					staleAt: entry.goodAt ?? null,
+					fromCache: true
+				};
+			}
+			return { kind: entry.kind, data: entry.data, stale: false, fromCache: true };
 		}
+
+		// Pause globale après 401 : aucun appel réseau avant la fin du backoff.
+		if (hasToken && now < authBlockedUntil) {
+			return { kind: 'unauthorized', data: null, stale: false, fromCache: true };
+		}
+
+		// Pause globale sur limite de débit GitHub (429 / Retry-After / x-ratelimit-reset).
 		if (now < rateBlockedUntil) {
-			return entry
-				? { kind: entry.kind, data: entry.data, fromCache: true }
-				: { kind: 'ratelimit', data: null, fromCache: false };
+			if (entry?.goodData !== undefined) {
+				return {
+					kind: 'ok',
+					data: entry.goodData,
+					stale: true,
+					staleAt: entry.goodAt ?? null,
+					fromCache: true
+				};
+			}
+			return { kind: 'ratelimit', data: null, stale: false, fromCache: true };
 		}
 
-		const res = await githubFetch({
-			baseUrl,
-			path,
-			token,
-			etag: entry?.etag,
-			requestFn,
-			timeoutMs: options.timeoutMs,
-			maxBytes: options.maxBytes
-		});
-
-		const rawEtag = res.headers?.etag;
-		const nextEtag =
-			typeof rawEtag === 'string' ? rawEtag : Array.isArray(rawEtag) ? rawEtag[0] : entry?.etag;
-
-		if (res.kind === 'ratelimit') {
-			rateBlockedUntil = Math.max(rateBlockedUntil, parseRateReset(res.headers, now));
-			return entry
-				? { kind: entry.kind, data: entry.data, fromCache: true }
-				: { kind: 'ratelimit', data: null, fromCache: false };
-		}
-		if (res.kind === 'unauthorized') {
-			authFailed = true;
-		} else if (res.ok) {
-			authFailed = false;
+		// Garde-fou horaire sans jeton : reste strictement sous 50 req/h même avec 20 dépôts.
+		if (!anonBudgetAvailable(now)) {
+			anonBudgetHit = true;
+			if (entry?.goodData !== undefined) {
+				return {
+					kind: 'ok',
+					data: entry.goodData,
+					stale: true,
+					staleAt: entry.goodAt ?? null,
+					fromCache: true
+				};
+			}
+			return { kind: 'budget', data: null, stale: false, fromCache: true };
 		}
 
-		if (res.kind === 'not_modified' && entry) {
-			entry.at = now;
-			entry.ttl = ttl;
-			if (nextEtag) entry.etag = nextEtag;
-			return { kind: entry.kind, data: entry.data, fromCache: true };
+		// Déduplication des appels simultanés vers le même chemin (ex. carte + alertes).
+		const pending = inFlight.get(path);
+		if (pending) return pending;
+
+		const job = (async () => {
+			if (!hasToken) {
+				anonCallTimes.push(nowFn());
+			}
+			const res = await githubFetch({
+				baseUrl,
+				path,
+				token,
+				etag: entry?.etag,
+				requestFn,
+				timeoutMs: options.timeoutMs,
+				maxBytes: options.maxBytes
+			});
+
+			const finishedAt = nowFn();
+			const rawEtag = res.headers?.etag;
+			const nextEtag =
+				typeof rawEtag === 'string' ? rawEtag : Array.isArray(rawEtag) ? rawEtag[0] : entry?.etag;
+
+			if (res.kind === 'ratelimit') {
+				rateBlockedUntil = Math.max(rateBlockedUntil, parseRateReset(res.headers, finishedAt));
+				if (entry?.goodData !== undefined) {
+					cache.set(path, {
+						...entry,
+						at: finishedAt,
+						ttl: Math.max(60_000, rateBlockedUntil - finishedAt),
+						stale: true
+					});
+					return {
+						kind: 'ok',
+						data: entry.goodData,
+						stale: true,
+						staleAt: entry.goodAt ?? null,
+						fromCache: true
+					};
+				}
+				return { kind: 'ratelimit', data: null, stale: false, fromCache: false };
+			}
+
+			if (res.kind === 'unauthorized') {
+				authFailed = true;
+				authVerified = false;
+				authFailures += 1;
+				const waitMs = errorBackoffMs(authFailures);
+				authBlockedUntil = finishedAt + waitMs;
+				evictPrivateOnUnauthorized();
+				cache.set(path, {
+					at: finishedAt,
+					ttl: waitMs,
+					kind: 'unauthorized',
+					data: null,
+					failures: authFailures,
+					stale: false
+				});
+				return { kind: 'unauthorized', data: null, stale: false, fromCache: false };
+			}
+
+			if (res.kind === 'not_modified' && entry && entry.goodData !== undefined) {
+				if (hasToken) {
+					authFailed = false;
+					authVerified = true;
+					authFailures = 0;
+				}
+				const refreshed = {
+					...entry,
+					at: finishedAt,
+					ttl,
+					etag: nextEtag,
+					kind: 'ok',
+					data: entry.goodData,
+					goodAt: finishedAt,
+					failures: 0,
+					stale: false
+				};
+				cache.set(path, refreshed);
+				return { kind: 'ok', data: entry.goodData, stale: false, fromCache: true };
+			}
+
+			if (res.kind === 'ok') {
+				if (hasToken) {
+					authFailed = false;
+					authVerified = true;
+					authFailures = 0;
+				}
+				const stored = {
+					at: finishedAt,
+					ttl,
+					etag: nextEtag,
+					kind: 'ok',
+					data: res.data,
+					goodData: res.data,
+					goodAt: finishedAt,
+					failures: 0,
+					stale: false
+				};
+				cache.set(path, stored);
+				return { kind: 'ok', data: res.data, stale: false, fromCache: false };
+			}
+
+			if (res.kind === 'pending') {
+				const stored = {
+					at: finishedAt,
+					ttl: ttls.pending,
+					etag: nextEtag,
+					kind: 'pending',
+					data: null,
+					goodData: entry?.goodData,
+					goodAt: entry?.goodAt,
+					failures: 0,
+					stale: false
+				};
+				cache.set(path, stored);
+				return { kind: 'pending', data: null, stale: false, fromCache: false };
+			}
+
+			// Erreur passagère (réseau, délai, 5xx, JSON mal formé, réponse trop lourde) :
+			// garde la dernière bonne valeur en cache (`stale: true`) + backoff exponentiel 1 → 15 min.
+			if (TRANSIENT_KINDS.has(res.kind)) {
+				const failures = (entry?.failures ?? 0) + 1;
+				const waitMs = errorBackoffMs(failures);
+				if (entry?.goodData !== undefined) {
+					cache.set(path, {
+						...entry,
+						at: finishedAt,
+						ttl: waitMs,
+						failures,
+						stale: true
+					});
+					return {
+						kind: 'ok',
+						data: entry.goodData,
+						stale: true,
+						staleAt: entry.goodAt ?? null,
+						fromCache: true
+					};
+				}
+				cache.set(path, {
+					at: finishedAt,
+					ttl: waitMs,
+					kind: res.kind,
+					data: null,
+					failures,
+					stale: false
+				});
+				return { kind: res.kind, data: null, stale: false, fromCache: false };
+			}
+
+			// Vrai 404 ou 403 sur les métadonnées d'un dépôt : évince toute donnée privée précédente.
+			if (opts.isMeta && opts.slug && (res.kind === 'not_found' || res.kind === 'forbidden')) {
+				evictRepoCache(opts.slug);
+			}
+
+			// Toutes les autres erreurs (403, 404, 422, redirect, invalid) sont mises en cache pour éviter toute rafale.
+			const failures = (entry?.failures ?? 0) + 1;
+			const waitMs = opts.cacheErrors?.has(res.kind) ? ttl : errorBackoffMs(failures);
+			cache.set(path, {
+				at: finishedAt,
+				ttl: waitMs,
+				etag: nextEtag,
+				kind: res.kind,
+				data: null,
+				failures,
+				stale: false
+			});
+			return { kind: res.kind, data: null, stale: false, fromCache: false };
+		})();
+
+		inFlight.set(path, job);
+		try {
+			return await job;
+		} finally {
+			inFlight.delete(path);
 		}
-		if (res.kind === 'ok') {
-			const stored = { at: now, ttl, etag: nextEtag, kind: 'ok', data: res.data };
-			cache.set(path, stored);
-			return { kind: 'ok', data: res.data, fromCache: false };
-		}
-		if (res.kind === 'pending') {
-			const stored = { at: now, ttl: ttls.pending, etag: nextEtag, kind: 'pending', data: null };
-			cache.set(path, stored);
-			return { kind: 'pending', data: null, fromCache: false };
-		}
-		if (opts.cacheErrors?.has(res.kind)) {
-			const stored = { at: now, ttl, etag: nextEtag, kind: res.kind, data: null };
-			cache.set(path, stored);
-		}
-		return { kind: res.kind, data: null, fromCache: false };
 	}
 
 	/**
-	 * Lit les blocs communs d'un dépôt (métadonnées, dernière version, commits, actions, liste des PR).
+	 * Lit les blocs communs d'un dépôt (métadonnées, dernière version, commits, actions de main, actions récentes, liste des PR).
 	 * @param {string} slug
 	 */
 	async function readBase(slug) {
 		const prefix = `/repos/${slug}`;
 		const metaRes = await cachedGet(prefix, ttls.meta, {
-			cacheErrors: new Set(['not_found', 'forbidden'])
+			cacheErrors: new Set(['not_found', 'forbidden']),
+			isMeta: true,
+			slug
 		});
 		if (metaRes.kind !== 'ok' || !metaRes.data || typeof metaRes.data !== 'object') {
 			const metaError =
@@ -376,47 +660,94 @@ export function createGitHub(config, options = {}) {
 				slug,
 				meta: null,
 				metaError,
+				stale: false,
+				staleAt: null,
 				release: null,
 				commits: null,
+				mainRuns: null,
 				runs: null,
 				pulls: null
 			};
 		}
 		const branch = String(metaRes.data.default_branch ?? 'main');
-		const [releaseRes, commitsRes, runsRes, pullsRes] = await Promise.all([
-			cachedGet(`${prefix}/releases/latest`, ttls.meta, { cacheErrors: new Set(['not_found']) }),
+		const mainRunsPath = `${prefix}/actions/runs?branch=${encodeURIComponent(branch)}&per_page=20`;
+		const [mainRunsRes, recentRunsRes, commitsRes, pullsRes, releaseRes] = await Promise.all([
+			cachedGet(mainRunsPath, ttls.dynamic, { cacheErrors: new Set(['not_found', 'forbidden']) }),
+			// En mode anonyme, on évite le second appel /actions/runs (toutes branches) pour tenir sous 50 req/h.
+			hasToken
+				? cachedGet(`${prefix}/actions/runs?per_page=10`, ttls.dynamic, {
+						cacheErrors: new Set(['not_found', 'forbidden'])
+					})
+				: Promise.resolve({
+						kind: 'skipped',
+						data: null,
+						stale: false,
+						staleAt: null,
+						fromCache: true
+					}),
 			cachedGet(`${prefix}/commits?sha=${encodeURIComponent(branch)}&per_page=4`, ttls.dynamic),
-			cachedGet(`${prefix}/actions/runs?per_page=10`, ttls.dynamic, {
-				cacheErrors: new Set(['not_found', 'forbidden'])
-			}),
 			cachedGet(`${prefix}/pulls?state=open&per_page=30`, ttls.dynamic, {
 				cacheErrors: new Set(['not_found', 'forbidden'])
-			})
+			}),
+			cachedGet(`${prefix}/releases/latest`, ttls.meta, { cacheErrors: new Set(['not_found']) })
 		]);
+		const anyStale = Boolean(
+			metaRes.stale ||
+			mainRunsRes.stale ||
+			recentRunsRes.stale ||
+			commitsRes.stale ||
+			pullsRes.stale ||
+			releaseRes.stale
+		);
+		const staleDates = [
+			metaRes.staleAt,
+			mainRunsRes.staleAt,
+			recentRunsRes.staleAt,
+			commitsRes.staleAt,
+			pullsRes.staleAt,
+			releaseRes.staleAt
+		].filter((v) => typeof v === 'number');
 		return {
 			slug,
 			meta: metaRes.data,
 			metaError: null,
+			stale: anyStale,
+			staleAt: staleDates.length ? Math.min(...staleDates) : null,
 			release: releaseRes.kind === 'ok' ? releaseRes.data : null,
 			commits: commitsRes.kind === 'ok' ? commitsRes.data : null,
-			runs: runsRes.kind === 'ok' ? runsRes.data : null,
+			mainRuns: mainRunsRes.kind === 'ok' ? mainRunsRes.data : null,
+			runs: recentRunsRes.kind === 'ok' ? recentRunsRes.data : null,
 			pulls: pullsRes.kind === 'ok' ? pullsRes.data : null
 		};
 	}
 
 	/**
-	 * Lit les détails coûteux uniquement pour le dépôt regardé : détail + checks des PR, activité (1 h) et trafic (15 min).
+	 * Lit les détails coûteux uniquement pour le dépôt regardé : détail PR + actions de la PR (`/actions/runs?head_sha=…`),
+	 * activité (1 h) et trafic (15 min).
 	 * @param {string} slug
 	 * @param {any} pullsPayload
 	 * @param {{ fetchDetail: boolean }} opts
 	 */
 	async function readDetail(slug, pullsPayload, { fetchDetail }) {
 		const prefix = `/repos/${slug}`;
-		/** @type {Map<number, { detail?: any, checks?: any }>} */
+		/** @type {Map<number, { detail?: any, runs?: any }>} */
 		const prDetails = new Map();
 		const pulls = Array.isArray(pullsPayload) ? pullsPayload.slice(0, MAX_PR_DETAILS) : [];
+		let stale = false;
+		/** @type {number | null} */
+		let staleAt = null;
 
-		// Détail PR + checks : lus sur le dépôt regardé (avec jeton), sinon servis depuis le cache s'ils y sont déjà.
+		/** @param {string} path */
+		const fromCacheOnly = (path) => {
+			const e = cache.get(path);
+			if (!e) return null;
+			if (e.stale && e.goodData !== undefined) {
+				return { kind: 'ok', data: e.goodData, stale: true, staleAt: e.goodAt ?? null };
+			}
+			return { kind: e.kind, data: e.data, stale: false, staleAt: null };
+		};
+
+		// Détail PR + état Actions de la PR via `/actions/runs?head_sha=…` (droit Actions: read, jamais Checks).
 		if (hasToken && pulls.length) {
 			await Promise.all(
 				pulls.map(async (pr) => {
@@ -427,23 +758,30 @@ export function createGitHub(config, options = {}) {
 						typeof pr?.head?.sha === 'string' && /^[0-9a-f]{7,40}$/i.test(pr.head.sha)
 							? pr.head.sha
 							: '';
-					const checksPath = sha ? `${prefix}/commits/${sha}/check-runs` : '';
-					const [dRes, cRes] = await Promise.all([
+					const runsPath = sha
+						? `${prefix}/actions/runs?head_sha=${encodeURIComponent(sha)}&per_page=20`
+						: '';
+					const [dRes, rRes] = await Promise.all([
 						fetchDetail
 							? cachedGet(detailPath, ttls.prDetail)
-							: Promise.resolve(cache.get(detailPath) ?? null),
-						checksPath
+							: Promise.resolve(fromCacheOnly(detailPath)),
+						runsPath
 							? fetchDetail
-								? cachedGet(checksPath, ttls.prDetail, {
+								? cachedGet(runsPath, ttls.prDetail, {
 										cacheErrors: new Set(['forbidden', 'not_found'])
 									})
-								: Promise.resolve(cache.get(checksPath) ?? null)
+								: Promise.resolve(fromCacheOnly(runsPath))
 							: Promise.resolve(null)
 					]);
-					if (dRes?.kind === 'ok' || cRes?.kind === 'ok') {
+					if (dRes?.stale || rRes?.stale) {
+						stale = true;
+						const t0 = dRes?.staleAt ?? rRes?.staleAt ?? null;
+						if (t0 !== null) staleAt = staleAt === null ? t0 : Math.min(staleAt, t0);
+					}
+					if (dRes?.kind === 'ok' || rRes?.kind === 'ok') {
 						prDetails.set(num, {
 							detail: dRes?.kind === 'ok' ? dRes.data : undefined,
-							checks: cRes?.kind === 'ok' ? cRes.data : undefined
+							runs: rRes?.kind === 'ok' ? rRes.data : undefined
 						});
 					}
 				})
@@ -456,7 +794,12 @@ export function createGitHub(config, options = {}) {
 			? await cachedGet(actPath, ttls.activity, {
 					cacheErrors: new Set(['unprocessable', 'not_found', 'forbidden'])
 				})
-			: cache.get(actPath);
+			: fromCacheOnly(actPath);
+		if (actRes?.stale) {
+			stale = true;
+			if (actRes.staleAt)
+				staleAt = staleAt === null ? actRes.staleAt : Math.min(staleAt, actRes.staleAt);
+		}
 		/** @type {import('./git.js').GitActivity} */
 		const activity = !actRes
 			? { status: 'unloaded', weeks26: [], total12: 0, total26: 0 }
@@ -466,7 +809,7 @@ export function createGitHub(config, options = {}) {
 					? { status: 'pending', weeks26: [], total12: 0, total26: 0 }
 					: { status: 'unavailable', weeks26: [], total12: 0, total26: 0 };
 
-		// Trafic 14 j (cache 15 min) : exige un jeton + droit Administration: read.
+		// Trafic 14 j (cache 15 min) : exige un jeton + droit facultatif Administration: read.
 		/** @type {import('./git.js').GitTraffic | null} */
 		let traffic = null;
 		if (!hasToken) {
@@ -491,7 +834,7 @@ export function createGitHub(config, options = {}) {
 				? await cachedGet(viewsPath, ttls.traffic, {
 						cacheErrors: new Set(['forbidden', 'not_found'])
 					})
-				: cache.get(viewsPath);
+				: fromCacheOnly(viewsPath);
 
 			if (!viewsRes) {
 				traffic = {
@@ -516,16 +859,17 @@ export function createGitHub(config, options = {}) {
 					paths: []
 				};
 			} else if (viewsRes.kind === 'ok') {
+				if (viewsRes.stale) stale = true;
 				const [clonesRes, refsRes, pathsRes] = await Promise.all([
 					fetchDetail
 						? cachedGet(clonesPath, ttls.traffic, { cacheErrors: new Set(['forbidden']) })
-						: Promise.resolve(cache.get(clonesPath) ?? null),
+						: Promise.resolve(fromCacheOnly(clonesPath)),
 					fetchDetail
 						? cachedGet(refsPath, ttls.traffic, { cacheErrors: new Set(['forbidden']) })
-						: Promise.resolve(cache.get(refsPath) ?? null),
+						: Promise.resolve(fromCacheOnly(refsPath)),
 					fetchDetail
 						? cachedGet(pathsPath, ttls.traffic, { cacheErrors: new Set(['forbidden']) })
-						: Promise.resolve(cache.get(pathsPath) ?? null)
+						: Promise.resolve(fromCacheOnly(pathsPath))
 				]);
 				traffic = mapGitHubTraffic({
 					views: viewsRes.data,
@@ -547,7 +891,29 @@ export function createGitHub(config, options = {}) {
 			}
 		}
 
-		return { prDetails, activity, traffic };
+		return { prDetails, activity, traffic, stale, staleAt };
+	}
+
+	/**
+	 * Avant d'envoyer une salve en parallèle avec un jeton non encore vérifié (ou après un 401 expiré),
+	 * sonde le premier dépôt seul : un jeton refusé (401) ne coûte ainsi qu'UN SEUL appel pour toute la source.
+	 */
+	async function ensureAuthProbe() {
+		if (!hasToken || !repos.length) return;
+		if (authVerified && !authFailed) return;
+		if (nowFn() < authBlockedUntil) return;
+		if (!authProbeInFlight) {
+			authProbeInFlight = (async () => {
+				await cachedGet(`/repos/${repos[0]}`, ttls.meta, {
+					cacheErrors: new Set(['not_found', 'forbidden']),
+					isMeta: true,
+					slug: repos[0]
+				});
+			})().finally(() => {
+				authProbeInFlight = null;
+			});
+		}
+		await authProbeInFlight;
 	}
 
 	/**
@@ -557,12 +923,15 @@ export function createGitHub(config, options = {}) {
 	 */
 	async function read(opts = {}) {
 		const now = nowFn();
+		anonBudgetHit = false;
 		if (!repos.length) {
 			return {
 				source: sourceName,
 				provider: 'github',
 				authenticated: hasToken,
 				selected: null,
+				stale: false,
+				staleAt: null,
 				rateLimited: false,
 				rateResetAt: null,
 				note: null,
@@ -571,9 +940,20 @@ export function createGitHub(config, options = {}) {
 			};
 		}
 
-		const bases = await Promise.all(repos.map((slug) => readBase(slug)));
+		// Garantit 1 seul appel réseau initial si le jeton est refusé (401).
+		await ensureAuthProbe();
 
-		// Pré-sélectionne le dépôt demandé (validé dans la liste configurée), sinon le dernier regardé, sinon le premier qui demande une action.
+		// Sans jeton au-delà de 8 dépôts, lecture séquentielle pour prioriser les premiers dépôts dans le budget horaire (< 50 req/h).
+		let bases;
+		if (!hasToken && repos.length > 8) {
+			bases = [];
+			for (const slug of repos) {
+				bases.push(await readBase(slug));
+			}
+		} else {
+			bases = await Promise.all(repos.map((slug) => readBase(slug)));
+		}
+
 		const requested = typeof opts.repo === 'string' && repos.includes(opts.repo) ? opts.repo : null;
 		const prelim = bases.map((b) => mapGitHubRepo({ ...b, now }));
 		const selected =
@@ -594,7 +974,9 @@ export function createGitHub(config, options = {}) {
 								total12: 0,
 								total26: 0
 							}),
-							traffic: null
+							traffic: null,
+							stale: false,
+							staleAt: null
 						})
 					: readDetail(b.slug, b.pulls, { fetchDetail: b.slug === selected })
 			)
@@ -610,20 +992,32 @@ export function createGitHub(config, options = {}) {
 			})
 		);
 
+		const anyStale = bases.some((b) => b.stale) || details.some((d) => d.stale);
+		const staleTimes = [...bases.map((b) => b.staleAt), ...details.map((d) => d.staleAt)].filter(
+			(v) => typeof v === 'number'
+		);
+		const staleAt = staleTimes.length ? Math.min(...staleTimes) : null;
+
 		const rateLimited = nowFn() < rateBlockedUntil;
 		const note = authFailed
 			? t('Jeton GitHub refusé (HTTP 401). Vérifie la clé dans les réglages.')
 			: rateLimited
 				? t('Limite GitHub atteinte : reprise automatique après réinitialisation du quota.')
-				: !hasToken
-					? t('Sans jeton : 60 req/h sur api.github.com, rythme ralenti.')
-					: null;
+				: anyStale
+					? t('Données en cache (GitHub temporairement injoignable).')
+					: !hasToken && anonBudgetHit
+						? t('Sans jeton : budget local atteint (< 50 req/h), reprise au prochain créneau.')
+						: !hasToken
+							? t('Sans jeton : 60 req/h sur api.github.com, rythme ralenti.')
+							: null;
 
 		return {
 			source: sourceName,
 			provider: 'github',
 			authenticated: hasToken,
 			selected,
+			stale: anyStale,
+			staleAt,
 			rateLimited,
 			rateResetAt: rateLimited ? rateBlockedUntil : null,
 			note,
@@ -636,6 +1030,11 @@ export function createGitHub(config, options = {}) {
 		read,
 		forget() {
 			cache.clear();
+			anonCallTimes = [];
+			authVerified = !hasToken;
+			authFailed = false;
+			authFailures = 0;
+			authBlockedUntil = 0;
 		}
 	};
 }

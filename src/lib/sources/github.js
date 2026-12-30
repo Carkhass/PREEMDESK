@@ -57,7 +57,7 @@ export default {
 			kind: 'secret',
 			required: false,
 			env: 'GITHUB_TOKEN',
-			help: 'Facultatif (60 req/h sans jeton, 5 000 req/h avec). Jeton fin en lecture seule : Metadata, Contents, Actions, Pull requests, Checks. Droit « Administration : read » facultatif pour le trafic 14 jours.'
+			help: 'Facultatif (60 req/h sans jeton, 5 000 req/h avec). Jeton fin en lecture seule : Metadata, Contents, Actions, Pull requests. Droit « Administration : read » facultatif pour le trafic 14 jours.'
 		}
 	],
 	schema: v.object({

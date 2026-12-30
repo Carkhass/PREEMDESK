@@ -1,11 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import http from 'node:http';
-import { isGitHubRepo } from '#lib/sources/github.js';
+import githubSource, { isGitHubRepo } from '#lib/sources/github.js';
 import { probe } from '#lib/sources/github.server.js';
 import {
 	gitAlerts,
+	mainBranchCi,
 	mapGitHubActivity,
+	mapGitHubRuns,
 	normalizeRepos,
 	safeGitHubHref,
 	screenGitData
@@ -175,6 +178,23 @@ test('github : lecture complète, ETag 304, détail sur dépôt regardé seul, s
 						author: { login: 'k.valen' }
 					}
 				])
+			);
+		}
+		if (url.includes('/actions/runs?head_sha=')) {
+			res.writeHead(200, { 'content-type': 'application/json' });
+			return res.end(
+				JSON.stringify({
+					workflow_runs: [
+						{
+							id: 901,
+							workflow_id: 1,
+							name: 'PR CI',
+							status: 'completed',
+							conclusion: url.includes('9b20d11') ? 'failure' : 'success',
+							updated_at: '2026-12-30T01:00:00Z'
+						}
+					]
+				})
 			);
 		}
 		if (url.includes('/actions/runs')) {
@@ -706,4 +726,446 @@ test('github : données de démo dans mock.js et filtrage extérieur sur la dém
 	assert.equal(outside?.outside, true);
 	assert.equal(outside?.repos.length, 4);
 	assert.ok(outside?.repos.every((r) => r.traffic === null));
+});
+
+test('point 1 : erreur passagère conserve la dernière bonne valeur (stale) sans fermer l’alerte ; 404/401 évince le privé', async () => {
+	const TOKEN = 'github_pat_STALE_TEST_123';
+	let mode = 'ok';
+	const srv = await startFakeGitHub((req, res) => {
+		const url = req.url ?? '/';
+		if (mode === '500') {
+			res.writeHead(502, { 'content-type': 'application/json' });
+			return res.end(JSON.stringify({ message: 'Bad Gateway' }));
+		}
+		if (mode === '404' && url === '/repos/nova/secret-lab') {
+			res.writeHead(404, { 'content-type': 'application/json' });
+			return res.end(JSON.stringify({ message: 'Not Found' }));
+		}
+		if (url === '/repos/nova/holo-relay') {
+			res.writeHead(200, { 'content-type': 'application/json' });
+			return res.end(
+				JSON.stringify({
+					private: false,
+					default_branch: 'main',
+					stargazers_count: 100,
+					open_issues_count: 2
+				})
+			);
+		}
+		if (url === '/repos/nova/secret-lab') {
+			res.writeHead(200, { 'content-type': 'application/json' });
+			return res.end(
+				JSON.stringify({
+					private: true,
+					default_branch: 'main',
+					stargazers_count: 1,
+					open_issues_count: 1
+				})
+			);
+		}
+		if (url.includes('/actions/runs?head_sha=')) {
+			res.writeHead(200, { 'content-type': 'application/json' });
+			return res.end(
+				JSON.stringify({
+					workflow_runs: [
+						{
+							id: 901,
+							workflow_id: 1,
+							name: 'PR CI',
+							status: 'completed',
+							conclusion: url.includes('9b20d11') ? 'failure' : 'success',
+							updated_at: '2026-12-30T01:00:00Z'
+						}
+					]
+				})
+			);
+		}
+		if (url.includes('/actions/runs')) {
+			res.writeHead(200, { 'content-type': 'application/json' });
+			return res.end(
+				JSON.stringify({
+					workflow_runs: [
+						{
+							id: 501,
+							workflow_id: 1,
+							name: 'CI // Tests',
+							event: 'push',
+							head_branch: 'main',
+							head_sha: '8f3c2a1000000000000000000000000000000000',
+							status: 'completed',
+							conclusion: 'failure',
+							updated_at: '2026-12-30T01:00:00Z'
+						}
+					]
+				})
+			);
+		}
+		res.writeHead(200, { 'content-type': 'application/json' });
+		res.end(url.includes('/releases/latest') ? '{}' : '[]');
+	});
+
+	try {
+		let now = Date.parse('2026-12-30T02:00:00Z');
+		const client = createGitHub(
+			{ repos: ['nova/holo-relay', 'nova/secret-lab'], key: TOKEN },
+			{ baseUrl: srv.url, now: () => now }
+		);
+		const d1 = await client.read();
+		assert.equal(d1.stale, false);
+		assert.equal(gitAlerts(d1).length, 2);
+
+		// Erreur passagère (HTTP 502) après expiration du TTL : la dernière bonne valeur reste servie, marquée `stale`
+		mode = '500';
+		now += 20 * 60_000;
+		const d2 = await client.read();
+		assert.equal(d2.stale, true);
+		assert.equal(d2.repos[0].mainCi, 'fail');
+		assert.equal(gitAlerts(d2).length, 2); // aucune fausse fin de panne !
+
+		// Vrai 404 sur un dépôt privé : évince les données privées, ne les ressert pas indéfiniment
+		mode = '404';
+		now += 20 * 60_000;
+		const d3 = await client.read();
+		const priv = d3.repos.find((r) => r.id === 'nova/secret-lab');
+		assert.equal(priv?.error, 'not_found');
+		assert.equal(priv?.isPublic, false);
+		assert.equal(priv?.runs.length, 0);
+	} finally {
+		await srv.close();
+	}
+});
+
+test('point 2 : 401 = 1 seul essai pour toute la source + backoff exponentiel + déduplication in-flight', async () => {
+	let calls401 = 0;
+	let slowCalls = 0;
+	const srv401 = await startFakeGitHub((req, res) => {
+		calls401 += 1;
+		res.writeHead(401, { 'content-type': 'application/json' });
+		res.end(JSON.stringify({ message: 'Bad credentials' }));
+	});
+	const srvSlow = await startFakeGitHub((req, res) => {
+		slowCalls += 1;
+		setTimeout(() => {
+			res.writeHead(200, { 'content-type': 'application/json' });
+			if (req.url === '/repos/nova/holo-relay') {
+				return res.end(
+					JSON.stringify({
+						private: false,
+						default_branch: 'main',
+						stargazers_count: 10,
+						open_issues_count: 0
+					})
+				);
+			}
+			res.end(req.url?.includes('/actions/runs') ? '{"workflow_runs":[]}' : '[]');
+		}, 40);
+	});
+
+	try {
+		// 4 dépôts lus toutes les 10 s pendant 1 heure sur 401 : 1 seul essai initial + backoff 1->2->4->8->15 min
+		let now = 1_700_000_000_000;
+		const badClient = createGitHub(
+			{
+				repos: ['nova/a', 'nova/b', 'nova/c', 'nova/d'],
+				key: 'ghp_bad_token'
+			},
+			{ baseUrl: srv401.url, now: () => now }
+		);
+		await badClient.read();
+		assert.equal(calls401, 1, '401 doit faire 1 seul essai pour toute la source à t=0');
+		for (let sec = 10; sec <= 3600; sec += 10) {
+			now = 1_700_000_000_000 + sec * 1000;
+			await badClient.read();
+		}
+		assert.ok(
+			calls401 <= 10,
+			`401 sur 1 h avec 4 dépôts lus /10 s doit rester <= 10 appels (obtenu ${calls401})`
+		);
+
+		// Appels simultanés vers le même chemin (carte + alertes) = 1 seule requête par chemin
+		const dedupClient = createGitHub(
+			{ repos: ['nova/holo-relay'], key: 'ghp_ok' },
+			{ baseUrl: srvSlow.url }
+		);
+		await Promise.all([dedupClient.read(), dedupClient.read(), dedupClient.read()]);
+		// Sans déduplication, 3 appels simultanés tripleraient le nombre de requêtes (> 20)
+		assert.ok(slowCalls <= 12, `appels simultanés doivent être dédupliqués (obtenu ${slowCalls})`);
+	} finally {
+		await srv401.close();
+		await srvSlow.close();
+	}
+});
+
+test('point 3 : état de main exact (branch=main séparé, forks/PR ignorés, agrégation par workflow sur le dernier commit)', async () => {
+	// Cas 3a : PR d'un fork nommée `main` ignorée + même commit Tests(fail) puis Lint(ok) -> fail
+	const runs = mapGitHubRuns(
+		{
+			workflow_runs: [
+				{
+					id: 1,
+					workflow_id: 10,
+					name: 'Fork PR',
+					event: 'pull_request',
+					head_branch: 'main',
+					head_repository: { full_name: 'stranger/holo-relay' },
+					head_sha: 'ffffffff00000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'failure',
+					updated_at: '2026-12-30T03:00:00Z'
+				},
+				{
+					id: 2,
+					workflow_id: 20,
+					name: 'Lint',
+					event: 'push',
+					head_branch: 'main',
+					head_repository: { full_name: 'nova/holo-relay' },
+					head_sha: 'abc1234000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					updated_at: '2026-12-30T02:02:00Z'
+				},
+				{
+					id: 3,
+					workflow_id: 30,
+					name: 'Tests',
+					event: 'push',
+					head_branch: 'main',
+					head_repository: { full_name: 'nova/holo-relay' },
+					head_sha: 'abc1234000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'failure',
+					updated_at: '2026-12-30T02:00:00Z'
+				}
+			]
+		},
+		'nova',
+		'holo-relay',
+		'main'
+	);
+	assert.equal(
+		runs[0].isMain,
+		false,
+		'une PR de fork nommée main ne doit jamais compter comme main'
+	);
+	assert.equal(
+		mainBranchCi(runs),
+		'fail',
+		'sur le même commit main, Tests(fail) + Lint(ok) plus récent doit rester fail'
+	);
+
+	// Cas 3b : 10 dernières actions sur d'autres branches ne doivent pas effacer un échec sur main
+	const srv = await startFakeGitHub((req, res) => {
+		const url = req.url ?? '/';
+		res.writeHead(200, { 'content-type': 'application/json' });
+		if (url === '/repos/nova/holo-relay') {
+			return res.end(
+				JSON.stringify({
+					private: false,
+					default_branch: 'main',
+					stargazers_count: 10,
+					open_issues_count: 0
+				})
+			);
+		}
+		if (url.startsWith('/repos/nova/holo-relay/actions/runs?branch=main')) {
+			return res.end(
+				JSON.stringify({
+					workflow_runs: [
+						{
+							id: 900,
+							workflow_id: 1,
+							name: 'Main CI',
+							event: 'push',
+							head_branch: 'main',
+							head_repository: { full_name: 'nova/holo-relay' },
+							head_sha: 'deadbee000000000000000000000000000000000',
+							status: 'completed',
+							conclusion: 'failure',
+							updated_at: '2026-12-29T00:00:00Z'
+						}
+					]
+				})
+			);
+		}
+		if (url.startsWith('/repos/nova/holo-relay/actions/runs')) {
+			// 10 runs récents tous sur des branches feat/*
+			return res.end(
+				JSON.stringify({
+					workflow_runs: Array.from({ length: 10 }, (_, i) => ({
+						id: 1000 + i,
+						workflow_id: 1,
+						name: 'Feature CI',
+						event: 'push',
+						head_branch: `feat/br-${i}`,
+						head_repository: { full_name: 'nova/holo-relay' },
+						head_sha: `111111${i}000000000000000000000000000000000`,
+						status: 'completed',
+						conclusion: 'success',
+						updated_at: `2026-12-30T01:0${i}:00Z`
+					}))
+				})
+			);
+		}
+		res.end('[]');
+	});
+
+	try {
+		const client = createGitHub(
+			{ repos: ['nova/holo-relay'], key: 'ghp_ok' },
+			{ baseUrl: srv.url }
+		);
+		const data = await client.read();
+		assert.equal(data.repos[0].mainCi, 'fail');
+		assert.equal(gitAlerts(data).length, 1);
+	} finally {
+		await srv.close();
+	}
+});
+
+test('point 4 : état PR déduit de /actions/runs?head_sha=… et aucune mention du droit Checks', async () => {
+	/** @type {string[]} */
+	const paths = [];
+	const srv = await startFakeGitHub((req, res) => {
+		const url = req.url ?? '/';
+		paths.push(url);
+		res.writeHead(200, { 'content-type': 'application/json' });
+		if (url === '/repos/nova/holo-relay') {
+			return res.end(
+				JSON.stringify({
+					private: false,
+					default_branch: 'main',
+					stargazers_count: 10,
+					open_issues_count: 1
+				})
+			);
+		}
+		if (url.startsWith('/repos/nova/holo-relay/pulls?')) {
+			return res.end(
+				JSON.stringify([
+					{
+						number: 77,
+						title: 'PR via Actions',
+						draft: false,
+						user: { login: 'dev' },
+						created_at: '2026-12-30T00:00:00Z',
+						head: { sha: '7777777000000000000000000000000000000000' },
+						requested_reviewers: []
+					}
+				])
+			);
+		}
+		if (url === '/repos/nova/holo-relay/pulls/77') {
+			return res.end(JSON.stringify({ mergeable: true, mergeable_state: 'clean' }));
+		}
+		if (url.includes('head_sha=7777777000000000000000000000000000000000')) {
+			return res.end(
+				JSON.stringify({
+					workflow_runs: [
+						{
+							id: 771,
+							workflow_id: 1,
+							name: 'PR Tests',
+							status: 'completed',
+							conclusion: 'failure',
+							updated_at: '2026-12-30T00:10:00Z'
+						}
+					]
+				})
+			);
+		}
+		res.end(url.includes('/actions/runs') ? '{"workflow_runs":[]}' : '[]');
+	});
+
+	try {
+		const client = createGitHub(
+			{ repos: ['nova/holo-relay'], key: 'ghp_ok' },
+			{ baseUrl: srv.url }
+		);
+		const data = await client.read({ repo: 'nova/holo-relay' });
+		assert.ok(!paths.some((p) => p.includes('/check-runs')), 'ne doit plus appeler /check-runs');
+		assert.ok(paths.some((p) => p.includes('/actions/runs?head_sha=')));
+		assert.equal(data.repos[0].prs[0].checks, 'fail');
+	} finally {
+		await srv.close();
+	}
+
+	// Aucune mention du droit inexistant « Checks » dans la fiche, les docs ni l'exemple YAML
+	for (const file of [
+		'src/lib/sources/github.js',
+		'src/lib/sources/sources.en.js',
+		'config/preemdesk.example.yaml',
+		'docs/architecture.md',
+		'docs/guide.md',
+		'docs/guide.en.md'
+	]) {
+		const text = readFileSync(file, 'utf8');
+		const githubLines = text
+			.split(/\r?\n/)
+			.filter((l) => /github|fine-grained|jeton fin|pull requests/i.test(l));
+		assert.ok(
+			!githubLines.some((l) => /\bChecks\b|check-runs/i.test(l)),
+			`mention de Checks trouvée dans ${file}`
+		);
+	}
+	assert.equal(githubSource.id, 'github');
+});
+
+test('point 5 : comptage exact des appels sur 1 h pour 1, 4, 8 et 20 dépôts (sans jeton < 50 req/h, avec jeton borné)', async () => {
+	let calls = 0;
+	const srv = await startFakeGitHub((req, res) => {
+		calls += 1;
+		const url = req.url ?? '/';
+		res.writeHead(200, { 'content-type': 'application/json' });
+		if (/^\/repos\/[^/]+\/[^/?]+$/.test(url)) {
+			return res.end(
+				JSON.stringify({
+					private: false,
+					default_branch: 'main',
+					stargazers_count: 5,
+					open_issues_count: 0
+				})
+			);
+		}
+		if (url.includes('/stats/commit_activity')) {
+			return res.end(
+				JSON.stringify(Array.from({ length: 52 }, () => ({ days: [0, 1, 0, 0, 0, 0, 0] })))
+			);
+		}
+		res.end(url.includes('/actions/runs') ? '{"workflow_runs":[]}' : '[]');
+	});
+
+	try {
+		for (const count of [1, 4, 8, 20]) {
+			const repos = Array.from({ length: count }, (_, i) => `org/repo-${i + 1}`);
+
+			// Sans jeton : < 50 appels sur une heure complète (relevé chaque minute, dépôt regardé compris)
+			calls = 0;
+			let now = 1_700_000_000_000;
+			const anon = createGitHub({ repos }, { baseUrl: srv.url, now: () => now });
+			for (let min = 0; min < 60; min += 1) {
+				now = 1_700_000_000_000 + min * 60_000;
+				await anon.read({ repo: repos[0] });
+			}
+			assert.ok(
+				calls < 50,
+				`sans jeton, ${count} dépôts sur 1 h doit rester < 50 appels (obtenu ${calls})`
+			);
+
+			// Avec jeton : borné et cohérent (bien sous 5 000 req/h)
+			calls = 0;
+			now = 1_700_000_000_000;
+			const auth = createGitHub({ repos, key: 'ghp_ok' }, { baseUrl: srv.url, now: () => now });
+			for (let min = 0; min < 60; min += 1) {
+				now = 1_700_000_000_000 + min * 60_000;
+				await auth.read({ repo: repos[0] });
+			}
+			assert.ok(
+				calls <= 1500,
+				`avec jeton, ${count} dépôts sur 1 h doit rester borné (obtenu ${calls})`
+			);
+		}
+	} finally {
+		await srv.close();
+	}
 });

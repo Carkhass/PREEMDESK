@@ -1031,7 +1031,7 @@ export const SOURCES_EN = {
 			},
 			key: {
 				label: 'API token',
-				help: 'Optional (60 req/h without a token, 5,000 req/h with one). Read-only fine-grained PAT: Metadata, Contents, Actions, Pull requests, Checks. Optional "Administration: read" permission for 14-day traffic.'
+				help: 'Optional (60 req/h without a token, 5,000 req/h with one). Read-only fine-grained PAT: Metadata, Contents, Actions, Pull requests. Optional "Administration: read" permission for 14-day traffic.'
 			}
 		},
 		docs: {
