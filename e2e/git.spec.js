@@ -543,6 +543,10 @@ async function auditGitCard(page) {
 		const docOverflowX = document.documentElement.scrollWidth - window.innerWidth;
 		const panelOverflowX = panel.scrollWidth - panel.clientWidth;
 		const panelOverflowY = panel.scrollHeight - panel.clientHeight;
+		let colOverflowY = 0;
+		for (const col of panel.querySelectorAll('.col-left, .col-right, .col-narrow')) {
+			colOverflowY = Math.max(colOverflowY, col.scrollHeight - col.clientHeight);
+		}
 		const hasCompactMention = (panel.textContent ?? '').includes('Vue compacte');
 
 		// Collecte les boîtes VISIBLES des nœuds textes (rognées par tout ancêtre overflow:hidden)
@@ -606,7 +610,7 @@ async function auditGitCard(page) {
 			height: Math.round(pRect.height),
 			docOverflowX,
 			panelOverflowX,
-			panelOverflowY,
+			panelOverflowY: Math.max(panelOverflowY, colOverflowY),
 			hasCompactMention,
 			overlaps
 		};

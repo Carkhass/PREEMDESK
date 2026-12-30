@@ -258,16 +258,17 @@ export function planSmallRows(rawRepos, availHeight, availWidth, opts = {}) {
 const SEC_HEAD_H = 22;
 const BLOCK_GAP = 12;
 const EMPTY_STATE_H = 36;
-const ACTIVITY_MIN_H = 166;
-const ACTIVITY_COMPACT_H = 148;
+const ACTIVITY_MIN_H = 172;
+const ACTIVITY_COMPACT_H = 164;
 const TRAFFIC_BASE_H = 216;
 const TRAFFIC_ITEM_H = 30;
-const RUN_DEFAULT_H = 46;
-const PR_DEFAULT_H = 56;
-const COMMIT_DEFAULT_H = 46;
+const RUN_DEFAULT_H = 48;
+const PR_DEFAULT_H = 61;
+const COMMIT_DEFAULT_H = 48;
 const RUN_GAP = 4;
 const PR_GAP = 5;
 const COMMIT_GAP = 3;
+const COL_SAFETY_PX = 6;
 
 /**
  * Estime la hauteur réelle (px) de chaque ligne d'action selon la longueur de son titre et la largeur de colonne
@@ -281,9 +282,9 @@ export function estimateRunHeights(runs, colWidth = 520) {
 	const charsPerLine = Math.max(28, Math.floor(textW / 5.5));
 	return (runs ?? []).map((run) => {
 		const title = run.title && run.title !== run.name ? run.title : '';
-		if (!title) return 42;
+		if (!title) return 44;
 		const lines = Math.min(4, Math.max(1, Math.ceil(title.length / charsPerLine)));
-		return 30 + lines * 16;
+		return 32 + lines * 16;
 	});
 }
 
@@ -298,7 +299,7 @@ export function estimatePrHeights(prs, colWidth = 520) {
 	const charsPerLine = Math.max(26, Math.floor(textW / 6.1));
 	return (prs ?? []).map((pr) => {
 		const lines = Math.min(3, Math.max(1, Math.ceil((pr.title?.length ?? 0) / charsPerLine)));
-		return 39 + lines * 18;
+		return 43 + lines * 18;
 	});
 }
 
@@ -309,11 +310,11 @@ export function estimatePrHeights(prs, colWidth = 520) {
  * @returns {number[]}
  */
 export function estimateCommitHeights(commits, colWidth = 520) {
-	const textW = Math.max(160, colWidth - 155);
-	const charsPerLine = Math.max(24, Math.floor(textW / 5.8));
+	const textW = Math.max(150, colWidth - 165);
+	const charsPerLine = Math.max(22, Math.floor(textW / 6.5));
 	return (commits ?? []).map((c) => {
 		const lines = Math.min(2, Math.max(1, Math.ceil((c.message?.length ?? 0) / charsPerLine)));
-		return 28 + lines * 18;
+		return 28 + lines * 19;
 	});
 }
 
@@ -334,6 +335,7 @@ function allocateColumnSections(availH, sections) {
 		sec.heights?.[idx] ?? sec.defaultH;
 
 	const fixedCost =
+		COL_SAFETY_PX +
 		Math.max(0, sections.length - 1) * BLOCK_GAP +
 		sections.reduce((sum, s) => sum + SEC_HEAD_H + (s.count === 0 ? EMPTY_STATE_H : 0), 0);
 
@@ -417,7 +419,7 @@ export function planLargeCounts(mode, availHeight, opts = {}) {
 	}
 
 	if (mode === 'narrow') {
-		const narrowRepoH = colWidth < 680 ? 72 : 52;
+		const narrowRepoH = colWidth < 680 ? 68 : 44;
 		const minRunsH =
 			SEC_HEAD_H +
 			(runCount === 0
@@ -479,10 +481,12 @@ export function planLargeCounts(mode, availHeight, opts = {}) {
 	// Colonne droite : Actions récentes + Pull Requests ouvertes (+ Derniers commits si trafficVisible)
 	const commitsOnLeft = opts.commitsOnLeft ?? !trafficVisible;
 
-	const repoBlockH = colWidth < 500 ? 98 : 84;
-	const quietNoteH = colWidth < 520 ? 48 : 34;
+	const repoBlockH = colWidth < 500 ? 104 : 86;
+	const quietNoteH = colWidth < 520 ? 50 : 34;
+	const compactWideActivity = Boolean(showActivity && trafficVisible && availHeight < 480);
 	let leftFixed = repoBlockH;
-	if (showActivity) leftFixed += BLOCK_GAP + ACTIVITY_MIN_H;
+	if (showActivity)
+		leftFixed += BLOCK_GAP + (compactWideActivity ? ACTIVITY_COMPACT_H : ACTIVITY_MIN_H);
 	if (trafficQuietNote && !trafficVisible) leftFixed += BLOCK_GAP + quietNoteH;
 
 	let maxCommits = 0;
@@ -504,13 +508,20 @@ export function planLargeCounts(mode, availHeight, opts = {}) {
 		maxCommits = leftAlloc.taken.commits;
 		growActivity = Boolean(showActivity && leftAlloc.allShown && leftAlloc.leftover >= 24);
 	} else {
-		// Trafic affiché en colonne gauche : calcule combien d'items de top tiennent, et laisse courbe/activité grandir.
+		// Trafic affiché en colonne gauche : calcule combien d'items de top tiennent (0..4) sans jamais rogner.
 		const freeForTraffic = availHeight - leftFixed - BLOCK_GAP;
-		maxTrafficItems = Math.max(
-			2,
-			Math.min(4, Math.floor((freeForTraffic - TRAFFIC_BASE_H + 36) / TRAFFIC_ITEM_H))
-		);
-		const trafficUsed = TRAFFIC_BASE_H + maxTrafficItems * TRAFFIC_ITEM_H;
+		const trafficChartOnlyH = 186;
+		const trafficListsHeaderH = 34;
+		maxTrafficItems =
+			freeForTraffic < trafficChartOnlyH + trafficListsHeaderH + TRAFFIC_ITEM_H
+				? 0
+				: Math.min(
+						4,
+						Math.floor((freeForTraffic - trafficChartOnlyH - trafficListsHeaderH) / TRAFFIC_ITEM_H)
+					);
+		const trafficUsed =
+			trafficChartOnlyH +
+			(maxTrafficItems > 0 ? trafficListsHeaderH + maxTrafficItems * TRAFFIC_ITEM_H : 0);
 		const leftSurplus = freeForTraffic - trafficUsed;
 		growActivity = Boolean(showActivity && leftSurplus >= 36);
 		growTraffic = leftSurplus >= 16;

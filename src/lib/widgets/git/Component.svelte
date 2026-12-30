@@ -867,6 +867,7 @@
 							<ActivityMatrix
 								activity={activeRepo.activity}
 								weeks={activityWeeks}
+								compact={trafficVisible && effectiveGridHeight > 0 && effectiveGridHeight < 480}
 								grow={largeCounts.growActivity}
 							/>
 						{/if}
