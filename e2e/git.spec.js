@@ -2108,3 +2108,52 @@ test('relecture 7c0cebd — défaut 3 : rechargement immédiat depuis le cache (
 	await expect(page.locator('.git-panel .tile-act-empty')).toHaveCount(0);
 	expect(await page.locator('body').textContent()).not.toContain('priv-lot5');
 });
+
+test('point 2 : tableau forcé à 3 dépôts en 900×800 — le titre long du commit s’affiche entier sur > 2 lignes sans coupure', async ({
+	page
+}) => {
+	await setConfig({
+		title: 'GIT//TABLE-3',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: {
+			github: {
+				repos: ['nova/holo-relay', 'nova/pulse-agent', 'atlas/svc-01'],
+				key: '${GITHUB_TOKEN}',
+				severity: 'warning'
+			}
+		},
+		layouts: {
+			desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1, options: { view: 'table' } }] },
+			desks: []
+		}
+	});
+	await page.setViewportSize({ width: 900, height: 800 });
+	await page.goto(`${baseUrl}/`);
+	await expect(page.locator('.git-panel .m2-body')).toBeVisible();
+	await page.waitForTimeout(250);
+
+	const check = await page.evaluate(() => {
+		const row = document.querySelector('.git-panel .m2-row[data-open-repo="atlas/svc-01"]');
+		const box = row?.querySelector('.c-msg-tall-box');
+		const msg = row?.querySelector('.c-msg-tall');
+		if (!row || !box || !msg) return null;
+		return {
+			rowH: row.getBoundingClientRect().height,
+			boxClientH: box.clientHeight,
+			msgScrollH: msg.scrollHeight,
+			overflowAttr: box.getAttribute('data-overflow')
+		};
+	});
+	expect(check).not.toBeNull();
+	expect(check?.rowH ?? 0, 'ligne haute >= 120 px à 3 dépôts en 900×800').toBeGreaterThanOrEqual(
+		120
+	);
+	expect(
+		(check?.msgScrollH ?? 999) - (check?.boxClientH ?? 0),
+		'le titre long du commit tient entièrement sans être coupé après 2 lignes'
+	).toBeLessThanOrEqual(2);
+	const audit = await auditGitCard(page);
+	expect(audit.panelOverflowX).toBeLessThanOrEqual(2);
+	expect(audit.panelOverflowY).toBeLessThanOrEqual(2);
+});

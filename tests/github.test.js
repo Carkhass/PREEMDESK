@@ -1763,6 +1763,70 @@ test('lot 4 — point 2 : actions identiques montrent display_title nettoyé ou 
 	assert.equal(repo.runs[1].title, 'fix(cache): nettoyer les couches périmées');
 	assert.equal(repo.runs[1].status, 'running');
 	assert.equal(repo.runs[2].title, 'chore(base): passer sur node 22 alpine');
+
+	// Point 3 : quand GitHub tronque `display_title` par « … » ou « ... », on reprend le message complet du commit de même sha
+	const truncatedRepo = mapGitHubRepo({
+		slug: 'acme/app',
+		meta: { private: false, default_branch: 'main' },
+		mainRuns: {
+			workflow_runs: [
+				{
+					id: 501,
+					workflow_id: 1,
+					name: 'CI',
+					display_title: 'Compose, login, setti…',
+					head_branch: 'main',
+					head_sha: 'aaaa111000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					updated_at: '2026-12-30T10:00:00Z'
+				},
+				{
+					id: 502,
+					workflow_id: 2,
+					name: 'Lint',
+					display_title: 'feat(auth): support OIDC...',
+					head_branch: 'main',
+					head_sha: 'bbbb222000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					updated_at: '2026-12-30T09:50:00Z'
+				},
+				{
+					id: 503,
+					workflow_id: 3,
+					name: 'Build',
+					display_title: 'Autre commit inconnu…',
+					head_branch: 'main',
+					head_sha: 'cccc333000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					updated_at: '2026-12-30T09:40:00Z'
+				}
+			]
+		},
+		commits: [
+			{
+				sha: 'aaaa111000000000000000000000000000000000',
+				commit: {
+					message: 'Compose, login, settings et import YAML complets',
+					author: { date: '2026-12-30T10:00:00Z' }
+				},
+				author: { login: 'dev' }
+			},
+			{
+				sha: 'bbbb222000000000000000000000000000000000',
+				commit: {
+					message: 'feat(auth): support OIDC et sessions persistantes',
+					author: { date: '2026-12-30T09:50:00Z' }
+				},
+				author: { login: 'dev' }
+			}
+		]
+	});
+	assert.equal(truncatedRepo.runs[0].title, 'Compose, login, settings et import YAML complets');
+	assert.equal(truncatedRepo.runs[1].title, 'feat(auth): support OIDC et sessions persistantes');
+	assert.equal(truncatedRepo.runs[2].title, 'Autre commit inconnu…');
 });
 
 test('lot 4 — point 3 : pied de carte sans jeton dit le rythme réel (FR + EN) et reste nul hors LAN', () => {

@@ -651,7 +651,8 @@ export function mapGitHubRepo({
 		commits.filter((c) => c.sha && c.message).map((c) => [c.sha, c.message])
 	);
 	const runs = rawDisplayRuns.map((run) => {
-		const hasDistinctTitle = Boolean(run.title && run.title !== run.name);
+		const truncated = Boolean(run.title && /(?:\u2026|\.\.\.)\s*$/.test(run.title));
+		const hasDistinctTitle = Boolean(run.title && run.title !== run.name && !truncated);
 		if (hasDistinctTitle) return run;
 		const fallback = run.sha ? commitMsgBySha.get(run.sha) : '';
 		return fallback ? { ...run, title: fallback } : run;

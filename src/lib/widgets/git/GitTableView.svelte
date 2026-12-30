@@ -227,6 +227,41 @@
 	});
 
 	/**
+	 * Action Svelte : laisse le titre du commit prendre autant de lignes que la hauteur de ligne le permet,
+	 * et active un défilement doux vertical UNIQUEMENT s'il dépasse encore.
+	 * @param {HTMLElement} node
+	 * @param {string} text
+	 */
+	function tallCommitOverflow(node, text) {
+		const check = () => {
+			const inner = /** @type {HTMLElement | null} */ (node.firstElementChild);
+			if (!inner) return;
+			const diff = Math.ceil(inner.scrollHeight - node.clientHeight);
+			if (diff > 2) {
+				node.dataset.overflow = 'true';
+				node.style.setProperty('--scroll-y', `-${diff}px`);
+				node.title = text;
+			} else {
+				delete node.dataset.overflow;
+				node.style.removeProperty('--scroll-y');
+				node.removeAttribute('title');
+			}
+		};
+		const ro = new ResizeObserver(check);
+		ro.observe(node);
+		queueMicrotask(check);
+		return {
+			update(/** @type {string} */ next) {
+				text = next;
+				queueMicrotask(check);
+			},
+			destroy() {
+				ro.disconnect();
+			}
+		};
+	}
+
+	/**
 	 * Construit les points SVG (`polyline` et `polygon`) d'une mini-courbe 12 semaines
 	 * étalonnée entre 0 et le maximum du dépôt, sur toute la hauteur.
 	 * @param {number[] | undefined} weeks26
@@ -504,7 +539,9 @@
 						<span class="c-commit">
 							{#if latest}
 								{#if tallRow}
-									<span class="c-msg-tall" title={latest.message}>{latest.message}</span>
+									<span class="c-msg-tall-box" use:tallCommitOverflow={latest.message}>
+										<span class="c-msg-tall">{latest.message}</span>
+									</span>
 									<span class="c-commit-sub font-mono">
 										{#if latest.sha}
 											<span class="sha">{latest.sha}</span>
@@ -898,6 +935,8 @@
 		align-items: stretch;
 		justify-content: center;
 		gap: 0.18rem;
+		max-height: calc(var(--row-h, 5rem) - 0.5rem);
+		overflow: hidden;
 	}
 	.c-msg-clip {
 		flex: 1 1 0;
@@ -910,15 +949,36 @@
 		color: var(--color-bright);
 		white-space: nowrap;
 	}
+	.c-msg-tall-box {
+		flex: 0 1 auto;
+		min-height: 0;
+		max-height: calc(var(--row-h, 5rem) - 2.1rem);
+		overflow: hidden;
+	}
 	.c-msg-tall {
+		display: block;
 		font-family: var(--font-display);
 		font-size: calc(0.9rem * var(--rs));
 		font-weight: 600;
 		line-height: 1.24;
 		color: var(--color-bright);
-		max-height: 2.52em;
-		overflow: hidden;
 		overflow-wrap: break-word;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.m2-row:hover :global(.c-msg-tall-box[data-overflow='true'] .c-msg-tall),
+		.m2-row:focus-visible :global(.c-msg-tall-box[data-overflow='true'] .c-msg-tall) {
+			animation: row-commit-scroll 5s ease-in-out infinite alternate;
+		}
+	}
+	@keyframes row-commit-scroll {
+		0%,
+		18% {
+			transform: translateY(0);
+		}
+		82%,
+		100% {
+			transform: translateY(var(--scroll-y, 0px));
+		}
 	}
 	.m2-row.is-quiet .c-msg,
 	.m2-row.is-quiet .c-msg-tall {
