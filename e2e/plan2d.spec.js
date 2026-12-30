@@ -419,21 +419,64 @@ test('topologie (finition 3) : compteur d’anomalies identique en 3D ISO et Pla
 	page
 }) => {
 	await page.setViewportSize({ width: 1920, height: 1080 });
-	// Dans homelab, aucun nœud n'est down, seul containers[1] est en panne.
+	// Dans homelab, aucun nœud n'est down, seul containers[1] est en panne (sur le premier invité).
 	const fallenName = homelab.containers[1].name;
+	const dockerHost = homelab.nodes.find((/** @type {any} */ n) => n.kind === 'guest');
 	await open(page, { mode: '3d', data: homelab });
 
-	// En carte 3D ISO : le compteur affiche 1 ANOMALIE et expose le nom du conteneur tombé (survol + clavier).
+	/** Vérifie la cible >= 44 px et l'absence de recouvrement avec les boutons voisins. @param {import('@playwright/test').Locator} btn @param {string} scope */
+	const checkTarget = async (btn, scope) => {
+		const box = /** @type {{ x: number, y: number, width: number, height: number }} */ (
+			await btn.boundingBox()
+		);
+		expect(box.width).toBeGreaterThanOrEqual(44);
+		expect(box.height).toBeGreaterThanOrEqual(44);
+		const overlap = await page.evaluate(
+			({ r, sel }) => {
+				const buttons = [...document.querySelectorAll(`${sel} button`)].filter(
+					(el) => !el.classList.contains('alarm-btn')
+				);
+				return buttons
+					.map((el) => ({
+						name: el.textContent?.trim() || el.getAttribute('aria-label'),
+						b: el.getBoundingClientRect()
+					}))
+					.filter(
+						({ b }) =>
+							b.width > 0 &&
+							b.height > 0 &&
+							Math.min(r.x + r.width, b.right) - Math.max(r.x, b.left) > 1 &&
+							Math.min(r.y + r.height, b.bottom) - Math.max(r.y, b.top) > 1
+					)
+					.map((o) => o.name);
+			},
+			{ r: box, sel: scope }
+		);
+		expect(overlap).toEqual([]);
+	};
+
+	// En carte 3D ISO : le compteur affiche 1 ANOMALIE, sans attribut title redondant, cible >= 44 px,
+	// infobulle visible au survol et au clavier, et clic menant à l'hôte Docker.
 	const cardCounter = page.locator('main .alarm-btn').first();
 	await expect(cardCounter).toBeVisible();
 	await expect(cardCounter).toHaveText(/1 ANOMALIE/i);
-	await expect(cardCounter).toHaveAttribute('title', new RegExp(fallenName));
-	await cardCounter.focus();
+	await expect(cardCounter).not.toHaveAttribute('title');
+	await expect(cardCounter).toHaveAttribute('aria-label', new RegExp(fallenName));
+	await checkTarget(cardCounter, 'main');
 	const cardTip = page.locator('main .alarm-tip').first();
+	await cardCounter.hover();
 	await expect(cardTip).toBeVisible();
 	await expect(cardTip).toContainText(fallenName);
+	await page.mouse.move(0, 0);
+	await cardCounter.focus();
+	await expect(cardTip).toBeVisible();
+	await expect(cardTip).toContainText(fallenName);
+	await cardCounter.click();
+	await expect(page.locator('main aside.data .who').first()).toHaveText(
+		dockerHost.name.toUpperCase()
+	);
 
-	// En plein écran 3D ISO : même chiffre et même infobulle.
+	// En plein écran 3D ISO : même chiffre, cible >= 44 px sans recouvrement et même infobulle.
 	await page
 		.getByRole('button', { name: /plein écran/i })
 		.first()
@@ -441,6 +484,8 @@ test('topologie (finition 3) : compteur d’anomalies identique en 3D ISO et Pla
 	const fsCounter = page.locator('.fs-head .alarm-btn');
 	await expect(fsCounter).toBeVisible();
 	await expect(fsCounter).toHaveText(/1 ANOMALIE/i);
+	await expect(fsCounter).not.toHaveAttribute('title');
+	await checkTarget(fsCounter, '.fs-head');
 	await fsCounter.focus();
 	await expect(page.locator('.fs-head .alarm-tip')).toContainText(fallenName);
 

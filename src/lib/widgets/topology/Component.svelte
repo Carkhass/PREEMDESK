@@ -50,7 +50,7 @@
 
 	const nodes = $derived(/** @type {any[]} */ (data?.nodes ?? []));
 	const links = $derived(/** @type {any[]} */ (data?.links ?? []));
-	const anomalies = $derived(nodes.filter((node) => node.state === 'down'));
+	const anomalies = $derived(nodes.filter((node) => node.state === 'down' && !node.unwatched));
 	// La liste suit l'ordre de lecture : la bordure, l'hôte, les invités, le reste.
 	const targets = $derived(
 		[...nodes].sort((a, b) => Number(Boolean(a.guest)) - Number(Boolean(b.guest)))
@@ -860,14 +860,10 @@
 {#snippet anomalyStatus(/** @type {boolean} */ showDetected)}
 	{#if downCount}
 		<span class="alarm-wrap">
-			<button
-				type="button"
-				class="alarm-btn"
-				title={downTitle}
-				aria-label={downTitle}
-				onclick={focusDown}
-			>
-				{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: downCount })}
+			<button type="button" class="alarm-btn" aria-label={downTitle} onclick={focusDown}>
+				<span class="alarm-text"
+					>{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: downCount })}</span
+				>
 			</button>
 			<span class="alarm-tip" role="tooltip">{downTitle}</span>
 		</span>
@@ -1030,16 +1026,28 @@
 		align-items: center;
 	}
 	.alarm-btn {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		justify-content: flex-end;
+		min-width: 44px;
+		min-height: 44px;
+		margin-block: -14px;
 		padding: 0;
 		border: 0;
 		background: none;
 		color: var(--color-red);
 		font: inherit;
 		cursor: pointer;
+	}
+	.alarm-text {
 		text-decoration: underline dotted color-mix(in srgb, var(--color-red) 60%, transparent);
 		text-underline-offset: 2px;
 	}
 	.alarm-btn:focus-visible {
+		outline: none;
+	}
+	.alarm-btn:focus-visible .alarm-text {
 		outline: 2px solid var(--color-bright);
 		outline-offset: 2px;
 	}

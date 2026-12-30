@@ -456,4 +456,64 @@ test('plan 2D / 3D (finition 3) : les conteneurs en panne comptent sans doublon 
 		planModel(quiet, false, false).stats.down.map((d) => d.name.toLowerCase()),
 		['gluetun']
 	);
+
+	// Conteneur en panne homonyme d'un nœud réseau resté en ligne : compte une fois (lite et complet).
+	// Homonyme d'un nœud éteint exprès ou non surveillé : ne compte pas.
+	const { data: netCase } = markedHomelab({ hosts: 1, guests: 1, lan: 0 });
+	const dockerGuest = netCase.nodes.find((/** @type {any} */ n) => n.kind === 'guest');
+	netCase.nodes = netCase.nodes.filter(
+		(/** @type {any} */ n) => n.kind !== 'proxy' && n.kind !== 'dns'
+	);
+	netCase.nodes.push(
+		{
+			id: 'proxy',
+			kind: 'proxy',
+			name: 'CADDY',
+			state: 'up',
+			unwatched: false,
+			switchedOff: false,
+			guest: null
+		},
+		{
+			id: 'dns-off',
+			kind: 'dns',
+			name: 'ADGUARD',
+			state: 'off',
+			unwatched: false,
+			switchedOff: true,
+			guest: null
+		},
+		{
+			id: 'vpn-unw',
+			kind: 'vpn',
+			name: 'WIRE',
+			state: 'unknown',
+			unwatched: true,
+			switchedOff: false,
+			guest: null
+		},
+		{
+			id: 'vpn-down',
+			kind: 'vpn',
+			name: 'GLUETUN',
+			state: 'down',
+			unwatched: false,
+			switchedOff: false,
+			guest: null
+		}
+	);
+	netCase.containers = [
+		{ name: 'caddy', state: 'down', ip: dockerGuest.ip },
+		{ name: 'adguard', state: 'down', ip: dockerGuest.ip },
+		{ name: 'wire', state: 'down', ip: dockerGuest.ip },
+		{ name: 'gluetun', state: 'down', ip: dockerGuest.ip }
+	];
+	for (const lite of [false, true]) {
+		const m = planModel(netCase, false, lite);
+		assert.deepEqual(
+			m.stats.down.map((d) => d.name.toLowerCase()).sort(),
+			['caddy', 'gluetun'],
+			`lite=${lite} : caddy (nœud up) compte une fois, gluetun (nœud down) une fois, adguard (off) et wire (unwatched) exclus`
+		);
+	}
 });

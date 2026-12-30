@@ -498,8 +498,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   arrive tout en majuscules repasse en minuscules pour s'aligner sur ses voisins, tandis que les équipements du haut,
   les hôtes et le stockage restent en majuscules. Le compteur d'anomalies (`downCount` dans `Component.svelte`) lit
   `planModel(data).stats.down` en `3D ISO` comme en `PLAN 2D`, carte et plein écran, en dédoublonnant les conteneurs déjà
-  présents dans le graphe (`c.node`) et en excluant les machines éteintes ou non surveillées ; en 3D, ce bouton de
-  compteur expose les noms en panne en infobulle au survol et au clavier (`alarm-tip`). En carte, stockage et réseau local ont aussi une disposition en colonnes à côté des
+  en panne dans le graphe (`c.node`, un nœud resté en ligne laissant tout de même compter son conteneur tombé) et en
+  excluant les machines éteintes ou non surveillées ; en 3D, ce bouton de compteur (cible 44 px, sans `title` redondant)
+  expose les noms en panne en infobulle au survol et au clavier (`alarm-tip`) et sélectionne l'hôte Docker au clic. En carte, stockage et réseau local ont aussi une disposition en colonnes à côté des
   hôtes (`columns`), et la fiche se superpose au lieu de prendre sa colonne.
 - **Export et anonymisation** — Fait (déc. 2026) : `svg-export.js` rend une feuille à part, hors écran et à taille fixe
   (2D : 2400 × 1350, élargie pour un très grand homelab ; 3D : 1600 × 1000), puis la sérialise sans attributs `data-*`,

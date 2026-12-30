@@ -295,7 +295,15 @@ export function planModel(data, showLan = true, lite = false) {
 	const dockerQuiet = dockerHost?.state === 'off' || dockerHost?.unwatched === true;
 	const down = [
 		...nodes.filter((n) => n.state === 'down' && !n.unwatched),
-		...(dockerQuiet ? [] : containers.list.filter((c) => c.state === 'down' && !c.node))
+		...(dockerQuiet
+			? []
+			: containers.list.filter((c) => {
+					if (c.state !== 'down') return false;
+					const twin = c.node ? byId.get(c.node) : null;
+					// Déjà compté si son nœud est en panne, ou tu si son nœud est éteint exprès / non surveillé ;
+					// si le nœud reste en ligne, le conteneur tombé compte bien une fois.
+					return !twin || (twin.state !== 'down' && twin.state !== 'off' && !twin.unwatched);
+				}))
 	];
 	const nas = ofKind('nas');
 	const volumes = (data?.volumes ?? []).slice(0, 8).map((v) => {
