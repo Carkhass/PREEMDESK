@@ -584,8 +584,11 @@ test('lot 5B : planTileGrid, planTableRowsMeasured (agrandissement + jamais éch
 	});
 	assert.equal(tallTable.visible.length, 7);
 	assert.equal(tallTable.overflow, null);
-	assert.ok(tallTable.rowHeight > 42 && tallTable.rowHeight <= Math.round(42 * 1.48));
-	assert.ok(tallTable.fontScale > 1 && tallTable.fontScale <= 1.16);
+	assert.ok(
+		tallTable.rowHeight >= 85,
+		`remplit la hauteur disponible (obtenu ${tallTable.rowHeight})`
+	);
+	assert.ok(tallTable.fontScale > 1 && tallTable.fontScale <= 1.28);
 
 	// 4. planTableRows : 20 dépôts dont 4 en échec dans 420 px -> aucun échec derrière « calmes »
 	const repos20 = Array.from({ length: 20 }, (_, i) =>
@@ -802,11 +805,16 @@ test('défaut 1 : mergeGitWidgetData fait primer les données fraîches et ne fi
 });
 
 test('défauts 3, 4, 5, 6, 7 : pas d’ellipse tableau, matrice libre, libellé activité, accord issue FR/EN, mini-courbe 0..max', () => {
-	// Défaut 3 : aucune ellipse dans GitTableView.svelte, défilement cw-clip/autoScroll, colonne version en auto
+	// Défaut 3 : aucune ellipse dans GitTableView.svelte, défilement cw-clip/autoScroll, colonne version en auto, subgrid partagé
 	const tableSrc = readFileSync('src/lib/widgets/git/GitTableView.svelte', 'utf8');
 	assert.doesNotMatch(tableSrc, /text-overflow:\s*ellipsis/, 'aucune ellipse dans GitTableView');
 	assert.match(tableSrc, /use:autoScroll/, 'défilement autoScroll utilisé dans GitTableView');
 	assert.match(tableSrc, /if \(showVersion\) cols\.push\('auto'\)/, 'colonne version entière');
+	assert.match(
+		tableSrc,
+		/grid-template-columns:\s*subgrid/,
+		'grille partagée subgrid sur en-tête et lignes'
+	);
 
 	// Défaut 4 : aucun plafond max-height sur .tile-matrix
 	const tilesSrc = readFileSync('src/lib/widgets/git/GitTilesView.svelte', 'utf8');

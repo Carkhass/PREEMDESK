@@ -932,16 +932,14 @@ export function planTableRowsMeasured(rawRepos, availHeight, measured) {
 	const allNeed = sorted.length * baseRowH + Math.max(0, sorted.length - 1) * gap;
 
 	if (allNeed <= bodyH) {
-		// Tous les dépôts tiennent : si du vide reste, on agrandit hauteur de ligne et texte raisonnablement.
+		// Tous les dépôts tiennent : les lignes remplissent la hauteur disponible (sans vide en bas)
+		// et agrandissent texte et courbe dans une limite lisible.
 		const totalGaps = Math.max(0, sorted.length - 1) * gap;
 		const perRowAvail = (bodyH - totalGaps) / sorted.length;
-		const expandedH = Math.min(
-			Math.round(baseRowH * 1.48),
-			Math.max(baseRowH, Math.floor(perRowAvail))
-		);
+		const expandedH = Math.max(baseRowH, Math.floor(perRowAvail));
 		const ratio = expandedH / baseRowH;
 		const fontScale =
-			ratio > 1.06 ? Math.min(1.16, Math.round((1 + (ratio - 1) * 0.34) * 50) / 50) : 1;
+			ratio > 1.06 ? Math.min(1.28, Math.round((1 + (ratio - 1) * 0.28) * 50) / 50) : 1;
 		return {
 			visible: sorted,
 			overflow: null,

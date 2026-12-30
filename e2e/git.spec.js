@@ -778,7 +778,7 @@ async function auditGitCard(page) {
 const cleanups = [];
 let baseUrl = '';
 let configFile = '';
-const state = { mainFail: true, holoConflict: true };
+const state = { mainFail: true, holoConflict: true, hits: 0 };
 
 /** Écrit une config YAML et attend que le serveur incrémente sa révision de config (sans double écriture). */
 async function setConfig(/** @type {Record<string, any>} */ cfg) {
@@ -807,6 +807,7 @@ test.beforeAll(async () => {
 	baseUrl = `http://127.0.0.1:${appPort}`;
 
 	const fakeGithub = createServer((req, res) => {
+		state.hits += 1;
 		const url = req.url ?? '/';
 		const catalog = buildCatalog(state);
 		const match = url.match(/^\/repos\/([^/]+\/[^/?]+)(.*)$/);
@@ -1918,4 +1919,192 @@ test('défaut 1 : le dépôt ouvert se met à jour en direct (nouvel échec + co
 		state.mainFail = true;
 		state.holoConflict = true;
 	}
+});
+
+test('relecture 7c0cebd — défauts 1 & 2 : subgrid aligné (<= 1 px) et hauteur remplie (< 40 px eq. 16 px) à 900 / 1460 / 2560', async ({
+	page
+}) => {
+	test.setTimeout(120_000);
+	state.mainFail = true;
+	state.holoConflict = true;
+
+	const repos7 = [
+		'nova/holo-relay',
+		'nova/edge-proxy',
+		'nova/pulse-agent',
+		'kestrel/log-sink',
+		'kestrel/net-probe',
+		'atlas/svc-01', // sans version
+		'orbital/synth-themes'
+	];
+	const repos14 = [
+		...repos7,
+		'atlas/svc-02',
+		'atlas/svc-03', // pré-version longue v1.3.0-rc.1
+		'atlas/svc-04',
+		'atlas/svc-05',
+		'atlas/svc-06',
+		'atlas/svc-07',
+		'atlas/svc-08'
+	];
+	const repos20 = [
+		...repos14,
+		'atlas/svc-09',
+		'atlas/svc-10',
+		'atlas/svc-11',
+		'atlas/svc-12',
+		'atlas/svc-13',
+		'atlas/svc-14'
+	];
+
+	const viewports = /** @type {const} */ ([
+		[900, 800],
+		[1460, 880],
+		[2560, 1440]
+	]);
+
+	for (const [label, list] of /** @type {const} */ ([
+		['7 dépôts', repos7],
+		['14 dépôts', repos14]
+	])) {
+		await setConfig({
+			title: 'GIT//ALIGN',
+			locale: 'fr-FR',
+			appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+			providers: { github: { repos: list, key: '${GITHUB_TOKEN}', severity: 'warning' } },
+			layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+		});
+		for (const [w, h] of viewports) {
+			await page.setViewportSize({ width: w, height: h });
+			await page.goto(`${baseUrl}/`);
+			await expect(page.locator('.git-panel .m2-body')).toBeVisible();
+			await page.waitForTimeout(250);
+
+			const metrics = await page.evaluate(() => {
+				const body = document.querySelector('.git-panel .m2-body');
+				const thead = document.querySelector('.git-panel .m2-thead');
+				const rows = [...document.querySelectorAll('.git-panel .m2-row')];
+				if (!body || !thead || !rows.length) return null;
+				const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+				const headCells = [...thead.children];
+				const colCount = headCells.length;
+				/** @type {number[]} */
+				const maxDeltas = [];
+				for (let c = 0; c < colCount; c += 1) {
+					const isRight = headCells[c].classList.contains('col-num');
+					const edges = [
+						isRight
+							? headCells[c].getBoundingClientRect().right
+							: headCells[c].getBoundingClientRect().left
+					];
+					for (const row of rows) {
+						const cell = row.children[c];
+						if (!cell) continue;
+						const r = cell.getBoundingClientRect();
+						edges.push(isRight ? r.right : r.left);
+					}
+					maxDeltas.push(Math.max(...edges) - Math.min(...edges));
+				}
+				const bodyRect = body.getBoundingClientRect();
+				const lastRowRect = rows[rows.length - 1].getBoundingClientRect();
+				const bottomVoid = bodyRect.bottom - lastRowRect.bottom;
+				return { colCount, maxDeltas, bottomVoid, rootPx };
+			});
+			expect(metrics, `${label} ${w}×${h}`).not.toBeNull();
+			for (let c = 0; c < (metrics?.colCount ?? 0); c += 1) {
+				expect(
+					metrics?.maxDeltas[c] ?? 99,
+					`${label} ${w}×${h} col ${c} écart alignement <= 1 px`
+				).toBeLessThanOrEqual(1);
+			}
+			if (list.length === 7) {
+				const maxVoid = 40 * ((metrics?.rootPx ?? 16) / 16);
+				expect(
+					metrics?.bottomVoid ?? 999,
+					`7 dépôts ${w}×${h} vide bas (${metrics?.bottomVoid?.toFixed(1)} px <= ${maxVoid.toFixed(1)} px)`
+				).toBeLessThanOrEqual(maxVoid);
+			}
+			const audit = await auditGitCard(page);
+			expect(audit.panelOverflowX, `${label} ${w}×${h} overflowX`).toBeLessThanOrEqual(2);
+			expect(audit.panelOverflowY, `${label} ${w}×${h} overflowY`).toBeLessThanOrEqual(2);
+			expect(audit.overlaps, `${label} ${w}×${h} overlaps`).toEqual([]);
+		}
+	}
+
+	// Vérifie aussi 20 dépôts à 900×800, 1460×880 et 2560×1440 : zéro débordement ni recouvrement
+	await setConfig({
+		title: 'GIT//ALIGN-20',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: { github: { repos: repos20, key: '${GITHUB_TOKEN}', severity: 'warning' } },
+		layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+	});
+	for (const [w, h] of viewports) {
+		await page.setViewportSize({ width: w, height: h });
+		await page.goto(`${baseUrl}/`);
+		await expect(page.locator('.git-panel .m2-body')).toBeVisible();
+		await page.waitForTimeout(250);
+		const audit = await auditGitCard(page);
+		expect(audit.panelOverflowX, `20 dépôts ${w}×${h} overflowX`).toBeLessThanOrEqual(2);
+		expect(audit.panelOverflowY, `20 dépôts ${w}×${h} overflowY`).toBeLessThanOrEqual(2);
+		expect(audit.overlaps, `20 dépôts ${w}×${h} overlaps`).toEqual([]);
+	}
+});
+
+test('relecture 7c0cebd — défaut 3 : rechargement immédiat depuis le cache (6 matrices + conflits, 0 appel GitHub, extérieur isolé)', async ({
+	page
+}) => {
+	test.setTimeout(90_000);
+	state.mainFail = true;
+	state.holoConflict = true;
+
+	const repos6 = [
+		'nova/holo-relay',
+		'nova/edge-proxy',
+		'nova/pulse-agent',
+		'kestrel/log-sink',
+		'kestrel/net-probe',
+		'atlas/svc-01'
+	];
+
+	await setConfig({
+		title: 'GIT//RELOAD-CACHE',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: {
+			github: {
+				repos: [...repos6, 'nova/priv-lot5-1'],
+				key: '${GITHUB_TOKEN}',
+				severity: 'warning'
+			}
+		},
+		layouts: {
+			desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1, options: { view: 'tiles' } }] },
+			desks: []
+		}
+	});
+
+	await page.setViewportSize({ width: 1460, height: 880 });
+	await page.goto(`${baseUrl}/`);
+	await expect(page.locator('.git-panel .m1-body')).toBeVisible();
+	// Attend que toutes les matrices d'activité et les 2 conflits soient chargés dans le cache du lecteur GitHub.
+	await expect(page.locator('.git-panel .tile-act-empty')).toHaveCount(0, { timeout: 25_000 });
+	await expect(page.locator('.git-panel .git-aside')).toContainText('2 CONFLITS', {
+		timeout: 10_000
+	});
+
+	// Rechargement complet de la page : 0 appel supplémentaire au faux GitHub, toutes les matrices et conflits immédiats.
+	const hitsBeforeReload = state.hits;
+	await page.reload();
+	await expect(page.locator('.git-panel .m1-body')).toBeVisible();
+	await expect(page.locator('.git-panel .tile-act-empty')).toHaveCount(0);
+	await expect(page.locator('.git-panel .git-aside')).toContainText('2 CONFLITS');
+	expect(state.hits, '0 appel GitHub supplémentaire au rechargement').toBe(hitsBeforeReload);
+
+	// Visite extérieure : aucun dépôt privé ni trafic, tout en profitant du cache des dépôts publics.
+	await page.goto(`${baseUrl}/?zone=outside`);
+	await expect(page.locator('.git-panel .m1-body')).toBeVisible();
+	await expect(page.locator('.git-panel .git-tile')).toHaveCount(6);
+	await expect(page.locator('.git-panel .tile-act-empty')).toHaveCount(0);
+	expect(await page.locator('body').textContent()).not.toContain('priv-lot5');
 });

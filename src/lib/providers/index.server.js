@@ -3058,20 +3058,27 @@ export async function fetchGitWidget(
 	const base = sources();
 	const gitFn = /** @type {any} */ ((names.length ? sourcesFor(names) : base).sources.git);
 	const reader = gitFn?.reader;
-	if (!reader) return fetchWidget(key, offline);
+	if (!reader || offline.has('git')) return fetchWidget(key, offline);
 
 	const outside = zone !== 'lan';
 	const candidate = typeof rawRepo === 'string' && reader.hasRepo(rawRepo) ? rawRepo : undefined;
+	const flags = gitCardOverviewFlags(key, reader.repoCount?.() ?? 0);
 
-	// Avancement étalé de l'activité 12 sem. (`?activity=1`) : le lecteur GitHub applique ses propres TTL,
-	// son espacement de 20 s et le plafond sans jeton (<= 48 req/h) ; hors LAN, dépôts publics connus seuls.
-	if (opts.overviewActivity && !candidate && !offline.has('git')) {
+	/**
+	 * Lit directement via le lecteur GitHub (qui gère ses propres TTL par endpoint, ETag 304,
+	 * déduplication in-flight, étalement et séparation stricte LAN/extérieur). Ainsi un rechargement
+	 * de page sert immédiatement toutes les activités et conflits déjà en cache sans aucun appel
+	 * supplémentaire à GitHub.
+	 * @param {string | null} repo
+	 * @param {{ overview: boolean, overviewActivity: boolean }} readFlags
+	 */
+	const readFromReader = async (repo, readFlags) => {
 		try {
 			const data = await reader.read({
-				repo: null,
+				repo,
 				outside,
-				overview: true,
-				overviewActivity: true
+				overview: readFlags.overview,
+				overviewActivity: readFlags.overviewActivity
 			});
 			return {
 				data,
@@ -3086,27 +3093,35 @@ export async function fetchGitWidget(
 				source: /** @type {const} */ ('live')
 			};
 		}
+	};
+
+	// Avancement étalé de l'activité 12 sem. (`?activity=1`).
+	if (opts.overviewActivity && !candidate) {
+		return readFromReader(null, { overview: true, overviewActivity: true });
 	}
 
 	if (!outside) {
-		return fetchWidget(key, offline, candidate, zone);
+		if (candidate) {
+			return readFromReader(candidate, { overview: false, overviewActivity: false });
+		}
+		return readFromReader(null, flags);
 	}
 
 	// Hors LAN : seul un dépôt explicitement public est accepté comme paramètre `?repo=`.
 	if (!candidate) {
-		return fetchWidget(key, offline, undefined, zone);
+		return readFromReader(null, flags);
 	}
 	if (reader.isKnownPublic(candidate)) {
-		return fetchWidget(key, offline, candidate, zone);
+		return readFromReader(candidate, { overview: false, overviewActivity: false });
 	}
 	if (reader.hasCheckedMeta(candidate)) {
-		// Déjà lu et non public (privé ou visibilité inconnue) : ignoré avant toute clé de cache.
-		return fetchWidget(key, offline, undefined, zone);
+		// Déjà lu et non public (privé ou visibilité inconnue) : ignoré avant toute lecture détaillée.
+		return readFromReader(null, flags);
 	}
-	// Démarrage à froid : on lit d'abord le jeu par défaut (clé unique bornée), puis on vérifie la visibilité.
-	const defaultResult = await fetchWidget(key, offline, undefined, zone);
+	// Démarrage à froid : on lit d'abord le jeu par défaut, puis on vérifie la visibilité.
+	const defaultResult = await readFromReader(null, flags);
 	if (reader.isKnownPublic(candidate)) {
-		return fetchWidget(key, offline, candidate, zone);
+		return readFromReader(candidate, { overview: false, overviewActivity: false });
 	}
 	return defaultResult;
 }

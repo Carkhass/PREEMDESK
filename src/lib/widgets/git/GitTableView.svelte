@@ -65,9 +65,9 @@
 		/** @type {string[]} */
 		const cols = ['minmax(5.6rem, auto)', 'minmax(8.5rem, 1.15fr)'];
 		if (showVersion) cols.push('auto');
-		if (showActivity) cols.push('minmax(6.6rem, 0.85fr)');
-		if (showCommit) cols.push('minmax(11rem, 1.85fr)');
-		if (showPrs) cols.push('minmax(5.4rem, 0.7fr)');
+		if (showActivity) cols.push('minmax(6.6rem, 0.9fr)');
+		if (showCommit) cols.push('minmax(11rem, 1.9fr)');
+		if (showPrs) cols.push('minmax(4.8rem, auto)');
 		if (showIssues) cols.push('minmax(3.4rem, auto)');
 		return cols.join(' ');
 	});
@@ -78,6 +78,9 @@
 
 	let fitted = $state(/** @type {ReturnType<typeof planTableRowsMeasured> | null} */ (null));
 	const plan = $derived(fitted ?? fallbackPlan);
+	// Mode ligne haute : quand les lignes ont assez de hauteur, on exploite la place
+	// (commit sur 2 lignes + sha/auteur/âge, version avec son âge, courbe agrandie).
+	const tallRow = $derived(plan.rowHeight >= 4.2 * rootFontPx);
 
 	const fitKey = $derived(
 		[
@@ -154,7 +157,22 @@
 		fitted = nextPlan;
 		flushSync();
 
-		// 3. Garde-fou descendant : si le tableau dépasse de > 2 px, retire d'abord l'agrandissement puis 1 ligne
+		// 3. Garde-fou descendant : si le tableau dépasse de > 2 px, ajuste d'abord la hauteur de ligne au pixel près,
+		//    puis retire l'agrandissement et enfin 1 ligne si nécessaire.
+		if (
+			wrapEl.scrollHeight > availH + 2 &&
+			nextPlan.rowHeight > rowH &&
+			nextPlan.visible.length > 0
+		) {
+			const excess = wrapEl.scrollHeight - availH;
+			const adjustedH = Math.max(
+				rowH,
+				nextPlan.rowHeight - Math.ceil(excess / nextPlan.visible.length)
+			);
+			nextPlan = { ...nextPlan, rowHeight: adjustedH };
+			fitted = nextPlan;
+			flushSync();
+		}
 		if (wrapEl.scrollHeight > availH + 2 && (nextPlan.fontScale > 1 || nextPlan.rowHeight > rowH)) {
 			nextPlan = { ...nextPlan, rowHeight: rowH, fontScale: 1 };
 			fitted = nextPlan;
@@ -393,6 +411,7 @@
 				<button
 					type="button"
 					class="m2-row {rowCls}"
+					class:is-tall={tallRow}
 					data-open-repo={repo.id}
 					data-search
 					onclick={(ev) => handleOpen(ev, repo.id)}
@@ -421,9 +440,16 @@
 					{#if showVersion}
 						<span class="c-ver font-mono">
 							{#if repo.release}
-								<strong class="rel-tag">{repo.release.tag}</strong>
-								{#if repo.release.prerelease}
-									<span class="pre-tag">{t('pré')}</span>
+								<span class="ver-top">
+									<strong class="rel-tag">{repo.release.tag}</strong>
+									{#if repo.release.prerelease}
+										<span class="pre-tag">{t('pré')}</span>
+									{/if}
+								</span>
+								{#if tallRow && repo.release.publishedAt}
+									<span class="ver-age muted"
+										>{t('il y a {age}', { age: shortAge(repo.release.publishedAt) })}</span
+									>
 								{/if}
 							{:else}
 								<span class="muted">—</span>
@@ -464,10 +490,25 @@
 					{#if showCommit}
 						<span class="c-commit">
 							{#if latest}
-								<span class="cw-clip c-msg-clip" use:autoScroll={latest.message}>
-									<span class="c-msg">{latest.message}</span>
-								</span>
-								<span class="c-age font-mono">{shortAge(latest.at)}</span>
+								{#if tallRow}
+									<span class="c-msg-tall" title={latest.message}>{latest.message}</span>
+									<span class="c-commit-sub font-mono">
+										{#if latest.sha}
+											<span class="sha">{latest.sha}</span>
+											<span aria-hidden="true">·</span>
+										{/if}
+										{#if latest.author}
+											<span>@{latest.author}</span>
+											<span aria-hidden="true">·</span>
+										{/if}
+										<span>{t('il y a {age}', { age: shortAge(latest.at) })}</span>
+									</span>
+								{:else}
+									<span class="cw-clip c-msg-clip" use:autoScroll={latest.message}>
+										<span class="c-msg">{latest.message}</span>
+									</span>
+									<span class="c-age font-mono">{shortAge(latest.at)}</span>
+								{/if}
 							{:else}
 								<span class="muted font-mono">—</span>
 							{/if}
@@ -682,21 +723,22 @@
 		background: rgb(255 255 255 / 0.1);
 	}
 
-	/* Tableau */
+	/* Tableau : une seule grille partagée (`subgrid` sur l'en-tête et chaque ligne) pour un alignement exact. */
 	.m2-table {
 		flex: 1 1 0;
 		min-height: 0;
 		min-width: 0;
-		display: flex;
-		flex-direction: column;
+		display: grid;
+		grid-template-columns: var(--grid-cols);
+		grid-template-rows: auto minmax(0, 1fr);
+		column-gap: 0.55rem;
 		overflow: hidden;
 	}
 	.m2-thead {
-		flex: 0 0 auto;
+		grid-column: 1 / -1;
 		display: grid;
-		grid-template-columns: var(--grid-cols);
+		grid-template-columns: subgrid;
 		align-items: center;
-		gap: 0.55rem;
 		padding: 0.28rem 0.6rem;
 		border-bottom: 1px solid var(--color-line);
 		font-size: 0.64rem;
@@ -705,25 +747,25 @@
 	}
 	.m2-rows {
 		--rs: var(--row-scale, 1);
-		flex: 1 1 0;
+		grid-column: 1 / -1;
+		display: grid;
+		grid-template-columns: subgrid;
+		align-content: start;
 		min-height: 0;
-		display: flex;
-		flex-direction: column;
 		overflow: hidden;
 	}
 	.m2-row {
-		flex: 0 0 auto;
+		grid-column: 1 / -1;
 		display: grid;
-		grid-template-columns: var(--grid-cols);
+		grid-template-columns: subgrid;
 		align-items: center;
-		gap: 0.55rem;
 		width: 100%;
 		min-height: var(--row-h, 2.7rem);
 		height: var(--row-h, auto);
 		padding: 0.25rem 0.6rem;
 		border: 0;
-		border-left: 2px solid transparent;
 		border-bottom: 1px solid var(--color-line-soft);
+		box-shadow: inset 3px 0 0 0 transparent;
 		background: transparent;
 		color: var(--color-ink);
 		text-align: left;
@@ -734,18 +776,18 @@
 	.m2-row:hover,
 	.m2-row:focus-visible {
 		background: rgb(255 255 255 / 0.06);
-		border-left-color: var(--sec);
+		box-shadow: inset 3px 0 0 0 var(--sec);
 	}
 	.m2-row.is-fail {
-		border-left: 3px solid var(--color-red);
+		box-shadow: inset 3px 0 0 0 var(--color-red);
 		background: color-mix(in srgb, var(--color-red) 9%, #000);
 	}
 	.m2-row.is-conflict {
-		border-left: 3px solid var(--color-warn);
+		box-shadow: inset 3px 0 0 0 var(--color-warn);
 		background: color-mix(in srgb, var(--color-warn) 6%, #000);
 	}
 	.m2-row.is-review {
-		border-left: 3px solid var(--sec);
+		box-shadow: inset 3px 0 0 0 var(--sec);
 		background: color-mix(in srgb, var(--sec) 5%, #000);
 	}
 	.m2-row.is-quiet {
@@ -784,11 +826,21 @@
 		font-weight: 700;
 	}
 	.c-ver {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		align-items: flex-start;
+		gap: 0.1rem;
+		font-size: calc(0.72rem * var(--rs));
+		white-space: nowrap;
+	}
+	.ver-top {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.25rem;
-		font-size: calc(0.72rem * var(--rs));
-		white-space: nowrap;
+	}
+	.ver-age {
+		font-size: calc(0.62rem * var(--rs));
 	}
 	.rel-tag {
 		color: var(--acc);
@@ -810,7 +862,7 @@
 	.spark {
 		flex: 1 1 0;
 		min-width: 2.6rem;
-		height: calc(1.75rem * var(--rs));
+		height: clamp(1.75rem, calc(var(--row-h, 2.7rem) * 0.48), 4.2rem);
 		overflow: visible;
 	}
 	.act-num {
@@ -828,6 +880,12 @@
 		gap: 0.45rem;
 		min-width: 0;
 	}
+	.m2-row.is-tall .c-commit {
+		flex-direction: column;
+		align-items: stretch;
+		justify-content: center;
+		gap: 0.18rem;
+	}
 	.c-msg-clip {
 		flex: 1 1 0;
 		min-width: 0;
@@ -839,8 +897,30 @@
 		color: var(--color-bright);
 		white-space: nowrap;
 	}
-	.m2-row.is-quiet .c-msg {
+	.c-msg-tall {
+		font-family: var(--font-display);
+		font-size: calc(0.9rem * var(--rs));
+		font-weight: 600;
+		line-height: 1.24;
+		color: var(--color-bright);
+		max-height: 2.52em;
+		overflow: hidden;
+		overflow-wrap: break-word;
+	}
+	.m2-row.is-quiet .c-msg,
+	.m2-row.is-quiet .c-msg-tall {
 		color: var(--color-ink);
+	}
+	.c-commit-sub {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.32rem;
+		font-size: calc(0.64rem * var(--rs));
+		color: var(--color-label);
+	}
+	.c-commit-sub .sha {
+		color: var(--sec);
 	}
 	.c-age {
 		flex: none;
@@ -861,6 +941,7 @@
 		white-space: nowrap;
 	}
 	.col-num {
+		justify-self: end;
 		text-align: right;
 	}
 	.muted {
