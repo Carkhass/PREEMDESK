@@ -696,7 +696,7 @@ export function createGitHub(config, options = {}) {
 						staleAt: null,
 						fromCache: true
 					}),
-			cachedGet(`${prefix}/commits?sha=${encodeURIComponent(branch)}&per_page=4`, ttls.dynamic),
+			cachedGet(`${prefix}/commits?sha=${encodeURIComponent(branch)}&per_page=15`, ttls.dynamic),
 			cachedGet(`${prefix}/pulls?state=open&per_page=30`, ttls.dynamic, {
 				cacheErrors: new Set(['not_found', 'forbidden'])
 			}),

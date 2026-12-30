@@ -7,10 +7,12 @@
 	 * inspirée de `services/Matrix.svelte` : cases proportionnées, lecture au survol.
 	 * @type {{
 	 *   activity: import('#lib/providers/git.js').GitActivity,
-	 *   weeks: 12 | 26
+	 *   weeks: 12 | 26,
+	 *   compact?: boolean,
+	 *   grow?: boolean
 	 * }}
 	 */
-	let { activity, weeks = 12 } = $props();
+	let { activity, weeks = 12, compact = false, grow = false } = $props();
 
 	let hovered = $state(/** @type {string | null} */ (null));
 	const total = $derived(weeks === 26 ? (activity?.total26 ?? 0) : (activity?.total12 ?? 0));
@@ -22,7 +24,12 @@
 	);
 </script>
 
-<div class="cw-socle activity-matrix" class:wide-26={weeks === 26}>
+<div
+	class="cw-socle activity-matrix"
+	class:wide-26={weeks === 26}
+	class:is-compact={compact}
+	class:can-grow={grow}
+>
 	<div class="sec-head">
 		<b>{t('Activité commits · {n} sem.', { n: weeks })}</b>
 		<span class="rule"></span>
@@ -79,15 +86,19 @@
 
 <style>
 	.activity-matrix {
-		flex: 1 1 auto;
+		flex: 0 0 auto;
 		display: flex;
 		flex-direction: column;
-		gap: 0.45rem;
-		padding: 0.6rem 0.7rem;
+		gap: 0.4rem;
+		padding: 0.55rem 0.7rem;
 		min-height: 0;
 	}
-	.activity-matrix.wide-26 {
-		flex: 0 1 auto;
+	.activity-matrix.can-grow {
+		flex: 1 1 auto;
+	}
+	.activity-matrix.is-compact {
+		gap: 0.35rem;
+		padding: 0.48rem 0.65rem;
 	}
 	.sec-head {
 		display: flex;
@@ -116,25 +127,34 @@
 		white-space: nowrap;
 	}
 	.matrix-wrap {
-		flex: 1 1 auto;
+		flex: 0 0 auto;
 		display: grid;
 		grid-template-columns: 1.1rem minmax(0, 1fr);
 		gap: 0.35rem;
-		align-items: center;
-		min-height: 6.5rem;
-		/* Cases de taille raisonnable même quand la matrice est affichée seule sur 26 semaines. */
-		max-height: 11.5rem;
+		align-items: stretch;
+		height: 7.4rem;
+		overflow: hidden;
 	}
-	.wide-26 .matrix-wrap {
-		max-height: 9.8rem;
+	.wide-26:not(.can-grow) .matrix-wrap {
+		height: 6.8rem;
+	}
+	.is-compact .matrix-wrap {
+		height: 6.1rem;
+	}
+	.can-grow .matrix-wrap {
+		flex: 1 1 auto;
+		height: auto;
+		min-height: 7.4rem;
+		max-height: 16rem;
 	}
 	.matrix-days {
 		display: grid;
-		grid-template-rows: repeat(7, minmax(0.72rem, 1fr));
+		grid-template-rows: repeat(7, minmax(0, 1fr));
 		gap: 2px;
 		height: 100%;
 		font-family: var(--font-mono);
-		font-size: 0.65rem;
+		font-size: 0.62rem;
+		line-height: 1;
 		color: var(--color-label);
 		text-align: right;
 		align-items: center;
@@ -142,7 +162,7 @@
 	.matrix-grid {
 		display: grid;
 		grid-template-columns: repeat(var(--weeks, 12), minmax(0, 1fr));
-		grid-template-rows: repeat(7, minmax(0.72rem, 1fr));
+		grid-template-rows: repeat(7, minmax(0, 1fr));
 		grid-auto-flow: column;
 		gap: 2px;
 		height: 100%;
@@ -154,14 +174,10 @@
 		display: block;
 		width: 100%;
 		height: 100%;
-		min-height: 0.72rem;
-		max-height: 1.35rem;
-		align-self: center;
+		min-height: 0;
+		align-self: stretch;
 		cursor: default;
 		transition: filter 0.1s;
-	}
-	.wide-26 .m-cell {
-		max-height: 1.15rem;
 	}
 	.m-cell.l0 {
 		background: transparent;

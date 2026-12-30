@@ -12,6 +12,9 @@
 	import ActivityMatrix from './ActivityMatrix.svelte';
 	import TrafficView from './TrafficView.svelte';
 	import {
+		estimateCommitHeights,
+		estimatePrHeights,
+		estimateRunHeights,
 		fmtInt,
 		formatRunDuration,
 		gitCardMode,
@@ -111,9 +114,11 @@
 		}
 	}
 
-	// Taille réelle de la carte (largeur ET hauteur) + détection du pointeur tactile (cible >= 44 px)
+	// Taille réelle de la carte (largeur ET hauteur) + mesure exacte de la grille + détection du pointeur tactile
 	let hostWidth = $state(0);
 	let hostHeight = $state(0);
+	let gridHeight = $state(0);
+	let gridWidth = $state(0);
 	let smallListHeight = $state(0);
 	let smallListWidth = $state(0);
 	let isCoarse = $state(false);
@@ -157,49 +162,69 @@
 	const trafficQuietNote = $derived(
 		showTrafficPref && (trafficStatus === 'forbidden' || trafficStatus === 'unavailable')
 	);
-	const hasRightInsights = $derived(showActivity || trafficVisible || trafficQuietNote);
 	const bothHidden = $derived(!showActivity && !showTrafficPref);
-	// Point 10 : dès que le trafic n'est pas affiché en grande carte (activité seule, 403, visite extérieure ou les deux masqués),
-	// les derniers commits passent en colonne droite sous l'activité pour supprimer tout vide.
-	const commitsOnRight = $derived(mode === 'wide' && !trafficVisible);
+	// Point 5 : DÉPÔT puis ACTIVITÉ en haut à gauche ; sans trafic, Derniers commits passe en colonne gauche sous l'activité.
+	const commitsOnLeft = $derived(mode === 'wide' && !trafficVisible);
 	// Activité seule (trafic masqué, hors LAN ou sans droit Administration) -> 26 semaines au lieu de 12 !
 	const activityWeeks = $derived(/** @type {12 | 26} */ (trafficVisible ? 12 : 26));
 
+	// Tri des actions (échecs de main puis autres échecs d'abord) avant le calcul exact des hauteurs de lignes.
+	const orderedRuns = $derived.by(() => {
+		const list = activeRepo?.runs ?? [];
+		return [...list].sort((a, b) => {
+			const score = (/** @type {any} */ x) =>
+				x.isMain && x.status === 'fail' ? 0 : x.status === 'fail' ? 1 : 2;
+			return score(a) - score(b);
+		});
+	});
+
+	// Planification de la petite carte (hauteur réelle + cible tactile 44 px au doigt) et calcul par colonne de la grande carte
+	const smallPlan = $derived(
+		planSmallRows(repos, smallListHeight, smallListWidth || hostWidth, { coarse: isCoarse })
+	);
+	const effectiveGridHeight = $derived(gridHeight || Math.max(0, hostHeight - 92));
+	const effectiveColWidth = $derived(
+		mode === 'narrow'
+			? gridWidth || Math.max(520, hostWidth - 36)
+			: Math.max(360, ((gridWidth || Math.max(960, hostWidth - 36)) - 14) / 2)
+	);
+	const largeCounts = $derived(
+		planLargeCounts(mode === 'narrow' ? 'narrow' : 'wide', effectiveGridHeight, {
+			runCount: orderedRuns.length,
+			prCount: activeRepo?.prs?.length ?? 0,
+			commitCount: activeRepo?.commits?.length ?? 0,
+			runHeights: estimateRunHeights(orderedRuns, effectiveColWidth),
+			prHeights: estimatePrHeights(activeRepo?.prs ?? [], effectiveColWidth),
+			commitHeights: estimateCommitHeights(activeRepo?.commits ?? [], effectiveColWidth),
+			showActivity,
+			trafficVisible,
+			trafficQuietNote,
+			commitsOnLeft,
+			bothHidden,
+			colWidth: effectiveColWidth
+		})
+	);
+
+	// En mode étroit, le 2e onglet ne s'affiche que s'il reste un bloc hors APERÇU (Trafic, note 403 ou Activité si hauteur serrée).
+	const hasNarrowDetailsTab = $derived(
+		(!largeCounts.inlineActivity && showActivity) || trafficVisible || trafficQuietNote
+	);
 	$effect(() => {
-		if (!hasRightInsights && narrowTab === 'details') narrowTab = 'overview';
+		if (!hasNarrowDetailsTab && narrowTab === 'details') narrowTab = 'overview';
 	});
 
 	const narrowDetailsLabel = $derived(
-		showActivity && (trafficVisible || trafficQuietNote)
+		!largeCounts.inlineActivity && showActivity && (trafficVisible || trafficQuietNote)
 			? t('ACTIVITÉ & TRAFIC')
-			: showActivity
+			: !largeCounts.inlineActivity && showActivity
 				? t('ACTIVITÉ')
 				: t('TRAFIC · 14 J')
 	);
 
-	// Planification de la petite carte (hauteur réelle + cible tactile 44 px au doigt) et plafonds de la grande carte
-	const smallPlan = $derived(
-		planSmallRows(repos, smallListHeight, smallListWidth || hostWidth, { coarse: isCoarse })
-	);
-	const largeCounts = $derived(
-		planLargeCounts(mode === 'narrow' ? 'narrow' : 'wide', hostHeight, {
-			bothHidden: bothHidden || commitsOnRight
-		})
-	);
-
-	const sortedRuns = $derived.by(() => {
-		const list = activeRepo?.runs ?? [];
-		return [...list]
-			.sort((a, b) => {
-				const score = (/** @type {any} */ x) =>
-					x.isMain && x.status === 'fail' ? 0 : x.status === 'fail' ? 1 : 2;
-				return score(a) - score(b);
-			})
-			.slice(0, largeCounts.maxRuns);
-	});
+	const sortedRuns = $derived(orderedRuns.slice(0, largeCounts.maxRuns));
 	const visiblePrs = $derived((activeRepo?.prs ?? []).slice(0, largeCounts.maxPrs));
 	const visibleCommits = $derived((activeRepo?.commits ?? []).slice(0, largeCounts.maxCommits));
-	const hiddenRuns = $derived(Math.max(0, (activeRepo?.runs?.length ?? 0) - sortedRuns.length));
+	const hiddenRuns = $derived(Math.max(0, orderedRuns.length - sortedRuns.length));
 	const hiddenPrs = $derived(Math.max(0, (activeRepo?.prs?.length ?? 0) - visiblePrs.length));
 	const hiddenCommits = $derived(
 		Math.max(0, (activeRepo?.commits?.length ?? 0) - visibleCommits.length)
@@ -635,7 +660,7 @@
 			</div>
 		{:else if activeRepo}
 			<!-- ==================== GRANDE CARTE (étroite 560–999 px ou large >= 1000 px) ==================== -->
-			{#if mode === 'narrow' && hasRightInsights}
+			{#if mode === 'narrow' && hasNarrowDetailsTab}
 				<div class="narrow-bar">
 					<div class="cw-chain" role="tablist" aria-label={t('Vues de la carte')}>
 						<button
@@ -663,23 +688,96 @@
 								})}>{narrowDetailsLabel}</button
 						>
 					</div>
-					<span class="narrow-facts font-mono">
-						{#if activeRepo.release}
-							<strong class="rel-val">{activeRepo.release.tag}</strong
-							>{#if activeRepo.release.prerelease}<span class="pre-badge">{t('pré-version')}</span
-								>{/if}<span aria-hidden="true">·</span>
-						{/if}
-						{#if activeRepo.openIssues !== null}
-							<span>{t('{n} issues', { n: fmtInt(activeRepo.openIssues) })}</span><span
-								aria-hidden="true">·</span
-							>
-						{/if}
-						{#if activeRepo.stars !== null}
-							<span>★ {fmtInt(activeRepo.stars)}</span>
-						{/if}
-					</span>
 				</div>
 			{/if}
+
+			{#snippet repoIdentityBlock(/** @type {boolean} */ compactHead)}
+				<div class="repo-block" class:is-narrow-head={compactHead}>
+					{#if !compactHead}
+						<div class="sec-head">
+							<b>{t('Dépôt')}</b>
+							<span class="rule"></span>
+							<span class="meta">{t('branche {branch}', { branch: activeRepo.branch })}</span>
+						</div>
+					{/if}
+					<div class="cw-socle repo-strip" class:is-compact-head={compactHead}>
+						<div class="repo-id">
+							<ServiceLogo id="github" />
+							{#if safeLink(activeRepo.href)}
+								<a
+									class="repo-full"
+									href={safeLink(activeRepo.href)}
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									<span class="owner">{activeRepo.owner}/</span>{activeRepo.name}
+								</a>
+							{:else}
+								<span class="repo-full">
+									<span class="owner">{activeRepo.owner}/</span>{activeRepo.name}
+								</span>
+							{/if}
+						</div>
+						<div class="repo-facts">
+							{#if activeRepo.release}
+								<span class="repo-fact">
+									{#if !compactHead}<span>{t('VERSION')}</span>{/if}
+									{#if safeLink(activeRepo.release.href)}
+										<a
+											class="rel-val"
+											href={safeLink(activeRepo.release.href)}
+											target="_blank"
+											rel="noopener noreferrer">{activeRepo.release.tag}</a
+										>
+									{:else}
+										<strong class="rel-val">{activeRepo.release.tag}</strong>
+									{/if}
+									{#if activeRepo.release.prerelease}
+										<span class="pre-badge">{t('pré-version')}</span>
+									{/if}
+									{#if !compactHead && activeRepo.release.publishedAt}
+										<span
+											>({t('il y a {age}', {
+												age: shortAge(activeRepo.release.publishedAt)
+											})})</span
+										>
+									{/if}
+								</span>
+							{/if}
+							{#if activeRepo.openIssues !== null}
+								<span class="repo-fact">
+									{#if compactHead}
+										<span>{t('{n} issues', { n: fmtInt(activeRepo.openIssues) })}</span>
+									{:else}
+										<span>{t('ISSUES')}</span>
+										<strong>{fmtInt(activeRepo.openIssues)}</strong>
+									{/if}
+								</span>
+							{/if}
+							{#if activeRepo.stars !== null}
+								<span class="repo-fact">
+									{#if !compactHead}<span>{t('ÉTOILES')}</span>{/if}
+									<strong>★ {fmtInt(activeRepo.stars)}</strong>
+								</span>
+							{/if}
+						</div>
+					</div>
+				</div>
+			{/snippet}
+
+			{#snippet trafficQuietBlock()}
+				<p class="traffic-quiet-note m-0 font-mono">
+					{#if activeRepo.traffic?.noToken}
+						{t(
+							'Trafic 14 j masqué · exige un jeton avec le droit facultatif « Administration : read ».'
+						)}
+					{:else}
+						{t(
+							'Trafic 14 j masqué · droit facultatif « Administration : read » absent sur ce dépôt.'
+						)}
+					{/if}
+				</p>
+			{/snippet}
 
 			{#snippet commitsBlock()}
 				<div class="block">
@@ -757,10 +855,36 @@
 				class="large-grid"
 				class:is-narrow={mode === 'narrow'}
 				data-narrow-tab={mode === 'narrow' ? narrowTab : 'all'}
+				bind:clientHeight={gridHeight}
+				bind:clientWidth={gridWidth}
 			>
-				{#if mode !== 'narrow' || narrowTab === 'overview'}
+				{#if mode === 'wide'}
+					<!-- COLONNE GAUCHE (ordre DOM = ordre visible et de tabulation) : Dépôt -> Activité -> Trafic ou Derniers commits -->
 					<div class="col-left">
-						<!-- 1. ACTIONS RÉCENTES (toujours en premier) -->
+						{@render repoIdentityBlock(false)}
+
+						{#if showActivity}
+							<ActivityMatrix
+								activity={activeRepo.activity}
+								weeks={activityWeeks}
+								grow={largeCounts.growActivity}
+							/>
+						{/if}
+
+						{#if trafficVisible && activeRepo.traffic}
+							<TrafficView traffic={activeRepo.traffic} maxItems={largeCounts.maxTrafficItems} />
+						{:else if trafficQuietNote}
+							{@render trafficQuietBlock()}
+						{/if}
+
+						{#if commitsOnLeft}
+							{@render commitsBlock()}
+						{/if}
+					</div>
+
+					<!-- COLONNE DROITE : Actions récentes -> Pull Requests ouvertes -> (Derniers commits si Trafic à gauche) -->
+					<div class="col-right">
+						<!-- 1. ACTIONS RÉCENTES -->
 						<div class="block">
 							<div class="sec-head">
 								<b>{t('Actions récentes')}</b>
@@ -834,18 +958,14 @@
 													{:else}
 														<span class="st-badge muted">○ —</span>
 													{/if}
+													{#if showTitle && run.sha}
+														<span class="run-sub">{run.sha}</span>
+													{/if}
 												</div>
-												{#if showTitle || run.sha}
-													<div class="run-sub-line">
-														{#if showTitle}
-															<span class="run-title">{run.title}</span>
-														{/if}
-														{#if run.sha}
-															<span class="run-sub"
-																>{showTitle ? run.sha : t('commit {sha}', { sha: run.sha })}</span
-															>
-														{/if}
-													</div>
+												{#if showTitle}
+													<span class="run-title">{run.title}</span>
+												{:else if run.sha}
+													<span class="run-sub">{t('commit {sha}', { sha: run.sha })}</span>
 												{/if}
 											</div>
 											<div class="run-right">
@@ -955,103 +1075,233 @@
 							{/if}
 						</div>
 
-						<!-- 3. DERNIERS COMMITS (passe à droite en grande carte dès que le trafic n'est pas affiché) -->
-						{#if mode === 'narrow' || !commitsOnRight}
+						<!-- 3. DERNIERS COMMITS (en colonne droite quand le Trafic occupe la colonne gauche) -->
+						{#if !commitsOnLeft}
 							{@render commitsBlock()}
 						{/if}
 					</div>
-				{/if}
+				{:else if narrowTab === 'overview'}
+					<!-- MODE ÉTROIT (560–999 px) · APERÇU : Dépôt en haut -> Activité si la hauteur le permet -> Actions -> PR -> Commits -->
+					<div class="col-narrow">
+						{@render repoIdentityBlock(true)}
 
-				{#if mode !== 'narrow' || narrowTab === 'details'}
-					<div class="col-right">
-						<div class="repo-block">
+						{#if largeCounts.inlineActivity}
+							<ActivityMatrix
+								activity={activeRepo.activity}
+								weeks={activityWeeks}
+								compact={true}
+								grow={largeCounts.growActivity}
+							/>
+						{/if}
+
+						<div class="block">
 							<div class="sec-head">
-								<b>{t('Dépôt')}</b>
+								<b>{t('Actions récentes')}</b>
 								<span class="rule"></span>
-								<span class="meta">{t('branche {branch}', { branch: activeRepo.branch })}</span>
+								<span class="meta">
+									{#if activeRepo.mainCi === 'fail'}
+										<span class="bad">{t('1 échec main')}</span> ·
+									{/if}
+									{t('{n} exéc.', { n: activeRepo.runs.length })}
+									{#if hiddenRuns > 0}
+										· {t({ one: '+{n} action', other: '+{n} actions' }, { n: hiddenRuns })}
+									{/if}
+								</span>
 							</div>
-							<div class="cw-socle repo-strip">
-								<div class="repo-id">
-									<ServiceLogo id="github" />
-									{#if safeLink(activeRepo.href)}
-										<a
-											class="repo-full"
-											href={safeLink(activeRepo.href)}
-											target="_blank"
-											rel="noopener noreferrer"
+							{#if sortedRuns.length}
+								<ul class="runs-list">
+									{#each sortedRuns as run (run.id)}
+										{@const isMainFail = run.isMain && run.status === 'fail'}
+										{@const isBranchFail = !run.isMain && run.status === 'fail'}
+										{@const isRunning = run.status === 'running'}
+										{@const rLink = safeLink(run.href)}
+										{@const runDot = isMainFail
+											? 'off'
+											: isBranchFail
+												? 'warn'
+												: isRunning
+													? 'running'
+													: run.status === 'ok'
+														? 'ok'
+														: 'quiet'}
+										{@const showTitle = Boolean(run.title && run.title !== run.name)}
+										<li
+											class="run-row"
+											class:main-fail={isMainFail}
+											class:branch-fail={isBranchFail}
+											class:is-running={isRunning}
+											data-search
 										>
-											<span class="owner">{activeRepo.owner}/</span>{activeRepo.name}
-										</a>
-									{:else}
-										<span class="repo-full">
-											<span class="owner">{activeRepo.owner}/</span>{activeRepo.name}
-										</span>
-									{/if}
+											<span class="cw-dot" data-state={runDot} aria-hidden="true"></span>
+											<div class="run-info">
+												<div class="run-top">
+													{#if rLink}
+														<a
+															class="run-name"
+															href={rLink}
+															target="_blank"
+															rel="noopener noreferrer">{run.name}</a
+														>
+													{:else}
+														<span class="run-name">{run.name}</span>
+													{/if}
+													<span class="run-branch">{run.branch}</span>
+													{#if isMainFail}
+														<span class="st-badge fail">× {t('ÉCHEC')}</span>
+													{:else if isBranchFail}
+														<span class="st-badge warn">▲ {t('ÉCHEC')}</span>
+													{:else if isRunning}
+														<span class="st-badge review"
+															><span
+																class="cw-dot"
+																data-state="running"
+																style="--dot-size:7px"
+																aria-hidden="true"
+															></span>
+															{t('EN COURS')}</span
+														>
+													{:else if run.status === 'ok'}
+														<span class="st-badge ok">● {t('OK')}</span>
+													{:else if run.status === 'cancelled'}
+														<span class="st-badge muted">○ {t('ANNULÉ')}</span>
+													{:else}
+														<span class="st-badge muted">○ —</span>
+													{/if}
+													{#if showTitle && run.sha}
+														<span class="run-sub">{run.sha}</span>
+													{/if}
+												</div>
+												{#if showTitle}
+													<span class="run-title">{run.title}</span>
+												{:else if run.sha}
+													<span class="run-sub">{t('commit {sha}', { sha: run.sha })}</span>
+												{/if}
+											</div>
+											<div class="run-right">
+												{#if run.durationSec}
+													<span class="run-dur">{formatRunDuration(run.durationSec)}</span>
+												{/if}
+												<span class="run-age">{t('il y a {age}', { age: shortAge(run.at) })}</span>
+											</div>
+										</li>
+									{/each}
+								</ul>
+							{:else}
+								<div class="empty-state">
+									<span class="cw-dot" data-state="quiet" aria-hidden="true"></span>
+									<span>{t('Aucune GitHub Action détectée sur ce dépôt.')}</span>
 								</div>
-								<div class="repo-facts">
-									{#if activeRepo.release}
-										<span class="repo-fact">
-											<span>{t('VERSION')}</span>
-											{#if safeLink(activeRepo.release.href)}
-												<a
-													class="rel-val"
-													href={safeLink(activeRepo.release.href)}
-													target="_blank"
-													rel="noopener noreferrer">{activeRepo.release.tag}</a
-												>
-											{:else}
-												<strong class="rel-val">{activeRepo.release.tag}</strong>
-											{/if}
-											{#if activeRepo.release.prerelease}
-												<span class="pre-badge">{t('pré-version')}</span>
-											{/if}
-											{#if activeRepo.release.publishedAt}
-												<span
-													>({t('il y a {age}', {
-														age: shortAge(activeRepo.release.publishedAt)
-													})})</span
-												>
-											{/if}
-										</span>
-									{/if}
-									{#if activeRepo.openIssues !== null}
-										<span class="repo-fact">
-											<span>{t('ISSUES')}</span>
-											<strong>{fmtInt(activeRepo.openIssues)}</strong>
-										</span>
-									{/if}
-									{#if activeRepo.stars !== null}
-										<span class="repo-fact">
-											<span>{t('ÉTOILES')}</span>
-											<strong>★ {fmtInt(activeRepo.stars)}</strong>
-										</span>
-									{/if}
-								</div>
-							</div>
+							{/if}
 						</div>
 
-						{#if showActivity}
-							<ActivityMatrix activity={activeRepo.activity} weeks={activityWeeks} />
+						<div class="block">
+							<div class="sec-head">
+								<b>{t('Pull Requests ouvertes')}</b>
+								<span class="rule"></span>
+								<span class="meta">
+									{t({ one: '{n} ouverte', other: '{n} ouvertes' }, { n: activeRepo.prs.length })}
+									{#if activeRepo.conflictCount}
+										· <span class="warn"
+											>{t(
+												{ one: '{n} conflit', other: '{n} conflits' },
+												{ n: activeRepo.conflictCount }
+											)}</span
+										>
+									{/if}
+									{#if activeRepo.reviewCount}
+										· {t('{n} à relire', { n: activeRepo.reviewCount })}
+									{/if}
+									{#if hiddenPrs > 0}
+										· {t('+{n} PR', { n: hiddenPrs })}
+									{/if}
+								</span>
+							</div>
+							{#if visiblePrs.length}
+								<ul class="pr-list">
+									{#each visiblePrs as pr (pr.number)}
+										{@const pLink = safeLink(pr.href)}
+										<li
+											class="pr-row"
+											class:pr-conflict={pr.conflict}
+											class:pr-review={!pr.conflict && pr.reviewRequested}
+											class:pr-draft={pr.draft}
+											data-search
+										>
+											<div class="pr-top">
+												<span class="pr-num">#{pr.number}</span>
+												{#if pLink}
+													<a class="pr-title" href={pLink} target="_blank" rel="noopener noreferrer"
+														>{pr.title}</a
+													>
+												{:else}
+													<span class="pr-title">{pr.title}</span>
+												{/if}
+											</div>
+											<div class="pr-bottom">
+												<div class="pr-badges">
+													{#if pr.conflict}
+														<span class="st-badge warn">▲ {t('CONFLIT')}</span>
+													{/if}
+													{#if pr.checks === 'fail'}
+														<span class="st-badge fail">× {t('ACTIONS ÉCHOUÉES')}</span>
+													{/if}
+													{#if pr.checks === 'pending' && !pr.draft}
+														<span class="st-badge review"
+															><span
+																class="cw-dot"
+																data-state="running"
+																style="--dot-size:7px"
+																aria-hidden="true"
+															></span>
+															{t('ACTIONS EN COURS')}</span
+														>
+													{/if}
+													{#if pr.reviewRequested}
+														<span class="st-badge review">◆ {t('À RELIRE')}</span>
+													{/if}
+													{#if pr.checks === 'ok' && !pr.draft}
+														<span class="st-badge ok">● {t('ACTIONS OK')}</span>
+													{/if}
+													{#if pr.draft}
+														<span class="st-badge muted">○ {t('BROUILLON')}</span>
+													{/if}
+												</div>
+												<span class="pr-meta">
+													{#if pr.author}<span>@{pr.author}</span><span aria-hidden="true"
+															>{' · '}</span
+														>{/if}<span>{t('il y a {age}', { age: shortAge(pr.at) })}</span>
+												</span>
+											</div>
+										</li>
+									{/each}
+								</ul>
+							{:else}
+								<div class="empty-state">
+									<span class="cw-dot" data-state="quiet" aria-hidden="true"></span>
+									<span>{t('Aucune Pull Request ouverte.')}</span>
+								</div>
+							{/if}
+						</div>
+
+						{@render commitsBlock()}
+					</div>
+				{:else}
+					<!-- MODE ÉTROIT · 2e ONGLET (Activité si pas inline + Trafic / note 403) -->
+					<div class="col-narrow">
+						{@render repoIdentityBlock(true)}
+
+						{#if showActivity && !largeCounts.inlineActivity}
+							<ActivityMatrix
+								activity={activeRepo.activity}
+								weeks={activityWeeks}
+								grow={!trafficVisible}
+							/>
 						{/if}
 
 						{#if trafficVisible && activeRepo.traffic}
 							<TrafficView traffic={activeRepo.traffic} maxItems={largeCounts.maxTrafficItems} />
 						{:else if trafficQuietNote}
-							<p class="traffic-quiet-note m-0 font-mono">
-								{#if activeRepo.traffic?.noToken}
-									{t(
-										'Trafic 14 j masqué · exige un jeton avec le droit facultatif « Administration : read ».'
-									)}
-								{:else}
-									{t(
-										'Trafic 14 j masqué · droit facultatif « Administration : read » absent sur ce dépôt.'
-									)}
-								{/if}
-							</p>
-						{/if}
-
-						{#if commitsOnRight}
-							{@render commitsBlock()}
+							{@render trafficQuietBlock()}
 						{/if}
 					</div>
 				{/if}
@@ -1507,33 +1757,24 @@
 		padding-top: 0.15rem;
 		border-top: 1px solid var(--color-line-soft);
 	}
-	.narrow-facts {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.4rem;
-		font-size: 0.7rem;
-		color: var(--color-label);
-	}
-	.narrow-facts .rel-val {
-		color: var(--acc);
-	}
 
 	.large-grid {
 		flex: 1 1 0;
 		min-height: 0;
 		min-width: 0;
 		display: grid;
-		grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
 		gap: 0.9rem;
 		align-items: stretch;
 		overflow: hidden;
 	}
 	.large-grid.is-narrow {
 		grid-template-columns: minmax(0, 1fr);
-		align-items: start;
+		align-items: stretch;
 	}
 	.col-left,
-	.col-right {
+	.col-right,
+	.col-narrow {
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;
@@ -1596,8 +1837,8 @@
 		grid-template-columns: auto minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 0.55rem;
-		padding: 0.38rem 0.55rem;
-		min-height: 40px;
+		padding: 0.32rem 0.55rem;
+		min-height: 38px;
 		border-left: 2px solid var(--color-line);
 		background: rgb(255 255 255 / 0.02);
 		font-family: var(--font-mono);
@@ -1657,19 +1898,12 @@
 		background: color-mix(in srgb, var(--color-red) 25%, #000);
 		font-weight: 700;
 	}
-	.run-sub-line {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 0.15rem 0.45rem;
-		min-width: 0;
-	}
 	.run-title {
 		color: var(--color-ink);
 		font-family: var(--font-display);
 		font-size: 0.84rem;
 		font-weight: 500;
-		line-height: 1.25;
+		line-height: 1.24;
 		white-space: normal;
 		overflow-wrap: anywhere;
 		min-width: 0;
@@ -1869,7 +2103,7 @@
 		gap: 0.2rem 0.5rem;
 	}
 
-	/* Colonne droite : Identité du dépôt */
+	/* Identité du dépôt (en haut à gauche en grande carte, en tête de l'APERÇU en mode étroit) */
 	.repo-block {
 		flex: 0 0 auto;
 		display: flex;
@@ -1881,6 +2115,17 @@
 		flex-direction: column;
 		gap: 0.35rem;
 		padding: 0.55rem 0.7rem;
+	}
+	.repo-strip.is-compact-head {
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.35rem 0.8rem;
+		padding: 0.45rem 0.7rem;
+	}
+	.repo-strip.is-compact-head .repo-full {
+		font-size: 1rem;
 	}
 	.repo-id {
 		display: flex;

@@ -401,7 +401,7 @@ export function mapGitHubCommits(payload, owner, name, runs) {
 			bySha.set(run.sha, run.status);
 		}
 	}
-	return list.slice(0, 4).map((/** @type {any} */ item) => {
+	return list.slice(0, 15).map((/** @type {any} */ item) => {
 		const rawSha = String(item?.sha ?? '');
 		const validSha = /^[0-9a-f]{7,40}$/i.test(rawSha);
 		const sha = validSha ? rawSha.slice(0, 7) : '';

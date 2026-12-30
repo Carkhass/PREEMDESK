@@ -394,9 +394,10 @@
 		min-height: 1rem;
 	}
 	.traffic-lists {
-		flex: 1 1 auto;
+		flex: 0 1 auto;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		align-items: start;
 		gap: 0.7rem;
 		padding-top: 0.45rem;
 		border-top: 1px solid var(--color-line-soft);
@@ -417,14 +418,14 @@
 		margin: 0 0 0.3rem;
 	}
 	.tr-items {
-		flex: 1 1 auto;
+		flex: 0 0 auto;
 		list-style: none;
 		margin: 0;
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		justify-content: space-between;
-		gap: 0.32rem;
+		justify-content: flex-start;
+		gap: 0.36rem;
 	}
 	.tr-item {
 		display: flex;

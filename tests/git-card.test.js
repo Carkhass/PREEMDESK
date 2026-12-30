@@ -151,11 +151,14 @@ test('planSmallRows : 360 px de large avec 8 dépôts mixtes ne déborde pas et 
 	assert.equal(plan.overflow.hasAction, false);
 });
 
-test('planLargeCounts & activityCells : 12 vs 26 semaines, étroite bornée pour 1080p', () => {
-	const narrow = planLargeCounts('narrow', 750);
-	assert.ok(narrow.maxRuns <= 3);
-	assert.ok(narrow.maxPrs <= 2);
-	assert.ok(narrow.maxCommits <= 3);
+test('planLargeCounts & activityCells : 12 vs 26 semaines, étroite adaptée à la hauteur', () => {
+	const narrowShort = planLargeCounts('narrow', 460);
+	assert.ok(narrowShort.maxRuns <= 3);
+	assert.ok(narrowShort.maxPrs <= 2);
+	assert.equal(narrowShort.inlineActivity, false);
+	const narrowTall = planLargeCounts('narrow', 750);
+	assert.ok(narrowTall.maxRuns >= narrowShort.maxRuns);
+	assert.equal(narrowTall.inlineActivity, true);
 
 	const cells12 = activityCells(new Array(182).fill(2), 12);
 	const cells26 = activityCells(new Array(182).fill(2), 26);
@@ -203,12 +206,28 @@ layouts:
 	);
 });
 
-test('point 9 : etroite 1080p remplit sa hauteur (PR #136 + 4 commits visibles) et petite-8 maximise les lignes', () => {
-	// Carte étroite en 1080p (~920 px de haut) : doit afficher 4 actions, 3 PR et 4 commits au lieu d'en cacher 2
-	const tallNarrow = planLargeCounts('narrow', 920);
-	assert.equal(tallNarrow.maxRuns, 4);
+test('point 9 : etroite 1080p remplit sa hauteur (Dépôt + Activité + PR #136) et petite-8 maximise les lignes', () => {
+	// Carte étroite en 1080p (~840 px de grille) avec 4 runs, 3 PR, 4 commits :
+	// Dépôt + Activité inline + 4 actions + 3 PR + >= 3 commits sans vide ni débordement
+	const tallNarrow = planLargeCounts('narrow', 840, {
+		runCount: 4,
+		prCount: 3,
+		commitCount: 4,
+		showActivity: true
+	});
+	assert.ok(tallNarrow.maxRuns >= 3);
 	assert.equal(tallNarrow.maxPrs, 3);
-	assert.equal(tallNarrow.maxCommits, 4);
+	assert.ok(tallNarrow.maxCommits >= 3);
+	assert.equal(tallNarrow.inlineActivity, true);
+	const tallNarrowNoAct = planLargeCounts('narrow', 840, {
+		runCount: 4,
+		prCount: 3,
+		commitCount: 4,
+		showActivity: false
+	});
+	assert.equal(tallNarrowNoAct.maxRuns, 4);
+	assert.equal(tallNarrowNoAct.maxPrs, 3);
+	assert.equal(tallNarrowNoAct.maxCommits, 4);
 
 	// Petite carte 8 dépôts tous à traiter dans ~410 px utiles : au moins 2 dépôts complets si la place le permet
 	const allAction = Array.from({ length: 8 }, (_, i) =>
@@ -229,10 +248,10 @@ test('point 9 : etroite 1080p remplit sa hauteur (PR #136 + 4 commits visibles) 
 	assert.match(src, /hiddenCommits/);
 });
 
-test('point 10 & 11 : commits en colonne droite quand trafic masqué/absent et espace après le point médian', () => {
+test('point 10 & 11 : commits sous activité quand trafic masqué/absent et espace après le point médian', () => {
 	const src = readFileSync('src/lib/widgets/git/Component.svelte', 'utf8');
-	// Point 10 : commitsOnRight dès que !trafficVisible en mode wide (activité seule, 403, ou visite extérieure)
-	assert.match(src, /commitsOnRight\s*=\s*\$derived\(mode === 'wide' && !trafficVisible\)/);
+	// Point 5 + 10 : Dépôt + Activité à gauche, commits à gauche dès que !trafficVisible en mode wide
+	assert.match(src, /commitsOnLeft\s*=\s*\$derived\(mode === 'wide' && !trafficVisible\)/);
 	// Point 11 : espace après le point médian dans .pr-meta (jamais « ·\n{/if} » collé)
 	assert.doesNotMatch(src, /@\{pr\.author\}\s*·\s*\r?\n\s*\{\/if\}/);
 });
@@ -279,4 +298,92 @@ test('lot 4 — point 4 : action en cours = point cyan animé seulement si anima
 	assert.match(src, /isRunning\s*\?\s*'running'/);
 	assert.match(src, /c\.ci === 'running'\s*\?\s*'running'/);
 	assert.match(src, /pr\.checks === 'pending'/);
+});
+
+test('lot 4 — points 5 & 7 : Dépôt puis Activité en haut à gauche, ordre DOM = visuel, Pages vues alignées en haut', () => {
+	const src = readFileSync('src/lib/widgets/git/Component.svelte', 'utf8');
+	const leftIdx = src.indexOf('<div class="col-left">');
+	const rightIdx = src.indexOf('<div class="col-right">');
+	assert.ok(leftIdx > 0 && rightIdx > leftIdx, '.col-left doit précéder .col-right dans le DOM');
+	const leftSlice = src.slice(leftIdx, rightIdx);
+	const repoPos = leftSlice.indexOf('repoIdentityBlock(false)');
+	const actPos = leftSlice.indexOf('<ActivityMatrix');
+	assert.ok(
+		repoPos >= 0 && actPos > repoPos,
+		'Dépôt puis Activité doivent ouvrir la colonne gauche'
+	);
+
+	const narrowIdx = src.indexOf('<div class="col-narrow">');
+	const narrowSlice = src.slice(narrowIdx, narrowIdx + 1200);
+	assert.ok(
+		narrowSlice.indexOf('repoIdentityBlock(true)') >= 0,
+		'en mode étroit, Dépôt doit apparaître en haut de l’APERÇU même avec un seul dépôt'
+	);
+
+	// Point 7 : TrafficView aligne les listes en haut (jamais space-between)
+	const trafficCss = readFileSync('src/lib/widgets/git/TrafficView.svelte', 'utf8');
+	assert.match(trafficCss, /\.tr-items\s*\{[^}]*justify-content:\s*flex-start;/);
+	assert.doesNotMatch(trafficCss, /\.tr-items\s*\{[^}]*justify-content:\s*space-between;/);
+});
+
+test('lot 4 — point 6 : calcul dynamique par colonne (500, 700, 940, 1300 px × 0, 1, 5 PR) sans vide ni +N superflu', () => {
+	for (const mode of /** @type {const} */ (['wide', 'narrow'])) {
+		for (const height of [500, 700, 940, 1300]) {
+			for (const prCount of [0, 1, 5]) {
+				for (const trafficVisible of mode === 'wide' ? [false, true] : [false]) {
+					const gridH = height - 96;
+					const plan = planLargeCounts(mode, gridH, {
+						runCount: 10,
+						prCount,
+						commitCount: 15,
+						showActivity: true,
+						trafficVisible,
+						trafficQuietNote: !trafficVisible,
+						commitsOnLeft: mode === 'wide' && !trafficVisible
+					});
+
+					assert.ok(plan.maxRuns >= 1, `${mode} ${height}px ${prCount}PR : au moins 1 action`);
+					assert.ok(plan.maxRuns <= 10);
+					assert.ok(plan.maxPrs <= prCount);
+					assert.ok(plan.maxCommits <= 15);
+					if (prCount === 0) assert.equal(plan.maxPrs, 0);
+
+					// En grande carte 940 px sans trafic avec 0 PR et 10 actions : toutes les 10 actions tiennent !
+					if (mode === 'wide' && height >= 940 && prCount === 0 && !trafficVisible) {
+						assert.equal(
+							plan.maxRuns,
+							10,
+							`wide ${height}px 0 PR : les 10 actions doivent toutes s'afficher sans +N`
+						);
+						assert.ok(
+							plan.maxCommits > 4,
+							`wide ${height}px sans trafic : doit dépasser l'ancien plafond de 4 commits (obtenu ${plan.maxCommits})`
+						);
+					}
+					// En grande carte 1300 px sans trafic avec 5 PR : les 10 actions et les 5 PR tiennent toutes !
+					if (mode === 'wide' && height >= 1300 && prCount === 5 && !trafficVisible) {
+						assert.equal(plan.maxRuns, 10);
+						assert.equal(plan.maxPrs, 5);
+					}
+				}
+			}
+		}
+	}
+
+	// Petite carte à 8 dépôts mixtes dans 415 px utiles (470 px de carte, souris) : affiche >= 5 lignes (1 ligne de plus qu'avant)
+	const mixed8 = [
+		makeRepo('nova/holo-relay', { mainCi: 'fail', conflictCount: 1, reviewCount: 1 }),
+		makeRepo('nova/edge-proxy', { mainCi: 'fail' }),
+		makeRepo('nova/mesh-dns', { mainCi: 'fail', reviewCount: 1 }),
+		makeRepo('nova/pulse-agent', { mainCi: 'ok', reviewCount: 1 }),
+		makeRepo('kestrel/net-probe', { mainCi: 'ok', quiet: false }),
+		makeRepo('nova/backup-kit', { mainCi: 'ok', quiet: false }),
+		makeRepo('kestrel/wake-lan', { mainCi: 'ok', quiet: true }),
+		makeRepo('orbital/synth-themes', { mainCi: 'ok', quiet: true })
+	];
+	const p8 = planSmallRows(mixed8, 415, 400, { coarse: false });
+	assert.ok(
+		p8.rows.length >= 5,
+		`petite-8 dans 415 px utiles doit afficher au moins 5 dépôts (obtenu ${p8.rows.length})`
+	);
 });

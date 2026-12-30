@@ -415,6 +415,116 @@ function buildCatalog(state) {
 		};
 	});
 
+	// Cas réel (lot 4) : 1 dépôt, sans jeton, 10 actions « Image Docker », 0 PR, pré-versions seules + brouillon ignoré
+	const preDockTitles = [
+		'chore(docker): reconstruire image alpine 3.21',
+		'fix(proxy): corriger la réutilisation des sockets TLS',
+		'feat(cli): ajouter l’option --quiet pour cron',
+		'perf(cache): réduire l’empreinte mémoire du tampon',
+		'test(e2e): couvrir le redémarrage gracieux',
+		'docs(compose): clarifier les volumes en lecture seule',
+		'fix(health): vérifier le port interne avant READY',
+		'chore(deps): mettre à jour ca-certificates',
+		'feat(metrics): exposer le compteur de requêtes',
+		'refactor(init): simplifier le script d’entrée'
+	];
+	catalog['nova/pre-dock'] = {
+		meta: { private: false, default_branch: 'main', stargazers_count: 87, open_issues_count: 3 },
+		release: [
+			{
+				tag_name: 'v1.0.0-draft-secret',
+				draft: true,
+				prerelease: false,
+				published_at: iso(1 * hr)
+			},
+			{
+				tag_name: 'v0.9.0-rc.2',
+				draft: false,
+				prerelease: true,
+				published_at: iso(2 * day)
+			},
+			{
+				tag_name: 'v0.9.0-rc.1',
+				draft: false,
+				prerelease: true,
+				published_at: iso(8 * day)
+			}
+		],
+		runs: preDockTitles.map((title, i) => ({
+			id: 7100 + i,
+			workflow_id: 77,
+			name: 'Image Docker',
+			display_title: i === 2 ? '' : title,
+			head_branch: 'main',
+			head_sha: `d0c4${String(i).padStart(3, '0')}000000000000000000000000000000000`,
+			status: i === 0 ? 'in_progress' : 'completed',
+			conclusion: i === 0 ? null : 'success',
+			run_started_at: iso((i + 1) * hr + 3 * min),
+			updated_at: iso((i + 1) * hr)
+		})),
+		pulls: [],
+		prDetails: {},
+		commits: Array.from({ length: 15 }, (_, i) => ({
+			sha: `d0c4${String(i).padStart(3, '0')}000000000000000000000000000000000`,
+			commit: {
+				message: preDockTitles[i] ?? `chore(repo): maintenance interne #${i + 1}`,
+				author: { date: iso((i + 1) * hr) }
+			},
+			author: { login: i % 2 === 0 ? 'm.vega' : 'a.kerr' }
+		})),
+		trafficForbidden: true
+	};
+
+	// Dépôt 5 PR pour la matrice 500/700/940/1300 px (point 6)
+	catalog['nova/five-prs'] = {
+		meta: { private: false, default_branch: 'main', stargazers_count: 210, open_issues_count: 9 },
+		release: [
+			{
+				tag_name: 'v3.1.0',
+				draft: false,
+				prerelease: false,
+				published_at: iso(5 * day)
+			}
+		],
+		runs: preDockTitles.map((title, i) => ({
+			id: 7200 + i,
+			workflow_id: 88,
+			name: i % 2 === 0 ? 'CI // Tests' : 'Image Docker',
+			display_title: title,
+			head_branch: 'main',
+			head_sha: `f1fe${String(i).padStart(3, '0')}000000000000000000000000000000000`,
+			status: 'completed',
+			conclusion: i === 0 ? 'failure' : 'success',
+			run_started_at: iso((i + 1) * hr + 2 * min),
+			updated_at: iso((i + 1) * hr)
+		})),
+		pulls: Array.from({ length: 5 }, (_, i) => ({
+			number: 200 + i,
+			title: `feat(core): amélioration réseau #${i + 1}`,
+			draft: i === 4,
+			user: { login: 'dev' },
+			created_at: iso((i + 2) * hr),
+			head: { sha: `a5a5${String(i).padStart(3, '0')}000000000000000000000000000000000` },
+			requested_reviewers: i < 2 ? [{ login: 'm.vega' }] : []
+		})),
+		prDetails: {
+			200: { mergeable: false, mergeable_state: 'dirty' },
+			201: { mergeable: true, mergeable_state: 'clean' },
+			202: { mergeable: true, mergeable_state: 'clean' },
+			203: { mergeable: true, mergeable_state: 'clean' },
+			204: { mergeable: true, mergeable_state: 'clean' }
+		},
+		commits: Array.from({ length: 15 }, (_, i) => ({
+			sha: `f1fe${String(i).padStart(3, '0')}000000000000000000000000000000000`,
+			commit: {
+				message: preDockTitles[i] ?? `chore(core): ajustement #${i + 1}`,
+				author: { date: iso((i + 1) * hr) }
+			},
+			author: { login: 'a.kerr' }
+		})),
+		traffic: makeTrafficDays(95)
+	};
+
 	return catalog;
 }
 
@@ -773,7 +883,7 @@ test('carte Git : tailles 342 à 1500 px, hauteurs fixes, 1 / 4 / 8 dépôts et 
 		}
 	}
 
-	// 2) Carte étroite 850 px (tient en 1080p, Actions & PR en premier, Activité dans 2e onglet, pas de « Vue compacte »)
+	// 2) Carte étroite 850 px (tient en 1080p, Dépôt + Activité en haut de l'APERÇU, Actions & PR visibles sans défiler)
 	await setConfig({
 		title: 'GIT//E2E',
 		locale: 'fr-FR',
@@ -801,19 +911,19 @@ test('carte Git : tailles 342 à 1500 px, hauteurs fixes, 1 / 4 / 8 dépôts et 
 	expect(narrowAudit.height).toBeLessThanOrEqual(980);
 	expect(narrowAudit.panelOverflowY).toBeLessThanOrEqual(2);
 	expect(narrowAudit.overlaps).toEqual([]);
-	// Actions et PR visibles d'emblée dans APERÇU ; Activité absente tant qu'on n'ouvre pas le 2e onglet
-	// Point 9 : en 1080p, la carte étroite 850 px remplit sa hauteur (PR #136 + 4 commits visibles)
+	// Point 5 : Dépôt en haut de l'APERÇU, Activité juste dessous quand la hauteur le permet, Actions & PR visibles
+	await expect(page.locator('.git-panel .repo-full')).toContainText('holo-relay');
+	await expect(page.locator('.git-panel .matrix-grid')).toBeVisible();
 	await expect(page.locator('.git-panel').getByText('Actions récentes')).toBeVisible();
 	await expect(page.locator('.git-panel').getByText('Pull Requests ouvertes')).toBeVisible();
-	await expect(page.locator('.git-panel .pr-row')).toHaveCount(3);
-	await expect(page.locator('.git-panel .commit-row')).toHaveCount(4);
+	await expect(page.locator('.git-panel .run-row.main-fail')).toBeVisible();
 	// Point 11 : espace des deux côtés du point médian dans .pr-meta
 	const prMetaText = (await page.locator('.git-panel .pr-meta').first().textContent()) ?? '';
 	expect(prMetaText).toContain(' · ');
 	expect(prMetaText).not.toMatch(/·\S/);
-	await expect(page.locator('.git-panel .matrix-grid')).toHaveCount(0);
+	// Onglet 2 en étroit affiche Trafic
 	await page.locator('.narrow-bar [role="tab"]').nth(1).click();
-	await expect(page.locator('.git-panel .matrix-grid')).toBeVisible();
+	await expect(page.locator('.git-panel .traffic-svg')).toBeVisible();
 
 	// 3) Grande carte à 1080 px, 1280 px et 1500 px (et 1920×1080)
 	for (const [w, h] of /** @type {const} */ ([
@@ -882,9 +992,10 @@ test('carte Git : menu roue crantée (4 combinaisons + YAML), clavier Échap et 
 	await trafficBox.focus();
 	await page.keyboard.press('Space');
 	await expect(page.locator('.git-panel .traffic-svg')).toHaveCount(0);
-	// Activité seule -> 26 semaines (182 cases) + Point 10 : derniers commits déplacés en colonne droite !
+	// Activité seule -> 26 semaines (182 cases) + Point 5 : Dépôt + Activité + derniers commits en colonne gauche !
 	await expect(page.locator('.git-panel .matrix-grid .m-cell')).toHaveCount(182);
-	await expect(page.locator('.git-panel .col-right .commit-list')).toBeVisible();
+	await expect(page.locator('.git-panel .col-left .repo-full')).toBeVisible();
+	await expect(page.locator('.git-panel .col-left .commit-list')).toBeVisible();
 
 	// Appui sur Échap -> ferme le menu et rend le focus à la roue crantée
 	await page.keyboard.press('Escape');
@@ -895,16 +1006,17 @@ test('carte Git : menu roue crantée (4 combinaisons + YAML), clavier Échap et 
 		.poll(() => readFileSync(configFile, 'utf8'), { timeout: 5000 })
 		.toMatch(/hide:\s*\[\s*traffic\s*\]|-\s+traffic/);
 
-	// 3. Décocher aussi Activité -> les deux masqués -> Commits passe en colonne droite
+	// 3. Décocher aussi Activité -> les deux masqués -> Commits reste en colonne gauche sous Dépôt
 	await gear.click();
 	await page.locator('.gear-panel input[type="checkbox"]').nth(0).uncheck();
 	await expect(page.locator('.git-panel .matrix-grid')).toHaveCount(0);
-	await expect(page.locator('.git-panel .col-right .commit-list')).toBeVisible();
+	await expect(page.locator('.git-panel .col-left .commit-list')).toBeVisible();
 
-	// 4. Recocher Trafic seul -> Trafic seul visible
+	// 4. Recocher Trafic seul -> Trafic seul visible à gauche, Commits repasse à droite
 	await page.locator('.gear-panel input[type="checkbox"]').nth(1).check();
 	await expect(page.locator('.git-panel .traffic-svg')).toBeVisible();
 	await expect(page.locator('.git-panel .matrix-grid')).toHaveCount(0);
+	await expect(page.locator('.git-panel .col-right .commit-list')).toBeVisible();
 
 	// 5. Recocher Activité -> retour aux deux ; puis naviguer au clavier vers kestrel/net-probe (403 trafic)
 	await page.locator('.gear-panel input[type="checkbox"]').nth(0).check();
@@ -920,10 +1032,10 @@ test('carte Git : menu roue crantée (4 combinaisons + YAML), clavier Échap et 
 	await firstTab.focus();
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');
-	// kestrel/net-probe est sélectionné : note courte discrète, pas d'alerte orange, Activité 26 sem., commits à droite
+	// kestrel/net-probe est sélectionné : note courte discrète, pas d'alerte orange, Activité 26 sem., commits à gauche
 	await expect(page.locator('.git-panel .traffic-quiet-note')).toBeVisible();
 	await expect(page.locator('.git-panel .matrix-grid .m-cell')).toHaveCount(182);
-	await expect(page.locator('.git-panel .col-right .commit-list')).toBeVisible();
+	await expect(page.locator('.git-panel .col-left .commit-list')).toBeVisible();
 	// Attend plus longtemps que le retard de pulse-agent : kestrel/net-probe reste actif (requête périmée ignorée)
 	await page.waitForTimeout(350);
 	await expect(page.locator('.git-panel .repo-full')).toContainText('net-probe');
@@ -1120,5 +1232,137 @@ test('point 15 : au doigt (pointer: coarse), bouton +N et lignes condensées >= 
 		expect(audit.panelOverflowX, 'aucun débordement horizontal au doigt').toBeLessThanOrEqual(2);
 	} finally {
 		await touchCtx.close();
+	}
+});
+
+test('lot 4 : cas réel (1 dépôt, sans jeton, 10 actions identiques, 0 PR, pré-version), hauteurs 500/700/940/1300 et Pages vues', async ({
+	page
+}) => {
+	test.setTimeout(90_000);
+	// 1. Alignement « Pages vues » vs « Origines » (point 7) sur holo-relay (3 origines, 2 pages vues)
+	await setConfig({
+		title: 'GIT//LOT4',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: {
+			github: { repos: ['nova/holo-relay'], key: '${GITHUB_TOKEN}', severity: 'warning' }
+		},
+		layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+	});
+	await page.setViewportSize({ width: 1460, height: 940 });
+	await page.goto(`${baseUrl}/`);
+	await expect(page.locator('.git-panel .traffic-lists')).toBeVisible();
+	const alignCheck = await page.evaluate(() => {
+		const cols = [...document.querySelectorAll('.git-panel .traffic-lists > div')];
+		if (cols.length < 2) return null;
+		const leftItems = [...cols[0].querySelectorAll('.tr-item')].map((el) =>
+			el.getBoundingClientRect()
+		);
+		const rightItems = [...cols[1].querySelectorAll('.tr-item')].map((el) =>
+			el.getBoundingClientRect()
+		);
+		if (leftItems.length < 2 || rightItems.length < 2) return null;
+		const leftGap = leftItems[1].top - leftItems[0].bottom;
+		const rightGap = rightItems[1].top - rightItems[0].bottom;
+		return {
+			firstTopDiff: Math.abs(leftItems[0].top - rightItems[0].top),
+			gapDiff: Math.abs(leftGap - rightGap)
+		};
+	});
+	expect(alignCheck).not.toBeNull();
+	expect(
+		alignCheck?.firstTopDiff ?? 99,
+		'1re ligne Pages vues alignée sur Origines'
+	).toBeLessThanOrEqual(2);
+	expect(alignCheck?.gapDiff ?? 99, 'aucun saut entre les lignes Pages vues').toBeLessThanOrEqual(
+		3
+	);
+
+	// 2. Cas réel : 1 dépôt, sans jeton, 10 actions « Image Docker », 0 PR, pré-versions seules + brouillon ignoré
+	await setConfig({
+		title: 'GIT//REEL',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: {
+			github: { repos: ['nova/pre-dock'], severity: 'warning' }
+		},
+		layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+	});
+
+	for (const [w, h] of /** @type {const} */ ([
+		[1040, 940],
+		[850, 940]
+	])) {
+		await page.setViewportSize({ width: w, height: h });
+		await page.goto(`${baseUrl}/`);
+		await expect(page.locator('.git-panel .repo-full')).toContainText('nova/pre-dock');
+		await page.locator('.git-panel').evaluate((el, targetH) => {
+			/** @type {HTMLElement} */ (el).style.height = `${targetH - 96}px`;
+		}, h);
+		await page.waitForTimeout(250);
+
+		// Pré-version affichée, brouillon jamais montré
+		await expect(page.locator('.git-panel')).toContainText('v0.9.0-rc.2');
+		await expect(page.locator('.git-panel .pre-badge')).toBeVisible();
+		await expect(page.locator('.git-panel')).not.toContainText('v1.0.0-draft-secret');
+
+		// Pied de carte sans jeton dit le rythme réel (15 min pour 1 dépôt)
+		await expect(page.locator('.git-panel .card-note')).toContainText(
+			'Sans jeton : relevé toutes les 15 min'
+		);
+
+		// Action en cours = point cyan (data-state="running"), jamais vert
+		await expect(
+			page.locator('.git-panel .run-row.is-running .cw-dot[data-state="running"]').first()
+		).toBeVisible();
+
+		// Titres d'actions distincts présents
+		await expect(page.locator('.git-panel .run-title').first()).toBeVisible();
+
+		// En 1040×940 avec 0 PR : les 10 actions tiennent toutes (pas de +N)
+		if (w >= 1000) {
+			await expect(page.locator('.git-panel .run-row')).toHaveCount(10);
+			const colOrder = await page.evaluate(() => {
+				const repoRect = document.querySelector('.git-panel .repo-full')?.getBoundingClientRect();
+				const runsRect = document.querySelector('.git-panel .runs-list')?.getBoundingClientRect();
+				return { repoLeft: repoRect?.left ?? 0, runsLeft: runsRect?.left ?? 0 };
+			});
+			expect(colOrder.repoLeft, 'Dépôt doit être en haut à gauche').toBeLessThan(colOrder.runsLeft);
+		}
+
+		const audit = await auditGitCard(page);
+		expect(audit.panelOverflowX, `${w}×${h} overflowX`).toBeLessThanOrEqual(2);
+		expect(audit.panelOverflowY, `${w}×${h} overflowY`).toBeLessThanOrEqual(2);
+		expect(audit.overlaps, `${w}×${h} overlaps`).toEqual([]);
+	}
+
+	// 3. Matrice hauteurs 500, 700, 940 et 1300 px × 0, 1 et 5 PR : jamais débordement ni texte coupé ni +N avec une ligne libre
+	for (const [slug, prLabel] of /** @type {const} */ ([
+		['nova/pre-dock', '0 PR'],
+		['nova/pulse-agent', '1 PR'],
+		['nova/five-prs', '5 PR']
+	])) {
+		await setConfig({
+			title: 'GIT//MATRIX',
+			locale: 'fr-FR',
+			appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+			providers: {
+				github: { repos: [slug], key: '${GITHUB_TOKEN}', severity: 'warning' }
+			},
+			layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+		});
+		for (const h of [500, 700, 940, 1300]) {
+			await page.setViewportSize({ width: 1200, height: Math.max(h + 120, 620) });
+			await page.goto(`${baseUrl}/`);
+			await expect(page.locator('.git-panel .repo-full')).toBeVisible();
+			await page.locator('.git-panel').evaluate((el, targetH) => {
+				/** @type {HTMLElement} */ (el).style.height = `${targetH}px`;
+			}, h);
+			await page.waitForTimeout(200);
+			const audit = await auditGitCard(page);
+			expect(audit.panelOverflowX, `${prLabel} @ ${h}px overflowX`).toBeLessThanOrEqual(2);
+			expect(audit.panelOverflowY, `${prLabel} @ ${h}px overflowY`).toBeLessThanOrEqual(2);
+			expect(audit.overlaps, `${prLabel} @ ${h}px overlaps`).toEqual([]);
+		}
 	}
 });
