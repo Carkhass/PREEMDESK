@@ -14,8 +14,10 @@ import {
 	planTableRowsMeasured,
 	planTileGrid,
 	sortGitRepos,
+	sparklinePoints,
 	weeklyTotals12
 } from '#lib/widgets/git/layout.js';
+import { setLocale, t } from '#lib/i18n/t.js';
 import { summaryOf } from '#lib/widgets/summary.js';
 import { CARD_FIELDS, hiddenOf } from '#lib/widgets/fields.js';
 import * as v from 'valibot';
@@ -696,4 +698,60 @@ test('défaut 1 : mergeGitWidgetData fait primer les données fraîches et ne fi
 		{ 'nova/alpha': oldRepo.traffic }
 	);
 	assert.equal(mergedOut?.repos[0].traffic, null);
+});
+
+test('défauts 3, 4, 5, 6, 7 : pas d’ellipse tableau, matrice libre, libellé activité, accord issue FR/EN, mini-courbe 0..max', () => {
+	// Défaut 3 : aucune ellipse dans GitTableView.svelte, défilement cw-clip/autoScroll, colonne version en auto
+	const tableSrc = readFileSync('src/lib/widgets/git/GitTableView.svelte', 'utf8');
+	assert.doesNotMatch(tableSrc, /text-overflow:\s*ellipsis/, 'aucune ellipse dans GitTableView');
+	assert.match(tableSrc, /use:autoScroll/, 'défilement autoScroll utilisé dans GitTableView');
+	assert.match(tableSrc, /if \(showVersion\) cols\.push\('auto'\)/, 'colonne version entière');
+
+	// Défaut 4 : aucun plafond max-height sur .tile-matrix
+	const tilesSrc = readFileSync('src/lib/widgets/git/GitTilesView.svelte', 'utf8');
+	assert.doesNotMatch(
+		tilesSrc,
+		/\.tile-matrix\s*\{[^}]*max-height:/,
+		'.tile-matrix prend toute la hauteur libre sans max-height'
+	);
+
+	// Défaut 5 : libellé « Activité en cours de lecture »
+	assert.match(tilesSrc, /Activité en cours de lecture/);
+	assert.doesNotMatch(tilesSrc, /Lecture étalée en cours/);
+
+	// Défaut 6 : accord 0 issue / 1 issue / 2 issues en FR, 0 issues / 1 issue / 2 issues en EN, et zéro t('{n} issues') nu
+	for (const file of [
+		'src/lib/widgets/git/Component.svelte',
+		'src/lib/widgets/git/GitTilesView.svelte',
+		'src/lib/widgets/git/GitTableView.svelte'
+	]) {
+		const src = readFileSync(file, 'utf8');
+		assert.doesNotMatch(src, /t\(\s*['"]\{n\} issues['"]/, `accord pluriel requis dans ${file}`);
+	}
+	try {
+		setLocale('fr-FR');
+		assert.equal(t({ one: '{n} issue', other: '{n} issues' }, { n: '0' }), '0 issue');
+		assert.equal(t({ one: '{n} issue', other: '{n} issues' }, { n: '1' }), '1 issue');
+		assert.equal(t({ one: '{n} issue', other: '{n} issues' }, { n: '2' }), '2 issues');
+		setLocale('en-GB');
+		assert.equal(t({ one: '{n} issue', other: '{n} issues' }, { n: '0' }), '0 issues');
+		assert.equal(t({ one: '{n} issue', other: '{n} issues' }, { n: '1' }), '1 issue');
+		assert.equal(t({ one: '{n} issue', other: '{n} issues' }, { n: '2' }), '2 issues');
+	} finally {
+		setLocale('fr-FR');
+	}
+
+	// Défaut 7 : mini-courbe 0..max sur toute la hauteur (1.0 en haut pour max, 23.0 en bas pour 0)
+	const weeks = new Array(182).fill(0);
+	// Semaine 1 (jours 98..104) = 0 commits ; Semaine 12 (jours 175..181) = 14 commits (max)
+	for (let d = 175; d < 182; d += 1) weeks[d] = 2;
+	const sp = sparklinePoints(weeks, 88, 24);
+	assert.equal(sp.max, 14);
+	const ys = sp.line.split(' ').map((pt) => Number(pt.split(',')[1]));
+	assert.equal(Math.min(...ys), 1, 'le maximum du dépôt atteint le haut de la courbe (y=1)');
+	assert.equal(Math.max(...ys), 23, 'zéro atteint le bas de la courbe (y=23)');
+
+	// Tout à zéro : courbe plate en bas (y=23)
+	const flat = sparklinePoints(new Array(182).fill(0), 88, 24);
+	assert.ok(flat.line.split(' ').every((pt) => Number(pt.split(',')[1]) === 23));
 });

@@ -1493,7 +1493,12 @@
 							{#if activeRepo.openIssues !== null}
 								<span class="repo-fact">
 									{#if compactHead}
-										<span>{t('{n} issues', { n: fmtInt(activeRepo.openIssues) })}</span>
+										<span
+											>{t(
+												{ one: '{n} issue', other: '{n} issues' },
+												{ n: fmtInt(activeRepo.openIssues) }
+											)}</span
+										>
 									{:else}
 										<span>{t('ISSUES')}</span>
 										<strong>{fmtInt(activeRepo.openIssues)}</strong>

@@ -366,7 +366,7 @@
 								{#if repo.activity?.status === 'budget'}
 									{t('Activité mise de côté (<= 48 req/h sans jeton)')}
 								{:else if repo.activity?.status === 'unloaded' || repo.activity?.status === 'pending'}
-									{t('Lecture étalée en cours…')}
+									{t('Activité en cours de lecture')}
 								{:else}
 									{t('Activité indisponible')}
 								{/if}
@@ -655,7 +655,6 @@
 	.tile-matrix {
 		flex: 1 1 auto;
 		min-height: 2.3rem;
-		max-height: 12rem;
 		display: grid;
 		grid-template-columns: repeat(12, minmax(0, 1fr));
 		grid-template-rows: repeat(7, minmax(0, 1fr));

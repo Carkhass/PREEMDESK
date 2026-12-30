@@ -768,6 +768,32 @@ export function weeklyTotals12(weeks26) {
 }
 
 /**
+ * Calcule les points SVG (`polyline` et `polygon`) d'une mini-courbe 12 semaines
+ * étalonnée entre 0 (bas) et le maximum du dépôt (haut), sur toute la hauteur disponible.
+ * @param {number[] | undefined} weeks26
+ * @param {number} [width]
+ * @param {number} [height]
+ */
+export function sparklinePoints(weeks26, width = 88, height = 24) {
+	const totals = weeklyTotals12(weeks26);
+	const max = Math.max(0, ...totals);
+	const padX = 1;
+	const padY = 1;
+	const usableW = Math.max(1, width - padX * 2);
+	const usableH = Math.max(1, height - padY * 2);
+	const pts = totals.map((val, i) => {
+		const x = padX + (i / 11) * usableW;
+		const ratio = max > 0 ? val / max : 0;
+		const y = padY + (1 - ratio) * usableH;
+		return `${x.toFixed(1)},${y.toFixed(1)}`;
+	});
+	const line = pts.join(' ');
+	const bottomY = (height - padY).toFixed(1);
+	const area = `${line} ${(width - padX).toFixed(1)},${bottomY} ${padX.toFixed(1)},${bottomY}`;
+	return { line, area, max, totals };
+}
+
+/**
  * Calcule la grille de tuiles (M1) sur la place réelle disponible et les dimensions mesurées d'une tuile.
  * Les dépôts en échec / conflit / à relire arrivent toujours en tête : un dépôt en échec n'est jamais
  * caché derrière « calmes » (`overflow.hasAction` bascule sur « +N à voir » si un dépôt à traiter déborde).

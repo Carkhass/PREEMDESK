@@ -1,5 +1,6 @@
 <script>
 	import { flushSync } from 'svelte';
+	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { t } from '#lib/i18n/t.js';
 	import { repoNeedsAction } from '#lib/providers/git.js';
 	import { placeMenu } from '#lib/ui/place-menu.js';
@@ -10,7 +11,7 @@
 		planTableRows,
 		planTableRowsMeasured,
 		shortAge,
-		weeklyTotals12
+		sparklinePoints
 	} from './layout.js';
 
 	/**
@@ -62,8 +63,8 @@
 
 	const gridCols = $derived.by(() => {
 		/** @type {string[]} */
-		const cols = ['minmax(5.6rem, auto)', 'minmax(8.5rem, 1.25fr)'];
-		if (showVersion) cols.push('minmax(6.2rem, 0.78fr)');
+		const cols = ['minmax(5.6rem, auto)', 'minmax(8.5rem, 1.15fr)'];
+		if (showVersion) cols.push('auto');
 		if (showActivity) cols.push('minmax(6.6rem, 0.85fr)');
 		if (showCommit) cols.push('minmax(11rem, 1.85fr)');
 		if (showPrs) cols.push('minmax(5.4rem, 0.7fr)');
@@ -195,23 +196,12 @@
 	});
 
 	/**
-	 * Construit les points SVG (`polyline` et `polygon`) d'une mini-courbe 12 semaines.
+	 * Construit les points SVG (`polyline` et `polygon`) d'une mini-courbe 12 semaines
+	 * étalonnée entre 0 et le maximum du dépôt, sur toute la hauteur.
 	 * @param {number[] | undefined} weeks26
 	 */
 	function sparkPoints(weeks26) {
-		const totals = weeklyTotals12(weeks26);
-		const max = Math.max(1, ...totals);
-		const w = 88;
-		const h = 22;
-		const pad = 2;
-		const pts = totals.map((val, i) => {
-			const x = pad + (i / 11) * (w - pad * 2);
-			const y = pad + (1 - val / max) * (h - pad * 2);
-			return `${x.toFixed(1)},${y.toFixed(1)}`;
-		});
-		const line = pts.join(' ');
-		const area = `${line} ${(w - pad).toFixed(1)},${(h - pad).toFixed(1)} ${pad.toFixed(1)},${(h - pad).toFixed(1)}`;
-		return { line, area };
+		return sparklinePoints(weeks26, 88, 24);
 	}
 
 	/** @param {MouseEvent} ev @param {string} repoId */
@@ -424,8 +414,8 @@
 						{/if}
 					</span>
 
-					<span class="c-repo">
-						<span class="owner">{repo.owner}/</span><b>{repo.name}</b>
+					<span class="c-repo cw-clip" use:autoScroll={`${repo.owner}/${repo.name}`}>
+						<span><span class="owner">{repo.owner}/</span><b>{repo.name}</b></span>
 					</span>
 
 					{#if showVersion}
@@ -447,7 +437,7 @@
 								{@const sp = sparkPoints(repo.activity.weeks26)}
 								<svg
 									class="spark"
-									viewBox="0 0 88 22"
+									viewBox="0 0 88 24"
 									preserveAspectRatio="none"
 									aria-hidden="true"
 								>
@@ -472,9 +462,11 @@
 					{/if}
 
 					{#if showCommit}
-						<span class="c-commit" title={latest?.message ?? ''}>
+						<span class="c-commit">
 							{#if latest}
-								<span class="c-msg">{latest.message}</span>
+								<span class="cw-clip c-msg-clip" use:autoScroll={latest.message}>
+									<span class="c-msg">{latest.message}</span>
+								</span>
 								<span class="c-age font-mono">{shortAge(latest.at)}</span>
 							{:else}
 								<span class="muted font-mono">—</span>
@@ -781,8 +773,6 @@
 		font-family: var(--font-display);
 		font-size: calc(0.94rem * var(--rs));
 		color: var(--color-bright);
-		overflow: hidden;
-		text-overflow: ellipsis;
 		white-space: nowrap;
 		min-width: 0;
 	}
@@ -799,14 +789,10 @@
 		gap: 0.25rem;
 		font-size: calc(0.72rem * var(--rs));
 		white-space: nowrap;
-		overflow: hidden;
-		min-width: 0;
 	}
 	.rel-tag {
 		color: var(--acc);
 		font-weight: 700;
-		overflow: hidden;
-		text-overflow: ellipsis;
 	}
 	.pre-tag {
 		padding: 0 0.22rem;
@@ -824,7 +810,7 @@
 	.spark {
 		flex: 1 1 0;
 		min-width: 2.6rem;
-		height: 1.25rem;
+		height: calc(1.75rem * var(--rs));
 		overflow: visible;
 	}
 	.act-num {
@@ -842,15 +828,15 @@
 		gap: 0.45rem;
 		min-width: 0;
 	}
-	.c-msg {
+	.c-msg-clip {
 		flex: 1 1 0;
 		min-width: 0;
+	}
+	.c-msg {
 		font-family: var(--font-display);
 		font-size: calc(0.88rem * var(--rs));
 		font-weight: 600;
 		color: var(--color-bright);
-		overflow: hidden;
-		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 	.m2-row.is-quiet .c-msg {
@@ -944,7 +930,6 @@
 	}
 	.ov-more-names {
 		overflow: hidden;
-		text-overflow: ellipsis;
 		white-space: nowrap;
 		text-align: right;
 	}
@@ -1012,9 +997,7 @@
 	.ov-pop-row .repo {
 		flex: 1;
 		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 	.ov-pop-row .age {
 		color: var(--color-label);

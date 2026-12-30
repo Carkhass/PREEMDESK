@@ -29,6 +29,8 @@ const ANON_MAX_PER_HOUR = 48;
 const ANON_BASE_RESERVE = 6;
 /** Étalement minimal entre deux lots de lecture `/stats/commit_activity` en vue d'ensemble (pas de rafale au démarrage). */
 export const ACTIVITY_STAGGER_GAP_MS = 20_000;
+/** Avec jeton : 2 dépôts toutes les 4 s au premier chargement (6 dépôts chargés en ~8 s). */
+export const ACTIVITY_STAGGER_GAP_AUTH_MS = 4_000;
 const ACTIVITY_BATCH_AUTH = 2;
 const ACTIVITY_BATCH_ANON = 1;
 
@@ -1126,7 +1128,8 @@ export function createGitHub(config, options = {}) {
 				(slug) =>
 					!activityBatch.has(slug) && !isFreshInCache(`/repos/${slug}/stats/commit_activity`, now)
 			);
-			if (needsFetch.length > 0 && now - lastAt >= ACTIVITY_STAGGER_GAP_MS) {
+			const actGap = hasToken ? ACTIVITY_STAGGER_GAP_AUTH_MS : ACTIVITY_STAGGER_GAP_MS;
+			if (needsFetch.length > 0 && now - lastAt >= actGap) {
 				const limit = hasToken ? ACTIVITY_BATCH_AUTH : ACTIVITY_BATCH_ANON;
 				let picked = 0;
 				for (const slug of needsFetch) {

@@ -4062,6 +4062,7 @@ export const UI_EN = {
 	budget: 'budget',
 	'budget sans jeton': 'no-token budget',
 	'chargement…': 'loading…',
+	'Activité en cours de lecture': 'Reading commit activity',
 	'Lecture étalée en cours…': 'Staggered fetch in progress…',
 	'Activité indisponible': 'Activity unavailable',
 	'Activité mise de côté (<= 48 req/h sans jeton)': 'Activity paused (<= 48 req/h without token)',

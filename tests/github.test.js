@@ -2184,6 +2184,19 @@ test('défaut 2 : conflits visibles en vue d’ensemble sur 20 dépôts (3 PR/d�
 		const anonData = await anon.read({ overview: true, overviewActivity: false });
 		assert.equal(anonData.repos[0].conflictCount, 0);
 		assert.equal(anonData.repos[0].conflictsUnchecked, 4);
+
+		// Défaut 5 : avec jeton, 6 dépôts chargent leur activité par lots de 2 toutes les 4 s (8 s au total)
+		const repos6 = repos.slice(0, 6);
+		let t0 = 1_700_000_000_000;
+		const fast = createGitHub({ repos: repos6, key: 'ghp_fast_act' }, { baseUrl: srv.url, now: () => t0 });
+		let r1 = await fast.read({ overview: true, overviewActivity: true });
+		assert.equal(r1.repos.filter((r) => r.activity.status !== 'unloaded').length, 2);
+		t0 += 4_000;
+		let r2 = await fast.read({ overview: true, overviewActivity: true });
+		assert.equal(r2.repos.filter((r) => r.activity.status !== 'unloaded').length, 4);
+		t0 += 4_000;
+		let r3 = await fast.read({ overview: true, overviewActivity: true });
+		assert.equal(r3.repos.filter((r) => r.activity.status !== 'unloaded').length, 6);
 	} finally {
 		await srv.close();
 	}
