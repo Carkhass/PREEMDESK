@@ -5,13 +5,16 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
-- **POULS : sources de confort (`info`) hors ligne sans fausse alerte rouge.**
+- **POULS : alignement complet sur la gravité réglée (`critical` / `warning` / `info`).**
   - `gallery`, `facts` et `weather` ont désormais la gravité par défaut `info` (réglable dans l'onglet GRAVITÉ et
-    acceptée dans leur schéma YAML via `severity: info | warning | critical`).
-  - Une carte ou un service de gravité `info` hors ligne ne passe plus le POULS en `DÉGRADÉ` ni `FONCTIONNEL`, n'émet
-    ni ligne d'alerte, ni tiroir d'incident, ni tracé plat ni rouge sur les panneaux LCD ; sa propre carte continue
-    d'afficher « HORS LIGNE » en gris et le journal garde la trace. Une racine `info` qui entraîne un maillon plus grave
-    (`warning` ou `critical`) reste affichée, et `severity: critical | warning` garde son effet complet.
+    acceptée dans leur schéma YAML) ; `plex`, `jellyfin` et `emby` passent à `critical` par défaut (`tautulli` reste
+    `warning`). Une gravité écrite dans le YAML gagne toujours.
+  - Le POULS, le dock, les onglets, les cartes et les panneaux LCD suivent tous la gravité unique calculée par
+    `alerts.js` : `critical` → rouge (`DÉGRADÉ`, « Alerte critique », tiroir rouge, tracé plat), `warning` → orange
+    (`FONCTIONNEL`, « Avertissement », tiroir orange, tracé irrégulier — y compris un échec `main` Git avec `github` en
+    `warning`, qui reste rouge dans la carte Git), `info` → silencieux (carte propre en gris, journal conservé). Les
+    critiques par nature (disque/volume en défaut, quorum perdu, onduleur sur batterie) restent toujours rouges, et un
+    incident prend la pire gravité de ce qu'il entraîne.
 - **Vue à plusieurs dépôts et mesure DOM réelle de la carte Git (lot 5 & correctif `rem`).**
   - Dès 2 dépôts visibles (en carte grande ou étroite), affichage d’une vue d’ensemble avant le détail : `AUTO` choisit
     **Tuiles** (2 à 6 dépôts) ou **Tableau** avec bandeau « À traiter » (7 dépôts et plus, comptage strictement limité

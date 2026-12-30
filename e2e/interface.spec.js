@@ -1351,7 +1351,26 @@ energy:
 		await expect(page.locator('.bio')).not.toContainText(/Galerie/i);
 		await expect(page.locator('.bio')).toContainText(/NOMINAL/i);
 
-		// 2. Même galerie configurée explicitement en `severity: critical` -> POULS passe en DÉGRADÉ
+		// 2. Même galerie configurée en `severity: warning` -> POULS orange (FONCTIONNEL, Avertissement, jamais rouge)
+		await configure(
+			page,
+			original
+				.replace(
+					'providers:\n',
+					'providers:\n  gallery: { from: immich, url: "http://127.0.0.1:36729", key: "fake-key", severity: warning }\n'
+				)
+				.replace('widgets: []', 'widgets: [{ type: gallery, col: 1 }]')
+		);
+		await page.goto('/');
+		if (await poulsTab.count()) await poulsTab.first().click();
+		await expect(page.locator('.bio')).toBeVisible();
+		await expect(page.locator('.bio')).toHaveClass(/\bwarn\b/);
+		await expect(page.locator('.bio')).not.toHaveClass(/\bdown\b/);
+		await expect(page.locator('.bio')).toContainText(/FONCTIONNEL/i);
+		await expect(page.locator('.bio')).toContainText(/Avertissement/i);
+		await expect(page.locator('.bio')).toContainText(/Galerie/i);
+
+		// 3. Même galerie configurée explicitement en `severity: critical` -> POULS rouge (DÉGRADÉ, Alerte critique)
 		await configure(
 			page,
 			original

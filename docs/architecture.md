@@ -998,10 +998,12 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
      forme : textes et pluriels faits côté serveur (`alerts.js`), `'fr-FR'` en dur, heure du journal. Lot A fait : le journal
      et la dernière détection des caméras envoient l'heure en millisecondes (`at`, `seen`), le navigateur l'écrit dans
      son fuseau (le conteneur tourne en UTC : le journal retardait d'une heure). Lot B fait : gravités `critical | warning | info`
-     dans le YAML et le code, `critique` et `alerte` acceptés et convertis (`SeverityWord`). Les sources de confort
-     (`gallery`, `facts`, `weather`) ont `severity: 'info'` par défaut : une carte ou un service `info` hors ligne reste
-     en gris sur sa propre carte (et au journal) sans jamais basculer le POULS (`summaryOf`, `LabelsView`, `LcdPanel`) ni
-     ouvrir d'incident seul (`impactChain` ne garde une racine `info` que si elle fait tomber un maillon plus grave). Lot C fait : alertes,
+     dans le YAML et le code, `critique` et `alerte` acceptés et convertis (`SeverityWord`). Le POULS, les cartes, les
+     panneaux LCD (`LcdPanel`) et le tiroir d'incidents suivent tous cette même source de vérité (`alerts.js` /
+     `severityOf` / `impactChain`) : `critical` en rouge (`DÉGRADÉ`, défaut de `plex`/`jellyfin`/`emby` en plus des
+     hôtes), `warning` en orange (`FONCTIONNEL`, tiroir orange, tracé irrégulier — y compris un échec `main` Git dans le
+     POULS), `info` silencieux en gris (`gallery`, `facts`, `weather` par défaut) ; critiques par nature (quorum, disque,
+     batterie) toujours rouges, et chaque incident prend la pire gravité de ce qu'il entraîne. Lot C fait : alertes,
      journal, notifications sortantes et durées passent par `t()` (`src/lib/i18n`, catalogue français et anglais,
      pluriels de `Intl.PluralRules`) ; la langue est celle de `locale` dans le YAML, pour toute l'instance, choisie côté
      serveur (`setLocale` à chaque lecture de la config) ; une clé sans traduction reprend le français. Restent hors du

@@ -155,7 +155,8 @@
 	}
 
 	/**
-	 * Gravité d'une carte : `'info'` si le widget la porte déjà ou si toutes ses sources ont la gravité `info`.
+	 * Gravité d'une carte : utilise la gravité calculée côté serveur (`alerts.js` / `severityOf`),
+	 * sinon la pire gravité parmi les sources de la carte dans `providers`.
 	 * @param {import('#lib/widgets/layout.js').Slot} slot
 	 * @returns {import('#lib/sources/common.js').Severity | undefined}
 	 */
@@ -168,15 +169,16 @@
 			: [cardSource({ type: slot.type }, instances)].filter(Boolean);
 		if (!names.length) return undefined;
 		const byId = new Map(providers.map((p) => [p.id, p.severity]));
-		return names.every((name) => {
-			if (!name) return false;
-			if (byId.has(name)) return byId.get(name) === 'info';
-			const inst = instances.find((i) => i.name === name);
-			const src = SOURCES.find((s) => s.id === (inst?.kind ?? name));
-			return src?.severity === 'info';
-		})
-			? 'info'
-			: undefined;
+		const rank = { info: 0, warning: 1, critical: 2 };
+		/** @type {import('#lib/sources/common.js').Severity | undefined} */
+		let worst;
+		for (const name of names) {
+			if (!name) continue;
+			const sev = byId.get(name);
+			if (!sev) continue;
+			if (!worst || rank[sev] > rank[worst]) worst = sev;
+		}
+		return worst;
 	}
 
 	const labels = $derived(
@@ -418,6 +420,10 @@
 			'|'
 		)
 	);
+	const criticalIncidents = $derived(
+		incidents.filter((incident) => (incident.severity ?? 'critical') === 'critical')
+	);
+	const warnIncidents = $derived(incidents.filter((incident) => incident.severity === 'warning'));
 	const drawerCount = $derived(incidents.length + loose.length);
 	/** La boîte noire de chaque incident du tiroir, et celle qu'on a ouverte. */
 	const boxes = watchBoxes(() => drawerCount > 0);
@@ -667,6 +673,20 @@
 		/** @param {string[]} names */
 		const list = (names) =>
 			names.slice(0, 3).join(' · ') + (names.length > 3 ? ` · +${names.length - 3}` : '');
+		const incidentLabel = (/** @type {import('#lib/providers/impact.js').Incident} */ incident) =>
+			said(
+				incident.root.name,
+				[
+					incident.root.reason,
+					cardsHit(incident).length &&
+						t(
+							{ one: '{n} carte touchée', other: '{n} cartes touchées' },
+							{ n: cardsHit(incident).length }
+						)
+				]
+					.filter(Boolean)
+					.join(' · ')
+			);
 		// Tiroir ouvert, les incidents sont déjà affichés juste dessous : inutile de les répéter dans l'en-tête.
 		const drawerShown = bioOpen && drawerOpen;
 		const lines = [
@@ -678,28 +698,20 @@
 						...(drawerShown
 							? []
 							: [
-									...incidents.map((incident) =>
-										said(
-											incident.root.name,
-											[
-												incident.root.reason,
-												cardsHit(incident).length &&
-													t(
-														{ one: '{n} carte touchée', other: '{n} cartes touchées' },
-														{ n: cardsHit(incident).length }
-													)
-											]
-												.filter(Boolean)
-												.join(' · ')
-										)
-									),
+									...criticalIncidents.map(incidentLabel),
 									...loose.map((alert) => alert.service ?? alert.title)
 								]),
 						...namesOf('down')
 					])
 				]
 			},
-			{ level: 'warn', label: t('Avertissement'), names: namesOf('warn') }
+			{
+				level: 'warn',
+				label: t('Avertissement'),
+				names: [
+					...new Set([...(drawerShown ? [] : warnIncidents.map(incidentLabel)), ...namesOf('warn')])
+				]
+			}
 		]
 			.filter((line) => line.names.length)
 			.map((line) => ({ ...line, text: list(line.names) }));
@@ -719,7 +731,8 @@
 	});
 	const worst = $derived.by(() => {
 		if (
-			drawerCount > 0 ||
+			criticalIncidents.length > 0 ||
+			loose.length > 0 ||
 			labels.some(
 				(item) =>
 					item.family !== 'none' && item.slot.type !== 'services' && item.summary.level === 'down'
@@ -728,6 +741,7 @@
 			return 'down';
 		}
 		if (
+			warnIncidents.length > 0 ||
 			labels.some(
 				(item) =>
 					item.family !== 'none' &&
@@ -764,15 +778,16 @@
 				})
 		).values()
 	]);
-	/** Ce qui est tombé : les racines et les incidents du tiroir, sinon les cartes en panne. */
+	/** Ce qui est tombé (critique seul) : les racines critiques du tiroir, sinon les sondes en panne critique. */
 	const fallen = $derived.by(() => {
-		if (!drawerCount)
+		const critCount = criticalIncidents.length + loose.length;
+		if (!critCount)
 			return labels
 				.filter((l) => l.family === 'probe' && l.slot.type !== 'node' && l.summary.level === 'down')
 				.map((l) => (l.twin ? `${l.name} ${l.source}` : l.name));
 		const known = new Set(bodies.flatMap(({ names }) => names.map((name) => compact(name))));
 		const list = [
-			...incidents.map((incident) => incident.root.name),
+			...criticalIncidents.map((incident) => incident.root.name),
 			...loose.map((alert) => {
 				// « source:proxmox » : la machine de cette source, déjà là sous son nom.
 				const id = alert.id.slice(alert.id.indexOf(':') + 1);
@@ -3201,6 +3216,19 @@
 		box-shadow:
 			inset 0 0 0 1px rgb(255 26 26 / 0.45),
 			inset 0 2px 0 var(--color-red);
+	}
+	.bio.plain.warn .incidents {
+		background: linear-gradient(180deg, rgb(48 28 4 / 0.92), rgb(16 10 4 / 0.94));
+		box-shadow:
+			inset 0 0 0 1px rgb(255 159 28 / 0.45),
+			inset 0 2px 0 var(--color-warn);
+	}
+	.bio.warn .incidents :global(.root-tag) {
+		background: var(--color-warn);
+		color: #000;
+	}
+	.bio.warn .incidents :global(.root-name) {
+		color: var(--color-warn);
 	}
 	.bio-deep.with-incidents:has(.bio-leads) {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);

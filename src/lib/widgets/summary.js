@@ -7,7 +7,7 @@
  * (`bars`). `idle` : une carte d'activité (lecture, demandes) sans rien en cours, que le dock ne montre pas.
  * @typedef {'ok' | 'warn' | 'down' | 'loading'} Level
  * @typedef {'use' | 'neutral' | 'good'} Tone
- * @typedef {{ ratio?: number, tone?: Tone, bars?: [string, number][], idle?: boolean, muted?: boolean }} Extra
+ * @typedef {{ ratio?: number, tone?: Tone, bars?: [string, number][], idle?: boolean, muted?: boolean, critical?: boolean }} Extra
  * @typedef {{ level: Level, text: string, short: string } & Extra} Summary
  */
 
@@ -64,6 +64,7 @@ const SAYS = {
 			const hasWarn = d.nodes.some((/** @type {any} */ n) => n.status === 'warn');
 			return {
 				level: d.quorumLost || downCount > 0 ? 'down' : hasWarn ? 'warn' : undefined,
+				...(d.quorumLost ? { critical: true } : {}),
 				text: join(
 					d.quorumLost ? t('QUORUM PERDU') : `${up}/${total} ${t('en ligne')}`,
 					num(d.cpu) !== null && `CPU ${Math.round(d.cpu)} %`,
@@ -81,6 +82,7 @@ const SAYS = {
 		}
 		return {
 			level: d.cluster && !d.cluster.quorate ? 'down' : undefined,
+			...(d.cluster && !d.cluster.quorate ? { critical: true } : {}),
 			text: join(
 				d.cluster && !d.cluster.quorate && t('QUORUM PERDU'),
 				num(d.cpu) !== null && `CPU ${Math.round(d.cpu)} %`,
@@ -117,6 +119,8 @@ const SAYS = {
 		const failing = (d.disks ?? []).filter(
 			(/** @type {any} */ disk) => disk.health && disk.health !== 'ok'
 		);
+		const hasDiskOrVolFault =
+			failing.length > 0 || volumes.some((/** @type {any} */ v) => v.problem);
 		return {
 			text: join(
 				fullest && `${fullest.name} ${Math.round(fullest.pct)} %`,
@@ -130,8 +134,8 @@ const SAYS = {
 			short: fullest ? `${Math.round(fullest.pct)} %` : '',
 			ratio: part(fullest?.pct),
 			tone: 'use',
-			level:
-				failing.length || volumes.some((/** @type {any} */ v) => v.problem) ? 'down' : undefined
+			level: hasDiskOrVolFault ? 'down' : undefined,
+			...(hasDiskOrVolFault ? { critical: true } : {})
 		};
 	},
 	counters: (d) => {
@@ -149,9 +153,13 @@ const SAYS = {
 			...(d.services ?? []),
 			...(d.managers ?? []).flatMap((/** @type {any} */ m) => m.dots ?? [])
 		];
-		const down = services.filter(
-			(/** @type {any} */ s) => s.state === 'off' && s.severity !== 'info'
+		const critDown = services.filter(
+			(/** @type {any} */ s) => s.state === 'off' && (s.severity ?? 'warning') === 'critical'
 		).length;
+		const warnDown = services.filter(
+			(/** @type {any} */ s) => s.state === 'off' && (s.severity ?? 'warning') === 'warning'
+		).length;
+		const down = critDown + warnDown;
 		const warn = services.filter(
 			(/** @type {any} */ s) => s.state === 'warn' && s.severity !== 'info'
 		).length;
@@ -163,7 +171,7 @@ const SAYS = {
 				warn ? t('{n} en avertissement', { n: warn }) : null
 			),
 			short: services.length ? `${up}/${services.length}` : '',
-			level: down ? 'down' : warn ? 'warn' : undefined
+			level: critDown ? 'down' : warnDown || warn ? 'warn' : undefined
 		};
 	},
 	traffic: (d) => {
@@ -421,7 +429,8 @@ const SAYS = {
 				.join(' '),
 			ratio: part(ups.charge),
 			tone: 'good',
-			level: battery ? 'down' : undefined
+			level: battery ? 'down' : undefined,
+			...(battery ? { critical: true } : {})
 		};
 	},
 	ticker: (d) => {
@@ -627,9 +636,9 @@ export function summaryOf(type, widget, severity) {
 	const sev = severity ?? widget?.severity;
 	if (status === 'loading') return { level: 'loading', text: '', short: '' };
 	if (!widget?.data) {
-		return sev === 'info'
-			? { level: 'ok', text: t('hors ligne'), short: '—', muted: true }
-			: { level: 'down', text: t('hors ligne'), short: '—' };
+		if (sev === 'info') return { level: 'ok', text: t('hors ligne'), short: '—', muted: true };
+		if (sev === 'warning') return { level: 'warn', text: t('hors ligne'), short: '—' };
+		return { level: 'down', text: t('hors ligne'), short: '—' };
 	}
 	/** @type {{ text: string, short: string, level?: Level } & Extra} */
 	let said = { text: '', short: '' };
@@ -641,11 +650,20 @@ export function summaryOf(type, widget, severity) {
 	const rank = { ok: 0, loading: 0, warn: 1, down: 2 };
 	const from = /** @type {Level} */ (status === 'warn' || status === 'down' ? status : 'ok');
 	const rawLevel = said.level && rank[said.level] > rank[from] ? said.level : from;
-	const level = sev === 'info' && (rawLevel === 'down' || rawLevel === 'warn') ? 'ok' : rawLevel;
+	// Ce qui est critique par nature (quorum perdu, disque/volume en défaut, batterie) reste rouge quelle que soit la source.
+	const level = said.critical
+		? 'down'
+		: sev === 'info' && (rawLevel === 'down' || rawLevel === 'warn')
+			? 'ok'
+			: sev === 'warning' && rawLevel === 'down'
+				? 'warn'
+				: rawLevel;
 	const { ratio, tone, bars, idle } = said;
 	/** @type {Summary} */
 	const summary = { level, text: said.text ?? '', short: said.short ?? '' };
-	if (sev === 'info' && (rawLevel === 'down' || rawLevel === 'warn')) summary.muted = true;
+	if (!said.critical && sev === 'info' && (rawLevel === 'down' || rawLevel === 'warn')) {
+		summary.muted = true;
+	}
 	// Les extras seulement s'ils disent quelque chose : un résumé sans jauge reste égal à lui-même.
 	if (ratio !== undefined) Object.assign(summary, { ratio, tone: tone ?? 'use' });
 	if (bars) summary.bars = bars;

@@ -477,7 +477,7 @@ export function groupByManager({
 				parent: carrier.get(service.name),
 				down: service.state === 'off' && !isQuiet(service.name, service.name, 'service'),
 				reason: service.state === 'off' ? service.meta : undefined,
-				...(service.severity ? { severity: service.severity } : {})
+				severity: service.severity ?? 'warning'
 			});
 		}
 		return chain;

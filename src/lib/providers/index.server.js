@@ -3075,6 +3075,7 @@ export async function fetchGitWidget(
 	 * @param {{ overview: boolean, overviewActivity: boolean }} readFlags
 	 */
 	const readFromReader = async (repo, readFlags) => {
+		const sev = widgetSeverity(key);
 		try {
 			const data = await reader.read({
 				repo,
@@ -3086,13 +3087,15 @@ export async function fetchGitWidget(
 				data,
 				status: /** @type {const} */ ('ok'),
 				source: /** @type {const} */ ('live'),
-				age: 0
+				age: 0,
+				...(sev ? { severity: sev } : {})
 			};
 		} catch {
 			return {
 				data: null,
 				status: /** @type {const} */ ('down'),
-				source: /** @type {const} */ ('live')
+				source: /** @type {const} */ ('live'),
+				...(sev ? { severity: sev } : {})
 			};
 		}
 	};
@@ -3129,8 +3132,9 @@ export async function fetchGitWidget(
 }
 
 /**
- * Gravité effective d'une carte : `'info'` uniquement si toutes les sources réelles qu'elle lit
- * sont de gravité `info` (ex. `gallery`, `facts`, `weather` par défaut, ou réglées à `info`).
+ * Gravité effective d'une carte, calculée par la source de vérité unique `severityOf` (`alerts.js`).
+ * Pour une carte à plusieurs sources, retient la pire gravité parmi les sources configurées
+ * (`critical` > `warning` > `info`).
  * @param {string} key
  * @returns {import('#lib/sources/common.js').Severity | undefined}
  */
@@ -3141,9 +3145,15 @@ function widgetSeverity(key) {
 	const instances = sources().instances;
 	const chosen = names.length ? names : [cardSource({ type }, instances)].filter(Boolean);
 	if (!chosen.length) return undefined;
-	return chosen.every((name) => name && severityOf(name, providers) === 'info')
-		? 'info'
-		: undefined;
+	const rank = { info: 0, warning: 1, critical: 2 };
+	/** @type {import('#lib/sources/common.js').Severity} */
+	let worst = 'info';
+	for (const name of chosen) {
+		if (!name) continue;
+		const sev = severityOf(name, providers);
+		if (rank[sev] > rank[worst]) worst = sev;
+	}
+	return worst;
 }
 
 /**

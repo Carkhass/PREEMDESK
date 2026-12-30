@@ -77,6 +77,7 @@
 	const ready = $derived(status !== 'down' && status !== 'loading' && hasData);
 	const down = $derived(status === 'down' || (status !== 'loading' && !hasData));
 	const mutedDown = $derived(down && sourcing?.severity === 'info');
+	const warnDown = $derived(down && sourcing?.severity === 'warning');
 	/** La source du titre : celle des données, sinon, hors ligne, celle que la carte lit. */
 	const named = $derived(source ?? (down ? (sourcing?.name ?? undefined) : undefined));
 	/** Plusieurs sources réunies : leur nombre, le titre s'allongerait à chacune ; leurs noms au survol. */
@@ -198,7 +199,9 @@
 						style={down
 							? mutedDown
 								? '--tag-bg:var(--color-label);--tag-ink:var(--color-label)'
-								: '--tag-bg:var(--color-red);--tag-ink:var(--color-red)'
+								: warnDown
+									? '--tag-bg:var(--color-warn);--tag-ink:var(--color-warn)'
+									: '--tag-bg:var(--color-red);--tag-ink:var(--color-red)'
 							: tagColor
 								? `--tag-bg:${tagColor};--tag-ink:${tagColor}`
 								: undefined}
@@ -267,7 +270,13 @@
 		<p class="cw-label m-0 py-2">{t('Synchronisation…')}</p>
 	{:else}
 		<div class="flex items-center gap-2 py-2">
-			<span class="cw-dot" style={mutedDown ? '--dot:var(--color-label)' : '--dot:var(--color-red)'}
+			<span
+				class="cw-dot"
+				style={mutedDown
+					? '--dot:var(--color-label)'
+					: warnDown
+						? '--dot:var(--color-warn)'
+						: '--dot:var(--color-red)'}
 			></span>
 			<p
 				class="m-0 font-mono text-data"

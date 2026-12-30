@@ -13,7 +13,7 @@ export default {
 	docs: {
 		'': "Flux Emby en cours et derniers vus, réunis avec ceux de Plex et de Jellyfin dans la carte de lecture. Clé d'API : Paramètres › Avancé › Clés API."
 	},
-	severity: 'warning',
+	severity: 'critical',
 	probe: (values) => ({ url: `${values.url}/System/Info`, headers: embyHeaders(values.key) }),
 	cards: ['plex-now']
 };

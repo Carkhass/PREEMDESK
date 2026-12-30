@@ -2565,7 +2565,7 @@
 		);
 	}
 
-	/** Gravité effective d'une carte (pour ne pas passer en rouge une source `info` hors ligne). @param {import('#lib/widgets/layout.js').Slot} slot */
+	/** Gravité effective d'une carte (source de vérité `alerts.js` / `providers`). @param {import('#lib/widgets/layout.js').Slot} slot */
 	function severityOfSlot(slot) {
 		const w = widgetProps(slot.dataKey);
 		if (w?.severity) return w.severity;
@@ -2575,7 +2575,16 @@
 			: [cardSource({ type: slot.type }, data.edit.sources ?? [])].filter(Boolean);
 		if (!names.length) return null;
 		const byId = new Map((data.edit.providers ?? []).map((p) => [p.id, p.severity]));
-		return names.every((name) => name && byId.get(name) === 'info') ? 'info' : null;
+		const rank = { info: 0, warning: 1, critical: 2 };
+		/** @type {import('#lib/sources/common.js').Severity | null} */
+		let worst = null;
+		for (const name of names) {
+			if (!name) continue;
+			const sev = byId.get(name);
+			if (!sev) continue;
+			if (!worst || rank[sev] > rank[worst]) worst = sev;
+		}
+		return worst;
 	}
 
 	/**

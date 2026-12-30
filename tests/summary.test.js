@@ -93,9 +93,9 @@ test('POULS : une source de confort (info) hors ligne reste silencieuse, critica
 	// Via widget.severity directement (ex. LcdPanel / API)
 	assert.equal(summaryOf('gallery', { status: 'down', data: null, severity: 'info' }).level, 'ok');
 
-	// 3. Galerie en `critical` -> DÉGRADÉ (`level: 'down'`) et alerte critique émise
+	// 3. Galerie en `critical` -> DÉGRADÉ (`level: 'down'`), en `warning` -> orange (`level: 'warn'`)
 	assert.equal(summaryOf('gallery', { status: 'down', data: null }, 'critical').level, 'down');
-	assert.equal(summaryOf('gallery', { status: 'down', data: null }, 'warning').level, 'down');
+	assert.equal(summaryOf('gallery', { status: 'down', data: null }, 'warning').level, 'warn');
 	const critAlerts = buildAlerts(
 		{ down: [{ id: 'gallery', name: 'Galerie d’images' }] },
 		{ providers: { gallery: { severity: 'critical' } } }
@@ -103,7 +103,70 @@ test('POULS : une source de confort (info) hors ligne reste silencieuse, critica
 	assert.equal(critAlerts.length, 1);
 	assert.equal(critAlerts[0].severity, 'critical');
 
-	// 4. Galerie (info) + service critique tombés -> seul le service critique est nommé dans alerts & services
+	// 4. Plex / Jellyfin / Emby sont `critical` par défaut (tautulli reste `warning`) ; le YAML gagne toujours
+	for (const id of ['plex', 'jellyfin', 'emby']) {
+		assert.equal(severityOf(id, {}), 'critical', `${id} doit être critical par défaut`);
+	}
+	assert.equal(severityOf('tautulli', {}), 'warning', 'tautulli reste warning');
+	assert.equal(severityOf('plex', { plex: { severity: 'warning' } }), 'warning');
+	assert.equal(
+		summaryOf('plex-now', { status: 'down', data: null }, severityOf('plex', {})).level,
+		'down'
+	);
+	assert.equal(
+		summaryOf(
+			'plex-now',
+			{ status: 'down', data: null },
+			severityOf('plex', { plex: { severity: 'warning' } })
+		).level,
+		'warn'
+	);
+
+	// 5. Carte Git : échec sur main suit la gravité de github (`warning` par défaut -> orange dans le POULS)
+	const gitFailData = {
+		repos: [{ id: 'a/b', mainCi: 'fail' }],
+		summary: { total: 1, failCount: 1, reviewCount: 0, conflictCount: 0 }
+	};
+	assert.equal(
+		summaryOf('git', { status: 'ok', data: gitFailData }, severityOf('github', {})).level,
+		'warn'
+	);
+	assert.equal(summaryOf('git', { status: 'ok', data: gitFailData }, 'critical').level, 'down');
+
+	// 6. Critique par nature (disque en défaut, quorum perdu, batterie) -> toujours rouge (`down`), même sur source `warning`
+	assert.equal(
+		summaryOf(
+			'storage',
+			{ status: 'ok', data: { volumes: [], disks: [{ health: 'fail' }] } },
+			'warning'
+		).level,
+		'down'
+	);
+	assert.equal(
+		summaryOf('node', { status: 'ok', data: { cluster: { quorate: false } } }, 'warning').level,
+		'down'
+	);
+	assert.equal(
+		summaryOf('ups', { status: 'ok', data: { ups: [{ state: 'battery', charge: 50 }] } }, 'warning')
+			.level,
+		'down'
+	);
+
+	// 7. Tuiles de Services : critical -> down, warning -> warn, info -> ok ; deux pannes -> la pire gagne
+	assert.equal(
+		summaryOf('services', {
+			status: 'ok',
+			data: { services: [{ name: 'A', state: 'off', severity: 'warning' }] }
+		}).level,
+		'warn'
+	);
+	assert.equal(
+		summaryOf('services', {
+			status: 'ok',
+			data: { services: [{ name: 'A', state: 'off', severity: 'info' }] }
+		}).level,
+		'ok'
+	);
 	const mixedAlerts = buildAlerts(
 		{
 			down: [{ id: 'gallery', name: 'Galerie d’images' }],
@@ -127,11 +190,17 @@ test('POULS : une source de confort (info) hors ligne reste silencieuse, critica
 	assert.equal(mixedServicesSummary.level, 'down');
 	assert.match(mixedServicesSummary.text, /1 en panne/);
 
-	// 5. impactChain : racine info seule ignorée, mais racine info qui entraîne un enfant critique reste affichée
+	// 8. impactChain : racine info seule ignorée ; racine warning -> incident warning ; racine info avec enfant critique -> critical
 	const infoAlone = impactChain([
 		{ id: 'service:Galerie', name: 'Galerie', kind: 'service', down: true, severity: 'info' }
 	]);
 	assert.deepEqual(infoAlone, []);
+
+	const warnOnly = impactChain([
+		{ id: 'service:Radar', name: 'Radar', kind: 'service', down: true, severity: 'warning' }
+	]);
+	assert.equal(warnOnly.length, 1);
+	assert.equal(warnOnly[0].severity, 'warning');
 
 	const infoWithCriticalChild = impactChain([
 		{ id: 'container:proxy', name: 'proxy', kind: 'container', down: true, severity: 'info' },
@@ -146,5 +215,6 @@ test('POULS : une source de confort (info) hors ligne reste silencieuse, critica
 	]);
 	assert.equal(infoWithCriticalChild.length, 1);
 	assert.equal(infoWithCriticalChild[0].root.name, 'proxy');
+	assert.equal(infoWithCriticalChild[0].severity, 'critical');
 	assert.equal(infoWithCriticalChild[0].touched[0].name, 'Plex');
 });
