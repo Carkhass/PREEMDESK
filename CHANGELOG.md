@@ -5,6 +5,20 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Retours d’essai réel de la carte Git (lot 4).**
+  - Versions lues via `/releases?per_page=10` (même rythme, un seul appel) : brouillons toujours ignorés (dedans comme
+    dehors), dernière stable retenue sinon dernière pré-version signalée `pré-version`.
+  - Titre du commit ou de la PR (`display_title` nettoyé, sinon repli sur le commit connu par `sha`) affiché avec le nom
+    du workflow et le `sha` discret, sans jamais couper un titre long.
+  - Pied de carte sans jeton indiquant le rythme réel de Preemdesk calculé depuis `anonTtlsFor` (ex. « Sans jeton :
+    relevé toutes les 15 min » pour 1 dépôt, FR + EN ; toujours neutre hors LAN).
+  - État « en cours » unifié en point cyan (animé uniquement lorsque les animations sont permises) sur toutes les vues
+    (petite carte, onglets, en-tête, actions, PR et commits).
+  - `Dépôt` puis `Activité commits` placés en premier en haut à gauche (ordre de lecture et de tabulation aligné sur
+    l’ordre visible), `Dépôt` visible en haut de l’APERÇU en mode étroit même avec un seul dépôt (avec `Activité`
+    dessous dès que la hauteur le permet), remplissage dynamique par colonne selon la hauteur libre (jusqu’à 15 commits
+    lus en un seul appel, agrandissement d’Activité/Trafic sur l’espace restant) et alignement en haut des lignes
+    « Pages vues ».
 - **Source GitHub (`github`), lecture REST v3 et filtrage extérieur.** Liste `propriétaire/nom` validée strictement sur
   `https://api.github.com` fixe, jeton fin facultatif en `.env` (jamais renvoyé ni suivi en redirection), cache serveur
   avec ETag `304`, détail des PR et trafic chargés pour le dépôt regardé seul, respect de `Retry-After` et

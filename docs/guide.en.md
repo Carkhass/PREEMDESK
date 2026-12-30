@@ -274,7 +274,10 @@ Things Preemdesk does out of the box—or that are worth knowing about.
 - **GitHub (`GIT` card).** Add a `github` source (`api.github.com`) with your `owner/name` repository list and an
   optional read-only fine-grained PAT in `.env` (`GITHUB_TOKEN`): `Metadata`, `Contents`, `Actions`, and
   `Pull requests` permissions (plus optional “Administration: read” for 14-day traffic; without it, traffic hides
-  cleanly). Without a token (60 req/h), polling scales automatically to stay under 50 req/h. On outside visits
+  cleanly). The card puts the repository identity and commit activity first at the top-left, sizes lists dynamically to
+  the available column height, shows the latest stable release (or latest pre-release labelled “pre-release”, never
+  drafts) along with each workflow run’s commit/PR title. Without a token (60 req/h), polling scales automatically to
+  stay under 50 req/h and the actual cadence is shown in the footer (e.g. every 15 min for 1 repo). On outside visits
   (`zone=outside`), private or unknown-visibility repositories never leave the server and traffic is always omitted.
 
 ### Security & Access
