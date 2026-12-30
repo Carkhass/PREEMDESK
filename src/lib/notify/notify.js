@@ -7,10 +7,10 @@ import { elapsedLabel } from '#lib/freshness.js';
  * (`notify.server.js`) relève, envoie et retient.
  *
  * @typedef {'warning' | 'critical'} Level
- * @typedef {{ id: string, title: string, meta?: string, href?: string, severity: string, muted?: number }} Alert
- * @typedef {{ title: string, severity: Level, since: number, muted?: boolean }} Known
- * @typedef {{ id: string, title: string, meta?: string, href?: string, severity: Level, worse?: boolean, ongoingMs?: number }} Opened
- * @typedef {{ id: string, title: string, severity: Level, durationMs: number }} Resolved
+ * @typedef {{ id: string, title: string, meta?: string, href?: string, severity: string, muted?: number, private?: boolean }} Alert
+ * @typedef {{ title: string, severity: Level, since: number, muted?: boolean, private?: boolean }} Known
+ * @typedef {{ id: string, title: string, meta?: string, href?: string, severity: Level, worse?: boolean, ongoingMs?: number, private?: boolean }} Opened
+ * @typedef {{ id: string, title: string, severity: Level, durationMs: number, private?: boolean }} Resolved
  * @typedef {{ opened: Opened[], resolved: Resolved[], test?: boolean, report?: { title: string, text: string } }} Batch
  *   `report` : un bilan ou un diagnostic de l'assistant, à la place des alertes.
  * @typedef {{ kind: string, url?: string, token?: string, user?: string, device?: string, sound?: string, emergency?: boolean, chat?: string | number, room?: string, urls?: string, tag?: string, min?: Level, name?: string, remind?: number, quiet?: string }} Destination
@@ -56,11 +56,17 @@ export function notifyChanges(previous, alerts, now) {
 			if (known) next[alert.id] = { ...known, muted: true };
 			continue;
 		}
-		next[alert.id] = { title: alert.title, severity, since: known?.since ?? now };
+		next[alert.id] = {
+			title: alert.title,
+			severity,
+			since: known?.since ?? now,
+			...(alert.private ? { private: true } : {})
+		};
 		const { id, title, meta, href } = alert;
-		if (!known) opened.push({ id, title, meta, href, severity });
+		const priv = alert.private ? { private: true } : {};
+		if (!known) opened.push({ id, title, meta, href, severity, ...priv });
 		else if (RANK[severity] > RANK[known.severity]) {
-			opened.push({ id, title, meta, href, severity, worse: true });
+			opened.push({ id, title, meta, href, severity, worse: true, ...priv });
 		}
 	}
 	const resolved = Object.entries(previous)
@@ -69,7 +75,8 @@ export function notifyChanges(previous, alerts, now) {
 			id,
 			title: known.title,
 			severity: known.severity,
-			durationMs: now - known.since
+			durationMs: now - known.since,
+			...(known.private ? { private: true } : {})
 		}));
 	return { opened, resolved, next };
 }

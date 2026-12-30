@@ -11,7 +11,7 @@ const MAX_BODY_BYTES = 32 * 1024 * 1024;
  * Requête GET côté serveur. `insecure` accepte un certificat auto-signé ; `headersOnly`
  * s'arrête aux en-têtes, pour un simple test de présence.
  * @param {string} url
- * @param {{ method?: string, headers?: Record<string, string>, body?: string, timeoutMs?: number, insecure?: boolean, headersOnly?: boolean, binary?: boolean, socketPath?: string }} [options]
+ * @param {{ method?: string, headers?: Record<string, string>, body?: string, timeoutMs?: number, maxBytes?: number, insecure?: boolean, headersOnly?: boolean, binary?: boolean, socketPath?: string }} [options]
  * @returns {Promise<{ status: number, body: string, ms: number, headers: import('node:http').IncomingHttpHeaders, buffer?: Buffer }>}
  */
 export async function request(url, options = {}) {
@@ -43,6 +43,7 @@ function send(url, options) {
 		headers = {},
 		body: payload,
 		timeoutMs = 4000,
+		maxBytes = MAX_BODY_BYTES,
 		insecure = false,
 		headersOnly = false,
 		binary = false,
@@ -92,7 +93,7 @@ function send(url, options) {
 				body.on('data', (chunk) => {
 					size += chunk.length;
 					// Une réponse énorme, ou une petite qui se décompresse en énorme, n'occupe pas la mémoire.
-					if (size > MAX_BODY_BYTES) {
+					if (size > maxBytes) {
 						// La réponse a commencé : détruire la requête ne remonterait pas cette erreur.
 						reject(Object.assign(new Error(t('réponse trop lourde')), { code: 'ETOOBIG' }));
 						body.destroy();

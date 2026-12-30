@@ -161,6 +161,7 @@ import { readAutomationInstance } from './automations.server.js';
 import { mergeOllama } from './ollama.js';
 import { readOllamaInstance } from './ollama.server.js';
 import { createIncus, createXcpng } from './incus-xcpng.server.js';
+import { createGitHub } from './github.server.js';
 import { wgeasyHeaders } from '#lib/sources/wgeasy.server.js';
 import { domainsOf } from './certificates.server.js';
 
@@ -465,6 +466,29 @@ function zabbixReader(revision, name, config, json) {
 		ZABBIX_READERS.set(key, read);
 	}
 	return read;
+}
+
+/**
+ * Un lecteur GitHub par instance et par révision : cache serveur, ETag 304 et pause quota partagés entre la carte
+ * Git et les alertes.
+ * @type {Map<string, ReturnType<typeof createGitHub>>}
+ */
+const GITHUB_READERS = new Map();
+/**
+ * @param {number} revision
+ * @param {string} name
+ * @param {any} config
+ */
+function githubReader(revision, name, config) {
+	const key = `${revision}:${name}`;
+	let reader = GITHUB_READERS.get(key);
+	if (!reader) {
+		for (const old of GITHUB_READERS.keys())
+			if (!old.startsWith(`${revision}:`)) GITHUB_READERS.delete(old);
+		reader = createGitHub({ ...config, sourceName: name });
+		GITHUB_READERS.set(key, reader);
+	}
+	return reader;
 }
 
 /**
@@ -1425,6 +1449,12 @@ function build(config, revision, providers, named, onlyNames = []) {
 					: automationInstances[0].name;
 			return mergeAutomations(entries, sourceName);
 		}, 20_000);
+	}
+	// Git (GitHub) : dépôts, commits, PR, actions, activité et trafic 14 j (détail sur le dépôt regardé seul).
+	if (providers.github) {
+		const name = providers.github.sourceName ?? 'github';
+		const reader = githubReader(revision, name, providers.github);
+		found.git = (/** @type {string | undefined} */ repo) => reader.read({ repo: repo ?? null });
 	}
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
 	// Une API JSON quelconque (`kind: api`) : la réponse reste ici, la carte ne reçoit que les champs choisis.
@@ -3007,7 +3037,8 @@ async function readWidget(key, offline, range) {
 	const intervals = refreshIntervals();
 	const refreshSeconds = intervals[key] ?? intervals[type] ?? 10;
 	const ttl = (refreshSeconds * 1000) / 2;
-	const cacheKey = type === 'traffic' ? `${key}:${range}` : key;
+	const cacheKey =
+		type === 'traffic' ? `${key}:${range}` : type === 'git' && range ? `${key}:${range}` : key;
 	// Un seul cache, celui des sources par défaut : il repart à zéro avec la config.
 	let entry = base.cache.get(cacheKey);
 	if (!entry) {

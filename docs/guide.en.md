@@ -271,6 +271,11 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   [Mounting an Obsidian Vault](#mounting-an-obsidian-vault)), embedded
   **Web Page** card, and generic JSON **API** card (visual field picker, alert rules, templates for Gitea/Forgejo,
   Bazarr, Healthchecks, Syncthing).
+- **GitHub (`GIT` card).** Add a `github` source (`api.github.com`) with your `owner/name` repository list and an
+  optional read-only fine-grained PAT in `.env` (`GITHUB_TOKEN`). Without a token (60 req/h), polling slows down
+  automatically; the “Administration: read” permission is optional (without it, 14-day traffic hides cleanly). On
+  outside visits (`zone=outside`), private or unknown-visibility repositories never leave the server and traffic is
+  always omitted.
 
 ### Security & Access
 

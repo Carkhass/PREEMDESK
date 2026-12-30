@@ -22,6 +22,7 @@ import * as kopia from './kopia.server.js';
 import * as minio from './minio.server.js';
 import * as ollama from './ollama.server.js';
 import * as wgeasy from './wgeasy.server.js';
+import * as github from './github.server.js';
 import { probeFor } from './downloader.server.js';
 
 /**
@@ -51,6 +52,7 @@ export const SERVER_PARTS = {
 	minio,
 	ollama,
 	wgeasy,
+	github,
 	transmission: { probe: probeFor('transmission') },
 	deluge: { probe: probeFor('deluge') },
 	sabnzbd: { probe: probeFor('sabnzbd') },

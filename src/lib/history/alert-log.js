@@ -5,7 +5,7 @@ import { notifyChanges } from '#lib/notify/notify.js';
  * comme les notifications (`notifyChanges`) : une alerte d'information ou en sourdine (maintenance
  * comprise) n'y entre pas.
  *
- * @typedef {{ t: number, kind: 'open' | 'worse' | 'resolved', id: string, title: string, severity: string, meta?: string, durationMs?: number }} LogEvent
+ * @typedef {{ t: number, kind: 'open' | 'worse' | 'resolved', id: string, title: string, severity: string, meta?: string, durationMs?: number, private?: boolean }} LogEvent
  * @typedef {{ open: Record<string, import('#lib/notify/notify.js').Known>, events: LogEvent[] }} AlertLog
  */
 
@@ -49,7 +49,8 @@ export function logAlerts(log, alerts, now) {
 			id: item.id,
 			title: item.title,
 			severity: item.severity,
-			...(item.meta ? { meta: item.meta } : {})
+			...(item.meta ? { meta: item.meta } : {}),
+			...(item.private ? { private: true } : {})
 		})),
 		...resolved.map((item) => ({
 			t: now,
@@ -57,7 +58,8 @@ export function logAlerts(log, alerts, now) {
 			id: item.id,
 			title: item.title,
 			severity: item.severity,
-			durationMs: item.durationMs
+			durationMs: item.durationMs,
+			...(item.private ? { private: true } : {})
 		}))
 	];
 	const events = [...log.events, ...added].filter((event) => event.t > now - LOG_KEEP_MS);

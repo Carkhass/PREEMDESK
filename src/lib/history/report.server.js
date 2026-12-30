@@ -76,7 +76,7 @@ async function factsOf(month) {
 	);
 	return {
 		items: await uptimeBetween(month.start, month.end),
-		events: alertEvents(),
+		events: alertEvents().filter((event) => !String(event?.id ?? '').startsWith('git:')),
 		boxes: listBoxes(Math.ceil(hours / 24) + 1, month.end).map((box) => ({
 			t: box.t,
 			signature: box.signature

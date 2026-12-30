@@ -87,7 +87,8 @@ const CARD_MODES = /** @type {const} */ ({
 	printer3d: 'merge',
 	kvm: 'merge',
 	sync: 'merge',
-	automations: 'merge'
+	automations: 'merge',
+	git: 'one'
 });
 
 /**

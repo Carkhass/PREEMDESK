@@ -578,6 +578,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   EN DÉFAUT, le champ en orange, une alerte part à la gravité de la source et marque sa tuile. Des modèles (Gitea ou
   Forgejo, Bazarr, Healthchecks, Syncthing) : à l'ajout de la source, ils remplissent l'adresse et l'en-tête ; dans
   CHAMPS › MODÈLE, ils cochent les champs et l'alerte.
+- **GitHub (carte GIT).** Source `github` sur `api.github.com` avec la liste de tes dépôts (`propriétaire/nom`) et un
+  jeton fin en lecture seule facultatif dans `.env` (`GITHUB_TOKEN`). Sans jeton (60 req/h), le relevé ralentit
+  automatiquement ; le droit « Administration : read » est facultatif (sans lui, le trafic 14 jours se masque
+  discrètement). Depuis l'extérieur (`zone=outside`), les dépôts privés (ou de visibilité inconnue) n'existent pas
+  et le trafic ne part jamais.
 
 ### Sécurité et accès
 

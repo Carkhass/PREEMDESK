@@ -5,6 +5,12 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Source GitHub (`github`), lecture REST v3 et filtrage extérieur.** Liste `propriétaire/nom` validée strictement sur
+  `https://api.github.com` fixe, jeton fin facultatif en `.env` (jamais renvoyé ni suivi en redirection), cache serveur
+  avec ETag `304`, détail des PR et trafic chargés pour le dépôt regardé seul, respect de `Retry-After` et
+  `x-ratelimit-reset`, isolation des pannes par bloc (`403`, `202`, `404`, JSON invalide, taille bornée). Hors LAN,
+  les dépôts privés ou de visibilité inconnue disparaissent de tous les chemins (carte, alertes, historique) et le
+  trafic ne part jamais ; aucune donnée Git n’entre dans l’assistant, MCP, la boîte noire ni les bilans.
 - **Topologie, `PLAN 2D` redessiné.** Le réseau en haut, un bloc par hôte avec ses invités dedans, le stockage et le
   réseau local. Le texte prend la place disponible, sans jamais être coupé.
   - De l’air entre les blocs, et un couloir par lien : deux liens ne se longent jamais de près et se croisent à angle

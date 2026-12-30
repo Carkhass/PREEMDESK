@@ -83,6 +83,7 @@ import duplicati from './duplicati.js';
 import syncthing from './syncthing.js';
 import minio from './minio.js';
 import gitlab from './gitlab.js';
+import github from './github.js';
 import woodpecker from './woodpecker.js';
 import n8n from './n8n.js';
 import ollama from './ollama.js';
@@ -246,6 +247,7 @@ const RAW_SOURCES = [
 	syncthing,
 	minio,
 	gitlab,
+	github,
 	woodpecker,
 	n8n,
 	ollama,

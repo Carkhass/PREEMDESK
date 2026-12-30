@@ -164,7 +164,11 @@ export const READS = [
 			const named = (/** @type {string} */ state) =>
 				list.filter((one) => one.state === state).map((one) => one.name);
 			return {
-				alerts: slim(alerts?.alerts ?? []),
+				alerts: slim(
+					(alerts?.alerts ?? []).filter(
+						(/** @type {any} */ alert) => !String(alert?.id ?? '').startsWith('git:')
+					)
+				),
 				mutedUntil: alerts?.muteAll ? new Date(alerts.muteAll).toISOString() : null,
 				services: { total: list.length, down: named('off'), warning: named('warn') },
 				incidents: slim(services?.incidents ?? [])
@@ -208,7 +212,12 @@ export const READS = [
 		params: params({
 			hours: { type: 'number', description: 'La durée, en heures (24 par défaut, 720 au plus).' }
 		}),
-		run: async ({ hours }) => slim((await readUptime(numberArg(hours, 1, 720, 24))).events)
+		run: async ({ hours }) =>
+			slim(
+				(await readUptime(numberArg(hours, 1, 720, 24))).events.filter(
+					(event) => !String(event?.id ?? '').startsWith('git:')
+				)
+			)
 	},
 	{
 		name: 'availability',

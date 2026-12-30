@@ -3898,5 +3898,28 @@ export const UI_EN = {
 	RÉANALYSER: 'RE-ANALYZE',
 	'ORDRE : {order}': 'SORT: {order}',
 	'SYSTÈME :': 'SYSTEM:',
-	'{label} :': '{label}:'
+	'{label} :': '{label}:',
+	'attendu un dépôt au format propriétaire/nom': 'expected a repository in owner/name format',
+	Action: 'Action',
+	'{repo} : échec sur {branch}': '{repo}: failure on {branch}',
+	'Jeton GitHub refusé (HTTP 401). Vérifie la clé dans les réglages.':
+		'GitHub token rejected (HTTP 401). Check the token in settings.',
+	'Limite GitHub atteinte : reprise automatique après réinitialisation du quota.':
+		'GitHub rate limit reached: automatic retry after quota reset.',
+	'Sans jeton : 60 req/h sur api.github.com, rythme ralenti.':
+		'No token: 60 req/h on api.github.com, slower polling.',
+	'indique au moins un dépôt au format propriétaire/nom':
+		'enter at least one repository in owner/name format',
+	'dépôt invalide : attendu propriétaire/nom': 'invalid repository: expected owner/name',
+	'connecté en {ms} ms ({repo})': 'connected in {ms} ms ({repo})',
+	'connecté en {ms} ms ({repo}, sans jeton : 60 req/h)':
+		'connected in {ms} ms ({repo}, no token: 60 req/h)',
+	'jeton GitHub refusé': 'GitHub token rejected',
+	'limite de requêtes GitHub atteinte : réessaie plus tard':
+		'GitHub rate limit reached: try again later',
+	'accès refusé sur ce dépôt': 'access denied for this repository',
+	'dépôt introuvable ou privé sans jeton ({repo})':
+		'repository not found or private without a token ({repo})',
+	'redirection refusée': 'redirect refused',
+	'réponse JSON invalide': 'invalid JSON response'
 };

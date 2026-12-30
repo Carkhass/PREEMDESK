@@ -4,6 +4,7 @@ import { parseDataKey } from '#lib/config/instances.js';
 import { getConfig } from '#lib/config/load.server.js';
 import { dataKeyProblem, fetchWidget } from '#lib/providers/index.server.js';
 import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
+import { isGitHubRepo } from '#lib/sources/github.js';
 import { WIDGET_TYPES } from '#lib/widgets/types.js';
 import { screenWidget } from '#lib/zones.server.js';
 
@@ -21,9 +22,11 @@ export async function GET({ params, url, locals }) {
 		...DEFAULTS,
 		...config.appearance
 	});
+	const rawRepo = type === 'git' ? url.searchParams.get('repo') : null;
+	const repo = rawRepo && isGitHubRepo(rawRepo) ? rawRepo : undefined;
 	const widget = screenWidget(
 		type,
-		await fetchWidget(params.id, offline, trafficRange),
+		await fetchWidget(params.id, offline, type === 'git' ? repo : trafficRange),
 		locals.zone
 	);
 	return json({ ...widget, revision });

@@ -1,4 +1,5 @@
 import { getConfig } from '#lib/config/load.server.js';
+import { screenGitData } from '#lib/providers/git.js';
 import { anonymousScene } from '#lib/providers/lan.js';
 import {
 	DEFAULT_LAN,
@@ -145,6 +146,20 @@ export function screenWidget(type, result, zone) {
 	// Les journaux en direct des conteneurs restent sur le réseau local.
 	if (type === 'containers' && zone !== 'lan' && result?.data) {
 		return { ...result, data: { ...result.data, logs: false } };
+	}
+	// Carte Git : hors LAN, les dépôts privés (ou de visibilité inconnue) n'existent pas et le trafic ne part jamais.
+	if (type === 'git' && zone !== 'lan' && result?.data) {
+		return { ...result, data: screenGitData(result.data) };
+	}
+	// Alertes : hors LAN, aucune alerte portant sur un dépôt Git privé (ou de visibilité inconnue) ne sort.
+	if (type === 'alerts' && zone !== 'lan' && Array.isArray(result?.data?.alerts)) {
+		return {
+			...result,
+			data: {
+				...result.data,
+				alerts: result.data.alerts.filter((/** @type {any} */ alert) => alert?.private !== true)
+			}
+		};
 	}
 	return result;
 }
