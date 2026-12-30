@@ -1169,13 +1169,14 @@
 		min-height: 0;
 		display: flex;
 		flex-direction: column;
-		gap: calc(0.4rem * var(--b));
+		justify-content: flex-start;
+		gap: min(calc(0.45rem * var(--b)), 1.15rem);
 		overflow: hidden;
 	}
 	.tile-rich.is-breathe,
 	.tile-solo-right.is-breathe {
-		justify-content: space-between;
-		padding-block: 0.2rem;
+		justify-content: flex-start;
+		gap: min(calc(0.6rem * var(--b)), 1.25rem);
 	}
 	.tile-empty-line {
 		font-size: 0.66rem;

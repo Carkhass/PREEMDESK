@@ -2235,6 +2235,7 @@ test('point B : tuiles Git grille complète, vide mesuré avant le pied, zéro c
 	state.holoConflict = true;
 
 	const repos2 = ['nova/user-real', 'nova/inexistant-priv'];
+	const repos2Short = ['nova/holo-relay', 'nova/inexistant-priv'];
 	const repos3 = ['nova/user-real', 'nova/holo-relay', 'nova/tiny-one'];
 	const repos4 = ['nova/user-real', 'nova/holo-relay', 'nova/tiny-one', 'nova/inexistant-priv'];
 	const repos6 = [
@@ -2256,6 +2257,7 @@ test('point B : tuiles Git grille complète, vide mesuré avant le pied, zéro c
 
 	for (const [label, list, expectUnreadable, expectSolo] of /** @type {const} */ ([
 		['2 dépôts (1 lisible + 1 illisible)', repos2, true, true],
+		['2 dépôts courts (holo-relay + illisible)', repos2Short, true, true],
 		['3 dépôts', repos3, false, false],
 		['4 dépôts (dont 1 illisible)', repos4, true, false],
 		['6 dépôts (dont 1 illisible)', repos6, true, false]
@@ -2368,11 +2370,25 @@ test('point B : tuiles Git grille complète, vide mesuré avant le pied, zéro c
 									`${repoId}: voidBeforeFoot ${voidBeforeFoot.toFixed(1)}px > ${maxVoid.toFixed(1)}px (shown ${shownItems}/25)`
 								);
 							}
-						} else {
-							if (voidBeforeFoot > rect.height * 0.25 + 2) {
-								issues.push(
-									`${repoId}: voidBeforeFoot ${voidBeforeFoot.toFixed(1)}px > 25% (${(rect.height * 0.25).toFixed(1)}px)`
-								);
+						}
+
+						// Écart entre deux sections voisines <= 32 px équivalent racine 16 (groupées en haut, jamais séparées par un trou)
+						const maxSecGap = 32 * (rootPx / 16);
+						for (const container of tile.querySelectorAll(
+							'.tile-rich, .tile-solo-right, .tile-solo-left'
+						)) {
+							const secs = [
+								...container.querySelectorAll(':scope > .tile-sec, :scope > .tile-empty-line')
+							];
+							for (let i = 1; i < secs.length; i += 1) {
+								const prev = secs[i - 1].getBoundingClientRect();
+								const curr = secs[i].getBoundingClientRect();
+								const gapPx = curr.top - prev.bottom;
+								if (gapPx > maxSecGap) {
+									issues.push(
+										`${repoId}: écart entre sections ${gapPx.toFixed(1)}px > ${maxSecGap.toFixed(1)}px`
+									);
+								}
 							}
 						}
 
