@@ -583,6 +583,32 @@ const SAYS = {
 			),
 			short: fails > 0 ? t('{n} échec(s)', { n: fails }) : running > 0 ? `${running}` : `${total}`
 		};
+	},
+	git: (d) => {
+		const repos = Array.isArray(d.repos) ? d.repos : [];
+		const fails =
+			num(d.summary?.failCount) ??
+			repos.filter((/** @type {any} */ r) => r.mainCi === 'fail').length;
+		const reviews = num(d.summary?.reviewCount) ?? 0;
+		const conflicts = num(d.summary?.conflictCount) ?? 0;
+		const total = num(d.summary?.total) ?? repos.length;
+		return {
+			level: fails > 0 ? 'down' : conflicts > 0 || reviews > 0 ? 'warn' : undefined,
+			text: join(
+				fails > 0 && t({ one: '{n} échec', other: '{n} échecs' }, { n: fails }),
+				conflicts > 0 && t({ one: '{n} conflit', other: '{n} conflits' }, { n: conflicts }),
+				reviews > 0 && t('{n} à relire', { n: reviews }),
+				total > 0 && t({ one: '{n} dépôt', other: '{n} dépôts' }, { n: total })
+			),
+			short:
+				fails > 0
+					? t({ one: '{n} échec', other: '{n} échecs' }, { n: fails })
+					: reviews > 0
+						? t('{n} à relire', { n: reviews })
+						: total > 0
+							? `${total}`
+							: ''
+		};
 	}
 };
 

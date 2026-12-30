@@ -47,7 +47,8 @@ export const WIDGET_TYPES = [
 	'printer3d',
 	'kvm',
 	'sync',
-	'automations'
+	'automations',
+	'git'
 ];
 
 /** Hauteur minimale de chaque carte, en cases de la grille : pas de micro-cartes. */
@@ -98,7 +99,8 @@ export const MIN_HEIGHTS = {
 	printer3d: 7,
 	kvm: 6,
 	sync: 6,
-	automations: 6
+	automations: 6,
+	git: 7
 };
 export const MAX_HEIGHT = 40;
 
@@ -137,7 +139,8 @@ export const TAB_TYPES = [
 	'printer3d',
 	'kvm',
 	'sync',
-	'automations'
+	'automations',
+	'git'
 ];
 
 /** @type {Record<string, string>} */
@@ -243,6 +246,9 @@ export const TAB_LABELS = {
 	},
 	get automations() {
 		return t('CI // FLUX');
+	},
+	get git() {
+		return t('GIT');
 	}
 };
 

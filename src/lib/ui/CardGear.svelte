@@ -57,13 +57,41 @@
 		busy = false;
 	}
 
-	/** @param {string} key @param {boolean} shown */
-	async function toggle(key, shown) {
+	/** @param {string} key @param {boolean} shown @param {HTMLInputElement} [input] */
+	async function toggle(key, shown, input) {
 		if (!onhide || busy) return;
 		busy = true;
 		const next = fields.map(([k]) => k).filter((k) => (k === key ? !shown : hidden.has(k)));
 		failure = (await onhide(next)) ?? '';
 		busy = false;
+		// Garde le focus sur la case cochée pour qu'Échap ou Espace reste réactif au clavier.
+		if (input && menu?.matches(':popover-open') && document.activeElement !== input) {
+			input.focus();
+		}
+	}
+
+	/** @param {ToggleEvent} event */
+	function onMenuToggle(event) {
+		place();
+		if (event.newState === 'closed') {
+			queueMicrotask(() => {
+				if (
+					!document.activeElement ||
+					document.activeElement === document.body ||
+					menu?.contains(document.activeElement)
+				) {
+					gear?.focus();
+				}
+			});
+		}
+	}
+
+	/** @param {KeyboardEvent} event */
+	function onMenuKeydown(event) {
+		if (event.key !== 'Escape') return;
+		event.preventDefault();
+		menu?.hidePopover();
+		gear?.focus();
 	}
 </script>
 
@@ -87,10 +115,12 @@
 	id="{menuId}-gear"
 	popover
 	role="dialog"
+	tabindex="-1"
 	class="cw-panel cw-menu cw-settings gear-panel"
 	aria-label={t('Options de la carte')}
 	onbeforetoggle={place}
-	ontoggle={place}
+	ontoggle={onMenuToggle}
+	onkeydown={onMenuKeydown}
 >
 	<div class="panel-head flex items-center justify-between gap-3">
 		<h2 class="cw-tag">{t('OPTIONS')}</h2>
@@ -125,14 +155,14 @@
 					</label>
 				{/if}
 				{#if fields.length}
-					<fieldset class="field wide shown" disabled={busy}>
+					<fieldset class="field wide shown" aria-busy={busy}>
 						<legend>{t('Afficher')}</legend>
 						{#each fields as [key, label] (key)}
 							<label class="toggle wide">
 								<input
 									type="checkbox"
 									checked={!hidden.has(key)}
-									onchange={(e) => toggle(key, e.currentTarget.checked)}
+									onchange={(e) => toggle(key, e.currentTarget.checked, e.currentTarget)}
 								/>
 								<span>{label}</span>
 							</label>

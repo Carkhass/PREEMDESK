@@ -90,6 +90,8 @@ import Sync from './sync/Component.svelte';
 import { meta as syncMeta } from './sync/meta.js';
 import Automations from './automations/Component.svelte';
 import { meta as automationsMeta } from './automations/meta.js';
+import Git from './git/Component.svelte';
+import { meta as gitMeta } from './git/meta.js';
 
 /**
  * @typedef {object} WidgetMeta
@@ -152,5 +154,6 @@ export const WIDGETS = {
 	printer3d: { meta: printer3dMeta, Component: Printer3d },
 	kvm: { meta: kvmMeta, Component: Kvm },
 	sync: { meta: syncMeta, Component: Sync },
-	automations: { meta: automationsMeta, Component: Automations }
+	automations: { meta: automationsMeta, Component: Automations },
+	git: { meta: gitMeta, Component: Git }
 };

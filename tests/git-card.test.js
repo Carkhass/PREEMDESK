@@ -1,0 +1,203 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+	activityCells,
+	formatRunDuration,
+	gitCardMode,
+	overflowDetail,
+	planLargeCounts,
+	planSmallRows,
+	sortGitRepos
+} from '#lib/widgets/git/layout.js';
+import { summaryOf } from '#lib/widgets/summary.js';
+import { CARD_FIELDS, hiddenOf } from '#lib/widgets/fields.js';
+import { applyEdits } from '#lib/config/write.js';
+
+/** @param {string} id @param {Partial<import('#lib/providers/git.js').GitRepo>} [extra] */
+function makeRepo(id, extra = {}) {
+	const [owner, name] = id.split('/');
+	return {
+		id,
+		owner,
+		name,
+		href: `https://github.com/${id}`,
+		branch: 'main',
+		isPublic: true,
+		error: null,
+		stars: 10,
+		openIssues: 2,
+		release: {
+			tag: 'v1.0.0',
+			publishedAt: Date.now() - 86_400_000,
+			href: `https://github.com/${id}/releases/tag/v1.0.0`
+		},
+		mainCi: /** @type {const} */ ('ok'),
+		quiet: false,
+		reviewCount: 0,
+		conflictCount: 0,
+		prCount: 0,
+		runs: [],
+		prs: [],
+		commits: [
+			{
+				sha: 'abc1234',
+				message: 'chore: update',
+				author: 'dev',
+				at: Date.now() - 3600_000,
+				ci: /** @type {const} */ ('ok'),
+				href: null
+			}
+		],
+		activity: {
+			status: /** @type {const} */ ('ok'),
+			weeks26: new Array(182).fill(1),
+			total12: 84,
+			total26: 182
+		},
+		traffic: null,
+		...extra
+	};
+}
+
+test('gitCardMode : décide petite, étroite ou grande selon largeur ET hauteur réelles', () => {
+	assert.equal(gitCardMode(480, 600), 'small');
+	assert.equal(gitCardMode(360, 470), 'small');
+	assert.equal(gitCardMode(700, 350), 'small'); // large mais trop basse -> petite carte
+	assert.equal(gitCardMode(1200, 380), 'small'); // très large mais courte -> petite carte
+	assert.equal(gitCardMode(850, 600), 'narrow');
+	assert.equal(gitCardMode(999, 700), 'narrow');
+	assert.equal(gitCardMode(1000, 600), 'wide');
+	assert.equal(gitCardMode(1400, 720), 'wide');
+});
+
+test('planSmallRows : 4 dépôts dans 470 px restent tous complets', () => {
+	const repos = [
+		makeRepo('nova/holo-relay', { mainCi: 'fail', conflictCount: 1, reviewCount: 1 }),
+		makeRepo('nova/pulse-agent', { reviewCount: 1 }),
+		makeRepo('kestrel/net-probe', { mainCi: 'none' }),
+		makeRepo('orbital/synth-themes', { quiet: true })
+	];
+	// Dans une carte de 470 px, la zone utile de liste fait ~400 px
+	const plan = planSmallRows(repos, 400, 440);
+	assert.equal(plan.rows.length, 4);
+	assert.equal(plan.overflow, null);
+	assert.ok(plan.rows.every((r) => r.density === 'full'));
+});
+
+test('planSmallRows : 8 dépôts demandant TOUS une action dans 470 px -> passent sur 1 ligne sans cacher aucun dépôt critique', () => {
+	const allAction = [
+		makeRepo('nova/a', { mainCi: 'fail', conflictCount: 1, reviewCount: 1 }),
+		makeRepo('nova/b', { mainCi: 'fail' }),
+		makeRepo('nova/c', { conflictCount: 1, reviewCount: 1 }),
+		makeRepo('nova/d', { conflictCount: 2 }),
+		makeRepo('nova/e', { reviewCount: 1 }),
+		makeRepo('nova/f', { reviewCount: 2 }),
+		makeRepo('nova/g', { mainCi: 'fail' }),
+		makeRepo('nova/h', { reviewCount: 1 })
+	];
+	// 470 px de carte -> ~405 px utiles de liste : 8 lignes compactes (~44 px + 5 px gap = 387 px) tiennent TOUTES !
+	const plan = planSmallRows(allAction, 405, 440);
+	assert.equal(plan.rows.length, 8);
+	assert.equal(plan.overflow, null);
+	assert.ok(plan.rows.some((r) => r.density === 'compact'));
+	// Les échecs sont triés en tête
+	assert.equal(plan.rows[0].repo.mainCi, 'fail');
+	assert.equal(plan.rows[1].repo.mainCi, 'fail');
+	assert.equal(plan.rows[2].repo.mainCi, 'fail');
+});
+
+test('planSmallRows : hauteur très réduite avec 8 dépôts à traiter -> +N à voir avec compte exact par état', () => {
+	const allAction = [
+		makeRepo('nova/a', { mainCi: 'fail' }),
+		makeRepo('nova/b', { mainCi: 'fail' }),
+		makeRepo('nova/c', { mainCi: 'fail' }),
+		makeRepo('nova/d', { conflictCount: 1 }),
+		makeRepo('nova/e', { conflictCount: 1 }),
+		makeRepo('nova/f', { reviewCount: 1 }),
+		makeRepo('nova/g', { reviewCount: 1 }),
+		makeRepo('nova/h', { reviewCount: 1 })
+	];
+	// Hauteur 260 px : ~4 lignes compactes + bouton "+4 à voir"
+	const plan = planSmallRows(allAction, 260, 360);
+	assert.ok(plan.rows.length >= 3 && plan.rows.length < 8);
+	assert.ok(plan.overflow);
+	assert.equal(plan.overflow.hasAction, true);
+	assert.equal(plan.rows.length + plan.overflow.count, 8);
+	// Les 3 échecs restent visibles en priorité
+	assert.equal(plan.rows.filter((r) => r.repo.mainCi === 'fail').length, 3);
+	const detail = overflowDetail(plan.overflow);
+	assert.match(detail, /conflit|à relire/);
+});
+
+test('planSmallRows : 360 px de large avec 8 dépôts mixtes ne déborde pas et garde les actions visibles', () => {
+	const mixed = [
+		makeRepo('nova/holo-relay', { mainCi: 'fail', conflictCount: 1, reviewCount: 1 }),
+		makeRepo('nova/pulse-agent', { reviewCount: 1 }),
+		makeRepo('kestrel/flux-router', { conflictCount: 1 }),
+		makeRepo('kestrel/net-probe', { mainCi: 'none' }),
+		makeRepo('orbital/synth-themes', { quiet: true }),
+		makeRepo('helios/kv-vault'),
+		makeRepo('helios/dock-watch'),
+		makeRepo('vega/cron-mesh', { quiet: true })
+	];
+	const plan = planSmallRows(mixed, 400, 330);
+	// Les 3 actions sont toutes présentes
+	const ids = plan.rows.map((r) => r.repo.id);
+	assert.ok(ids.includes('nova/holo-relay'));
+	assert.ok(ids.includes('nova/pulse-agent'));
+	assert.ok(ids.includes('kestrel/flux-router'));
+	assert.ok(plan.overflow);
+	assert.equal(plan.overflow.hasAction, false);
+});
+
+test('planLargeCounts & activityCells : 12 vs 26 semaines, étroite bornée pour 1080p', () => {
+	const narrow = planLargeCounts('narrow', 750);
+	assert.ok(narrow.maxRuns <= 3);
+	assert.ok(narrow.maxPrs <= 2);
+	assert.ok(narrow.maxCommits <= 3);
+
+	const cells12 = activityCells(new Array(182).fill(2), 12);
+	const cells26 = activityCells(new Array(182).fill(2), 26);
+	assert.equal(cells12.length, 84);
+	assert.equal(cells26.length, 182);
+	assert.equal(formatRunDuration(222), '3m 42s');
+	assert.equal(formatRunDuration(28), '28s');
+});
+
+test('carte Git : options.hide (activity, traffic) validées et écrites dans le YAML, résumé sans NaN', () => {
+	assert.deepEqual(
+		CARD_FIELDS.git.map(([k]) => k),
+		['activity', 'traffic']
+	);
+	assert.deepEqual([...hiddenOf('git', ['traffic', 'unknown'])], ['traffic']);
+
+	const yaml = `title: TEST
+layouts:
+  desktop:
+    plateau: { cols: 40, rows: 24 }
+    widgets:
+      - { type: git, x: 0, y: 0, w: 20, h: 14 }
+`;
+	const updated = applyEdits(yaml, {
+		cardHide: { desk: 'main', layout: 'desktop', index: 0, type: 'git', hide: ['traffic'] }
+	});
+	assert.match(updated, /hide:\s*\[\s*traffic\s*\]/);
+
+	const sum = summaryOf('git', {
+		status: 'ok',
+		data: {
+			repos: [makeRepo('nova/a', { mainCi: 'fail' }), makeRepo('nova/b', { reviewCount: 1 })],
+			summary: { total: 2, failCount: 1, reviewCount: 1, conflictCount: 0 }
+		}
+	});
+	assert.equal(sum.level, 'down');
+	assert.match(sum.text, /1 échec/);
+	assert.doesNotMatch(`${sum.text} ${sum.short}`, /NaN|undefined|null/);
+	assert.deepEqual(
+		sortGitRepos([
+			makeRepo('a/quiet', { quiet: true }),
+			makeRepo('a/fail', { mainCi: 'fail' })
+		]).map((r) => r.id),
+		['a/fail', 'a/quiet']
+	);
+});

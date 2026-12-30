@@ -1,0 +1,1690 @@
+<script>
+	import { getContext } from 'svelte';
+	import { marquee } from '#lib/fx/marquee.js';
+	import { t } from '#lib/i18n/t.js';
+	import { repoNeedsAction, safeGitHubHref } from '#lib/providers/git.js';
+	import CardGear from '#lib/ui/CardGear.svelte';
+	import Panel from '#lib/ui/Panel.svelte';
+	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
+	import { CARD_SOURCE } from '#lib/ui/panel-context.js';
+	import { placeMenu } from '#lib/ui/place-menu.js';
+	import { CARD_FIELDS, hiddenOf } from '../fields.js';
+	import ActivityMatrix from './ActivityMatrix.svelte';
+	import TrafficView from './TrafficView.svelte';
+	import {
+		fmtInt,
+		formatRunDuration,
+		gitCardMode,
+		overflowDetail,
+		planLargeCounts,
+		planSmallRows,
+		shortAge,
+		sortGitRepos
+	} from './layout.js';
+
+	/**
+	 * Carte Git (GitHub) :
+	 * - sonde compacte multi-dépôts quand largeur < 560 px ou hauteur < 420 px ;
+	 * - vue étroite 1 colonne (560–999 px) : Actions & PR en premier, Activité + Trafic dans le 2e onglet ;
+	 * - vue grande 2 colonnes (>= 1000 px) fidèle à la maquette validée ;
+	 * - activité seule -> 26 semaines ; sans droit Administration : read -> phrase courte discrète.
+	 * @type {{
+	 *   data: import('#lib/providers/git.js').GitData | null,
+	 *   status: 'ok' | 'warn' | 'down' | 'loading',
+	 *   options?: { hide?: string[] },
+	 *   onhide?: (hide: string[]) => Promise<string>
+	 * }}
+	 */
+	let { data, status, options = {}, onhide } = $props();
+
+	const sourcing = /** @type {{ name?: string | null } | undefined} */ (getContext(CARD_SOURCE));
+	const uid = $props.id();
+
+	// Surcharge locale quand l'utilisateur clique sur un autre dépôt en mode live (détail chargé à la demande).
+	let fetchedData = $state(/** @type {import('#lib/providers/git.js').GitData | null} */ (null));
+	let fetchedForSource = $state(/** @type {string | null} */ (null));
+	$effect(() => {
+		// Un nouveau relevé du parent remplace la surcharge s'il vient d'une autre source.
+		if (data?.source && fetchedForSource && data.source !== fetchedForSource) {
+			fetchedData = null;
+			fetchedForSource = null;
+		}
+	});
+	const activeData = $derived(fetchedData ?? data);
+
+	// Masquage des blocs : écrit dans le YAML si `onhide` existe, sinon état local (démo / lecture seule).
+	let localHide = $state(/** @type {string[] | null} */ (null));
+	$effect(() => {
+		if (Array.isArray(options.hide)) localHide = null;
+	});
+	const hidden = $derived(hiddenOf('git', localHide ?? options.hide));
+
+	/** @param {string[]} next */
+	async function handleHide(next) {
+		localHide = next;
+		if (!onhide) return '';
+		const err = await onhide(next);
+		if (err) localHide = null;
+		return err;
+	}
+
+	// Taille réelle de la carte (largeur ET hauteur)
+	let hostWidth = $state(0);
+	let hostHeight = $state(0);
+	let smallListHeight = $state(0);
+	let smallListWidth = $state(0);
+
+	const mode = $derived(gitCardMode(hostWidth, hostHeight));
+	const isOutside = $derived(Boolean(activeData?.outside));
+	const repos = $derived(sortGitRepos(activeData?.repos ?? []));
+
+	// Dépôt actif dans la grande carte
+	let chosenRepoId = $state(/** @type {string | null} */ (null));
+	const activeRepo = $derived.by(() => {
+		if (!repos.length) return null;
+		if (chosenRepoId) {
+			const match = repos.find((r) => r.id === chosenRepoId);
+			if (match) return match;
+		}
+		if (activeData?.selected) {
+			const match = repos.find((r) => r.id === activeData.selected);
+			if (match) return match;
+		}
+		return repos[0];
+	});
+
+	// Onglet de la vue étroite (560–999 px) : 'overview' (Actions + PR + Commits) ou 'details' (Activité + Trafic)
+	let narrowTab = $state(/** @type {'overview' | 'details'} */ ('overview'));
+
+	const showActivity = $derived(!hidden.has('activity'));
+	const showTrafficPref = $derived(!hidden.has('traffic') && !isOutside);
+	const trafficStatus = $derived(activeRepo?.traffic?.status ?? null);
+	const trafficVisible = $derived(showTrafficPref && trafficStatus === 'ok');
+	const trafficQuietNote = $derived(
+		showTrafficPref && (trafficStatus === 'forbidden' || trafficStatus === 'unavailable')
+	);
+	const hasRightInsights = $derived(showActivity || trafficVisible || trafficQuietNote);
+	const bothHidden = $derived(!showActivity && !showTrafficPref);
+	// Activité seule (trafic masqué, hors LAN ou sans droit Administration) -> 26 semaines au lieu de 12 !
+	const activityWeeks = $derived(/** @type {12 | 26} */ (trafficVisible ? 12 : 26));
+
+	$effect(() => {
+		if (!hasRightInsights && narrowTab === 'details') narrowTab = 'overview';
+	});
+
+	const narrowDetailsLabel = $derived(
+		showActivity && (trafficVisible || trafficQuietNote)
+			? t('ACTIVITÉ & TRAFIC')
+			: showActivity
+				? t('ACTIVITÉ')
+				: t('TRAFIC · 14 J')
+	);
+
+	// Planification de la petite carte (hauteur réelle) et plafonds de la grande carte
+	const smallPlan = $derived(planSmallRows(repos, smallListHeight, smallListWidth || hostWidth));
+	const largeCounts = $derived(
+		planLargeCounts(mode === 'narrow' ? 'narrow' : 'wide', hostHeight, { bothHidden })
+	);
+
+	const sortedRuns = $derived.by(() => {
+		const list = activeRepo?.runs ?? [];
+		return [...list]
+			.sort((a, b) => {
+				const score = (/** @type {any} */ x) =>
+					x.isMain && x.status === 'fail' ? 0 : x.status === 'fail' ? 1 : 2;
+				return score(a) - score(b);
+			})
+			.slice(0, largeCounts.maxRuns);
+	});
+	const visiblePrs = $derived((activeRepo?.prs ?? []).slice(0, largeCounts.maxPrs));
+	const visibleCommits = $derived((activeRepo?.commits ?? []).slice(0, largeCounts.maxCommits));
+
+	// Chargement à la demande du détail (PR, activité, trafic) au changement d'onglet de dépôt en mode live
+	let loadingDetail = $state(false);
+	/** @param {string} repoId */
+	async function selectRepo(repoId) {
+		chosenRepoId = repoId;
+		const target = repos.find((r) => r.id === repoId);
+		if (!target) return;
+		const needsFetch =
+			target.activity?.status === 'unloaded' ||
+			(!isOutside && target.traffic?.status === 'unloaded');
+		if (!needsFetch || loadingDetail) return;
+		loadingDetail = true;
+		try {
+			const widgetKey = sourcing?.name ? `git@${sourcing.name}` : 'git';
+			const res = await fetch(
+				`/api/widgets/${encodeURIComponent(widgetKey)}?repo=${encodeURIComponent(repoId)}`
+			);
+			if (res.ok) {
+				const body = await res.json();
+				if (body?.data && Array.isArray(body.data.repos)) {
+					fetchedData = body.data;
+					fetchedForSource = body.data.source ?? activeData?.source ?? null;
+				}
+			}
+		} catch {
+			// Le dépôt reste lisible avec ses données de base.
+		} finally {
+			loadingDetail = false;
+		}
+	}
+
+	/** Navigation clavier flèches gauche/droite sur une chaîne d'onglets. @param {KeyboardEvent} ev @param {string[]} ids @param {number} idx @param {(id: string) => void} choose */
+	function onTabKey(ev, ids, idx, choose) {
+		const delta = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+		if (!delta || !ids.length) return;
+		ev.preventDefault();
+		const nextIdx = (idx + delta + ids.length) % ids.length;
+		const nextId = ids[nextIdx];
+		choose(nextId);
+		const parent = /** @type {HTMLElement} */ (ev.currentTarget).parentElement;
+		const btn = /** @type {HTMLElement | null} */ (
+			parent?.querySelectorAll('[role="tab"]')?.[nextIdx] ?? null
+		);
+		btn?.focus();
+	}
+
+	// Popover "+N à voir" / "+N calmes" de la petite carte
+	/** @type {HTMLElement | undefined} */
+	let moreBtn = $state();
+	/** @type {HTMLElement | undefined} */
+	let morePop = $state();
+	function placeMore() {
+		if (moreBtn && morePop) placeMenu(moreBtn, morePop, 6, 'start');
+	}
+	/** @param {ToggleEvent} ev */
+	function onMoreToggle(ev) {
+		placeMore();
+		if (ev.newState === 'closed') {
+			queueMicrotask(() => {
+				if (!document.activeElement || document.activeElement === document.body) {
+					moreBtn?.focus();
+				}
+			});
+		}
+	}
+
+	/** @param {import('#lib/providers/git.js').GitRepo} repo */
+	const dotState = (repo) =>
+		repo.mainCi === 'fail' ? 'off' : repo.mainCi === 'none' || repo.quiet ? 'quiet' : 'ok';
+
+	/** @param {import('#lib/providers/git.js').GitRepo} repo */
+	const tabMark = (repo) =>
+		repo.mainCi === 'fail'
+			? { cls: 'fail', ch: '×' }
+			: repo.conflictCount > 0
+				? { cls: 'warn', ch: '▲' }
+				: repo.reviewCount > 0
+					? { cls: 'review', ch: '◆' }
+					: repo.mainCi === 'none' || repo.quiet
+						? { cls: 'quiet', ch: '○' }
+						: { cls: 'ok', ch: '●' };
+
+	/** @param {string | null | undefined} href */
+	const safeLink = (href) => safeGitHubHref(href ?? '');
+</script>
+
+<div class="git-host" bind:clientWidth={hostWidth} bind:clientHeight={hostHeight}>
+	<Panel
+		tag={t('GIT')}
+		source={activeData?.source}
+		{status}
+		hasData={!!activeData}
+		class="git-panel"
+	>
+		{#snippet tagAction()}
+			{#if mode !== 'small' && !isOutside}
+				<CardGear title={t('Carte Git')} fields={CARD_FIELDS.git} {hidden} onhide={handleHide} />
+			{/if}
+		{/snippet}
+
+		{#snippet tabs()}
+			{#if mode !== 'small' && repos.length > 1}
+				<div class="cw-chain repo-tabs" role="tablist" aria-label={t('Dépôts suivis')}>
+					{#each repos as r, i (r.id)}
+						{@const sel = activeRepo?.id === r.id}
+						{@const mark = tabMark(r)}
+						<button
+							type="button"
+							role="tab"
+							class="cw-chain-item"
+							aria-selected={sel}
+							tabindex={sel ? 0 : -1}
+							onclick={() => selectRepo(r.id)}
+							onkeydown={(ev) =>
+								onTabKey(
+									ev,
+									repos.map((item) => item.id),
+									i,
+									selectRepo
+								)}
+						>
+							<span class="tab-mark {mark.cls}" aria-hidden="true">{mark.ch}</span>
+							<span>{r.name}</span>
+						</button>
+					{/each}
+				</div>
+			{/if}
+		{/snippet}
+
+		{#snippet aside()}
+			{#if mode === 'small'}
+				<span class="git-aside font-mono">
+					{#if activeData?.summary?.failCount}
+						<span class="bad"
+							>× {t(
+								{ one: '{n} ÉCHEC', other: '{n} ÉCHECS' },
+								{ n: activeData.summary.failCount }
+							)}</span
+						><span aria-hidden="true">·</span>
+					{/if}
+					{#if activeData?.summary?.reviewCount}
+						<span class="act">◆ {t('{n} À RELIRE', { n: activeData.summary.reviewCount })}</span
+						><span aria-hidden="true">·</span>
+					{/if}
+					<span
+						>{t(
+							{ one: '{n} dépôt', other: '{n} dépôts' },
+							{ n: activeData?.summary?.total ?? repos.length }
+						)}</span
+					>
+				</span>
+			{:else if activeRepo}
+				<span class="git-aside font-mono">
+					{#if activeRepo.mainCi === 'fail'}
+						<span class="bad">× {t('MAIN EN ÉCHEC')}</span>
+					{:else if activeRepo.mainCi === 'running'}
+						<span class="act">● {t('MAIN EN COURS')}</span>
+					{:else if activeRepo.mainCi === 'none'}
+						<span class="muted">○ {t('SANS ACTIONS')}</span>
+					{:else if activeRepo.quiet}
+						<span class="muted">● {t('CALME')}</span>
+					{:else}
+						<span class="good">● {t('MAIN SAIN')}</span>
+					{/if}
+					<span aria-hidden="true">·</span>
+					<span class="branch-pill">{activeRepo.branch}</span>
+				</span>
+			{/if}
+		{/snippet}
+
+		{#if !repos.length}
+			<div class="empty-card font-mono">
+				<span class="cw-dot" data-state="quiet" aria-hidden="true"></span>
+				<span>
+					{isOutside ? t('Aucun dépôt public configuré.') : t('Aucun dépôt configuré.')}
+				</span>
+			</div>
+		{:else if mode === 'small'}
+			<!-- ==================== PETITE CARTE (largeur < 560 px ou hauteur < 420 px) ==================== -->
+			<div class="small-wrap" bind:clientHeight={smallListHeight} bind:clientWidth={smallListWidth}>
+				<ul class="small-list">
+					{#each smallPlan.rows as item (item.repo.id)}
+						{@const r = item.repo}
+						{@const latest = r.commits[0]}
+						{@const rowCls =
+							r.mainCi === 'fail'
+								? 'is-fail'
+								: r.conflictCount > 0
+									? 'is-conflict'
+									: r.reviewCount > 0
+										? 'is-review'
+										: r.quiet
+											? 'is-quiet'
+											: ''}
+						{@const link = safeLink(r.href)}
+						{#if item.density === 'compact'}
+							<li
+								class="small-row is-condensed {rowCls}"
+								data-search
+								use:marquee={`${r.owner}/${r.name}${latest ? ` : ${latest.message}` : ''}`}
+							>
+								<span class="cw-dot" data-state={dotState(r)} aria-hidden="true"></span>
+								{#if link}
+									<a class="small-repo" href={link} target="_blank" rel="noopener noreferrer"
+										><span class="owner">{r.owner}/</span>{r.name}</a
+									>
+								{:else}
+									<span class="small-repo"><span class="owner">{r.owner}/</span>{r.name}</span>
+								{/if}
+								<span class="small-pills">
+									{#if r.mainCi === 'fail'}
+										<span class="st-badge fail">× {t('ÉCHEC')}</span>
+									{:else if r.conflictCount > 0}
+										<span class="st-badge warn">▲ {r.conflictCount}</span>
+									{:else if r.reviewCount > 0}
+										<span class="st-badge review">◆ {r.reviewCount}</span>
+									{:else if r.mainCi === 'none'}
+										<span class="st-badge muted">○ {t('SANS CI')}</span>
+									{:else if r.quiet}
+										<span class="st-badge muted">● {t('CALME')}</span>
+									{:else}
+										<span class="st-badge ok">● {t('CI OK')}</span>
+									{/if}
+									{#if r.mainCi === 'fail' && r.conflictCount > 0}
+										<span class="st-badge warn">▲ {r.conflictCount}</span>
+									{/if}
+									{#if (r.mainCi === 'fail' || r.conflictCount > 0) && r.reviewCount > 0}
+										<span class="st-badge review">◆ {r.reviewCount}</span>
+									{/if}
+									<span class="small-age">{shortAge(latest?.at)}</span>
+								</span>
+							</li>
+						{:else}
+							<li
+								class="small-row {rowCls}"
+								data-search
+								use:marquee={latest ? latest.message : `${r.owner}/${r.name}`}
+							>
+								<div class="small-top">
+									<span class="cw-dot" data-state={dotState(r)} aria-hidden="true"></span>
+									{#if link}
+										<a class="small-repo" href={link} target="_blank" rel="noopener noreferrer"
+											><span class="owner">{r.owner}/</span>{r.name}</a
+										>
+									{:else}
+										<span class="small-repo"><span class="owner">{r.owner}/</span>{r.name}</span>
+									{/if}
+									<span class="small-pills">
+										{#if r.error}
+											<span class="st-badge muted">○ {t('INDISPO')}</span>
+										{:else if r.mainCi === 'fail'}
+											<span class="st-badge fail">× {t('MAIN ÉCHEC')}</span>
+										{:else if r.mainCi === 'running'}
+											<span class="st-badge review">● {t('EN COURS')}</span>
+										{:else if r.mainCi === 'none'}
+											<span class="st-badge muted">○ {t('SANS CI')}</span>
+										{:else if r.quiet}
+											<span class="st-badge muted">● {t('CALME')}</span>
+										{:else}
+											<span class="st-badge ok">● {t('CI OK')}</span>
+										{/if}
+										<span class="small-age">{shortAge(latest?.at)}</span>
+									</span>
+								</div>
+								{#if r.conflictCount > 0 || r.reviewCount > 0}
+									<div class="small-commit-meta">
+										{#if r.conflictCount > 0}
+											<span class="st-badge warn"
+												>▲ {t(
+													{ one: '{n} CONFLIT', other: '{n} CONFLITS' },
+													{ n: r.conflictCount }
+												)}</span
+											>
+										{/if}
+										{#if r.reviewCount > 0}
+											<span class="st-badge review"
+												>◆ {t('{n} À RELIRE', { n: r.reviewCount })}</span
+											>
+										{/if}
+									</div>
+								{/if}
+								{#if latest}
+									<div class="small-commit">
+										<span class="small-sha">{latest.sha}</span>
+										<span class="small-msg cw-clip"><span>{latest.message}</span></span>
+									</div>
+								{/if}
+							</li>
+						{/if}
+					{/each}
+
+					{#if smallPlan.overflow}
+						{@const ov = smallPlan.overflow}
+						{@const ovNames = ov.repos.map((r) => r.id).join(', ')}
+						<li use:marquee={ov.hasAction ? overflowDetail(ov) : ovNames}>
+							<button
+								bind:this={moreBtn}
+								type="button"
+								class="small-more-btn"
+								class:has-action={ov.hasAction}
+								popovertarget="{uid}-more"
+							>
+								<strong>
+									{#if ov.hasAction}
+										{t('+{n} à voir', { n: ov.count })}
+									{:else}
+										{t({ one: '+{n} calme', other: '+{n} calmes' }, { n: ov.count })}
+									{/if}
+								</strong>
+								<span class="small-more-names cw-clip">
+									<span>{ov.hasAction ? overflowDetail(ov) : ovNames}</span>
+								</span>
+							</button>
+							<div
+								bind:this={morePop}
+								id="{uid}-more"
+								popover
+								role="dialog"
+								class="cw-panel cw-menu more-popover"
+								aria-label={ov.hasAction ? t('Autres dépôts à voir') : t('Autres dépôts calmes')}
+								onbeforetoggle={placeMore}
+								ontoggle={onMoreToggle}
+							>
+								<div class="more-pop-head">
+									<h3 class="cw-tag">
+										{ov.hasAction
+											? t('+{n} À VOIR', { n: ov.count })
+											: t({ one: '+{n} CALME', other: '+{n} CALMES' }, { n: ov.count })}
+									</h3>
+									<button
+										type="button"
+										class="cw-card-action"
+										popovertarget="{uid}-more"
+										popovertargetaction="hide"
+										>{t('FERMER')} <span aria-hidden="true">✕</span></button
+									>
+								</div>
+								<ul class="more-pop-list">
+									{#each ov.repos as hr (hr.id)}
+										{@const hlink = safeLink(hr.href)}
+										<li class="more-pop-item" class:is-action={repoNeedsAction(hr)}>
+											<span class="cw-dot" data-state={dotState(hr)} aria-hidden="true"></span>
+											{#if hlink}
+												<a href={hlink} target="_blank" rel="noopener noreferrer" class="repo"
+													>{hr.id}</a
+												>
+											{:else}
+												<span class="repo">{hr.id}</span>
+											{/if}
+											{#if hr.mainCi === 'fail'}
+												<span class="st-badge fail">× {t('ÉCHEC')}</span>
+											{/if}
+											{#if hr.conflictCount > 0}
+												<span class="st-badge warn">▲ {hr.conflictCount}</span>
+											{/if}
+											{#if hr.reviewCount > 0}
+												<span class="st-badge review">◆ {hr.reviewCount}</span>
+											{/if}
+											<span class="small-age">{shortAge(hr.commits[0]?.at)}</span>
+										</li>
+									{/each}
+								</ul>
+							</div>
+						</li>
+					{/if}
+				</ul>
+			</div>
+		{:else if activeRepo}
+			<!-- ==================== GRANDE CARTE (étroite 560–999 px ou large >= 1000 px) ==================== -->
+			{#if mode === 'narrow' && hasRightInsights}
+				<div class="narrow-bar">
+					<div class="cw-chain" role="tablist" aria-label={t('Vues de la carte')}>
+						<button
+							type="button"
+							role="tab"
+							class="cw-chain-item"
+							aria-selected={narrowTab === 'overview'}
+							tabindex={narrowTab === 'overview' ? 0 : -1}
+							onclick={() => (narrowTab = 'overview')}
+							onkeydown={(ev) =>
+								onTabKey(ev, ['overview', 'details'], 0, (id) => {
+									narrowTab = /** @type {'overview' | 'details'} */ (id);
+								})}>{t('APERÇU')}</button
+						>
+						<button
+							type="button"
+							role="tab"
+							class="cw-chain-item"
+							aria-selected={narrowTab === 'details'}
+							tabindex={narrowTab === 'details' ? 0 : -1}
+							onclick={() => (narrowTab = 'details')}
+							onkeydown={(ev) =>
+								onTabKey(ev, ['overview', 'details'], 1, (id) => {
+									narrowTab = /** @type {'overview' | 'details'} */ (id);
+								})}>{narrowDetailsLabel}</button
+						>
+					</div>
+					<span class="narrow-facts font-mono">
+						{#if activeRepo.release}
+							<strong class="rel-val">{activeRepo.release.tag}</strong><span aria-hidden="true"
+								>·</span
+							>
+						{/if}
+						{#if activeRepo.openIssues !== null}
+							<span>{t('{n} issues', { n: fmtInt(activeRepo.openIssues) })}</span><span
+								aria-hidden="true">·</span
+							>
+						{/if}
+						{#if activeRepo.stars !== null}
+							<span>★ {fmtInt(activeRepo.stars)}</span>
+						{/if}
+					</span>
+				</div>
+			{/if}
+
+			{#snippet commitsBlock()}
+				<div class="block">
+					<div class="sec-head">
+						<b>{t('Derniers commits')}</b>
+						<span class="rule"></span>
+						<span class="meta">{t('branche {branch}', { branch: activeRepo.branch })}</span>
+					</div>
+					{#if visibleCommits.length}
+						<ul class="commit-list">
+							{#each visibleCommits as c (c.sha + (c.at ?? ''))}
+								{@const cLink = safeLink(c.href)}
+								<li class="commit-row" class:commit-fail={c.ci === 'fail'} data-search>
+									<span
+										class="commit-status"
+										class:st-fail={c.ci === 'fail'}
+										class:st-ok={c.ci === 'ok'}
+										class:st-muted={c.ci !== 'fail' && c.ci !== 'ok'}
+									>
+										<span
+											class="cw-dot"
+											data-state={c.ci === 'fail' ? 'off' : c.ci === 'ok' ? 'ok' : 'quiet'}
+											style="--dot-size:8px"
+											aria-hidden="true"
+										></span>
+										<span
+											>{c.ci === 'fail' ? t('ÉCHEC') : c.ci === 'ok' ? t('OK') : t('SANS CI')}</span
+										>
+									</span>
+									{#if cLink}
+										<a class="commit-sha" href={cLink} target="_blank" rel="noopener noreferrer"
+											>{c.sha}</a
+										>
+									{:else}
+										<span class="commit-sha">{c.sha}</span>
+									{/if}
+									<div class="commit-main">
+										<span class="commit-msg">{c.message}</span>
+										<span class="commit-meta">
+											{#if c.author}<span>@{c.author}</span><span aria-hidden="true">·</span>{/if}
+											<span>{t('il y a {age}', { age: shortAge(c.at) })}</span>
+										</span>
+									</div>
+								</li>
+							{/each}
+						</ul>
+					{:else}
+						<div class="empty-state">
+							<span class="cw-dot" data-state="quiet" aria-hidden="true"></span>
+							<span>{t('Aucun commit récent.')}</span>
+						</div>
+					{/if}
+				</div>
+			{/snippet}
+
+			<div
+				class="large-grid"
+				class:is-narrow={mode === 'narrow'}
+				data-narrow-tab={mode === 'narrow' ? narrowTab : 'all'}
+			>
+				{#if mode !== 'narrow' || narrowTab === 'overview'}
+					<div class="col-left">
+						<!-- 1. ACTIONS RÉCENTES (toujours en premier) -->
+						<div class="block">
+							<div class="sec-head">
+								<b>{t('Actions récentes')}</b>
+								<span class="rule"></span>
+								<span class="meta">
+									{#if activeRepo.mainCi === 'fail'}
+										<span class="bad">{t('1 échec main')}</span> ·
+									{/if}
+									{t('{n} exéc.', { n: activeRepo.runs.length })}
+								</span>
+							</div>
+							{#if sortedRuns.length}
+								<ul class="runs-list">
+									{#each sortedRuns as run (run.id)}
+										{@const isMainFail = run.isMain && run.status === 'fail'}
+										{@const isBranchFail = !run.isMain && run.status === 'fail'}
+										{@const rLink = safeLink(run.href)}
+										<li
+											class="run-row"
+											class:main-fail={isMainFail}
+											class:branch-fail={isBranchFail}
+											data-search
+										>
+											<span
+												class="cw-dot"
+												data-state={isMainFail ? 'off' : isBranchFail ? 'warn' : 'ok'}
+												aria-hidden="true"
+											></span>
+											<div class="run-info">
+												<div class="run-top">
+													{#if rLink}
+														<a
+															class="run-name"
+															href={rLink}
+															target="_blank"
+															rel="noopener noreferrer">{run.name}</a
+														>
+													{:else}
+														<span class="run-name">{run.name}</span>
+													{/if}
+													<span class="run-branch">{run.branch}</span>
+													{#if isMainFail}
+														<span class="st-badge fail">× {t('ÉCHEC')}</span>
+													{:else if isBranchFail}
+														<span class="st-badge warn">▲ {t('ÉCHEC')}</span>
+													{:else if run.status === 'running'}
+														<span class="st-badge review">● {t('EN COURS')}</span>
+													{:else}
+														<span class="st-badge ok">● {t('OK')}</span>
+													{/if}
+												</div>
+												{#if run.sha}
+													<span class="run-sub">{t('commit {sha}', { sha: run.sha })}</span>
+												{/if}
+											</div>
+											<div class="run-right">
+												{#if run.durationSec}
+													<span class="run-dur">{formatRunDuration(run.durationSec)}</span>
+												{/if}
+												<span class="run-age">{t('il y a {age}', { age: shortAge(run.at) })}</span>
+											</div>
+										</li>
+									{/each}
+								</ul>
+							{:else}
+								<div class="empty-state">
+									<span class="cw-dot" data-state="quiet" aria-hidden="true"></span>
+									<span>{t('Aucune GitHub Action détectée sur ce dépôt.')}</span>
+								</div>
+							{/if}
+						</div>
+
+						<!-- 2. PULL REQUESTS OUVERTES -->
+						<div class="block">
+							<div class="sec-head">
+								<b>{t('Pull Requests ouvertes')}</b>
+								<span class="rule"></span>
+								<span class="meta">
+									{t({ one: '{n} ouverte', other: '{n} ouvertes' }, { n: activeRepo.prs.length })}
+									{#if activeRepo.conflictCount}
+										· <span class="warn"
+											>{t(
+												{ one: '{n} conflit', other: '{n} conflits' },
+												{ n: activeRepo.conflictCount }
+											)}</span
+										>
+									{/if}
+									{#if activeRepo.reviewCount}
+										· {t('{n} à relire', { n: activeRepo.reviewCount })}
+									{/if}
+								</span>
+							</div>
+							{#if visiblePrs.length}
+								<ul class="pr-list">
+									{#each visiblePrs as pr (pr.number)}
+										{@const pLink = safeLink(pr.href)}
+										<li
+											class="pr-row"
+											class:pr-conflict={pr.conflict}
+											class:pr-review={!pr.conflict && pr.reviewRequested}
+											class:pr-draft={pr.draft}
+											data-search
+										>
+											<div class="pr-top">
+												<span class="pr-num">#{pr.number}</span>
+												{#if pLink}
+													<a class="pr-title" href={pLink} target="_blank" rel="noopener noreferrer"
+														>{pr.title}</a
+													>
+												{:else}
+													<span class="pr-title">{pr.title}</span>
+												{/if}
+											</div>
+											<div class="pr-bottom">
+												<div class="pr-badges">
+													{#if pr.conflict}
+														<span class="st-badge warn">▲ {t('CONFLIT')}</span>
+													{/if}
+													{#if pr.checks === 'fail'}
+														<span class="st-badge fail">× {t('CHECKS ÉCHOUÉS')}</span>
+													{/if}
+													{#if pr.reviewRequested}
+														<span class="st-badge review">◆ {t('À RELIRE')}</span>
+													{/if}
+													{#if pr.checks === 'ok' && !pr.draft}
+														<span class="st-badge ok">● {t('CHECKS OK')}</span>
+													{/if}
+													{#if pr.draft}
+														<span class="st-badge muted">○ {t('BROUILLON')}</span>
+													{/if}
+												</div>
+												<span class="pr-meta">
+													{#if pr.author}@{pr.author} ·
+													{/if}{t('il y a {age}', {
+														age: shortAge(pr.at)
+													})}
+												</span>
+											</div>
+										</li>
+									{/each}
+								</ul>
+							{:else}
+								<div class="empty-state">
+									<span class="cw-dot" data-state="quiet" aria-hidden="true"></span>
+									<span>{t('Aucune Pull Request ouverte.')}</span>
+								</div>
+							{/if}
+						</div>
+
+						<!-- 3. DERNIERS COMMITS (reste à gauche sauf quand Activité & Trafic sont tous deux masqués en mode large) -->
+						{#if mode === 'narrow' || !bothHidden}
+							{@render commitsBlock()}
+						{/if}
+					</div>
+				{/if}
+
+				{#if mode !== 'narrow' || narrowTab === 'details'}
+					<div class="col-right">
+						<div class="repo-block">
+							<div class="sec-head">
+								<b>{t('Dépôt')}</b>
+								<span class="rule"></span>
+								<span class="meta">{t('branche {branch}', { branch: activeRepo.branch })}</span>
+							</div>
+							<div class="cw-socle repo-strip">
+								<div class="repo-id">
+									<ServiceLogo id="github" />
+									{#if safeLink(activeRepo.href)}
+										<a
+											class="repo-full"
+											href={safeLink(activeRepo.href)}
+											target="_blank"
+											rel="noopener noreferrer"
+										>
+											<span class="owner">{activeRepo.owner}/</span>{activeRepo.name}
+										</a>
+									{:else}
+										<span class="repo-full">
+											<span class="owner">{activeRepo.owner}/</span>{activeRepo.name}
+										</span>
+									{/if}
+								</div>
+								<div class="repo-facts">
+									{#if activeRepo.release}
+										<span class="repo-fact">
+											<span>{t('VERSION')}</span>
+											{#if safeLink(activeRepo.release.href)}
+												<a
+													class="rel-val"
+													href={safeLink(activeRepo.release.href)}
+													target="_blank"
+													rel="noopener noreferrer">{activeRepo.release.tag}</a
+												>
+											{:else}
+												<strong class="rel-val">{activeRepo.release.tag}</strong>
+											{/if}
+											{#if activeRepo.release.publishedAt}
+												<span
+													>({t('il y a {age}', {
+														age: shortAge(activeRepo.release.publishedAt)
+													})})</span
+												>
+											{/if}
+										</span>
+									{/if}
+									{#if activeRepo.openIssues !== null}
+										<span class="repo-fact">
+											<span>{t('ISSUES')}</span>
+											<strong>{fmtInt(activeRepo.openIssues)}</strong>
+										</span>
+									{/if}
+									{#if activeRepo.stars !== null}
+										<span class="repo-fact">
+											<span>{t('ÉTOILES')}</span>
+											<strong>★ {fmtInt(activeRepo.stars)}</strong>
+										</span>
+									{/if}
+								</div>
+							</div>
+						</div>
+
+						{#if showActivity}
+							<ActivityMatrix activity={activeRepo.activity} weeks={activityWeeks} />
+						{/if}
+
+						{#if trafficVisible && activeRepo.traffic}
+							<TrafficView traffic={activeRepo.traffic} maxItems={largeCounts.maxTrafficItems} />
+						{:else if trafficQuietNote}
+							<p class="traffic-quiet-note m-0 font-mono">
+								{#if activeRepo.traffic?.noToken}
+									{t(
+										'Trafic 14 j masqué · exige un jeton avec le droit facultatif « Administration : read ».'
+									)}
+								{:else}
+									{t(
+										'Trafic 14 j masqué · droit facultatif « Administration : read » absent sur ce dépôt.'
+									)}
+								{/if}
+							</p>
+						{/if}
+
+						{#if mode === 'wide' && bothHidden}
+							{@render commitsBlock()}
+						{/if}
+					</div>
+				{/if}
+			</div>
+
+			{#if activeData?.note}
+				<p class="card-note m-0 font-mono" role="status">{activeData.note}</p>
+			{/if}
+		{/if}
+	</Panel>
+</div>
+
+<style>
+	.git-host {
+		--git-red-text: #ff6b6b;
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 0;
+		min-width: 0;
+		min-height: 0;
+		height: 100%;
+	}
+	:global(.git-panel) {
+		gap: 0.65rem;
+		overflow: hidden;
+	}
+	:global(.git-panel .panel-body) {
+		display: flex;
+		flex-direction: column;
+		flex: 1 1 0;
+		min-width: 0;
+		min-height: 0;
+		gap: 0.55rem;
+		overflow: hidden;
+	}
+	.git-aside {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 0.45rem;
+		font-size: 0.72rem;
+		color: var(--color-label);
+		white-space: nowrap;
+	}
+	.git-aside .bad {
+		color: var(--git-red-text);
+		font-weight: 700;
+	}
+	.git-aside .act {
+		color: var(--sec);
+		font-weight: 700;
+	}
+	.git-aside .good {
+		color: var(--color-green);
+		font-weight: 700;
+	}
+	.branch-pill {
+		padding: 0.08rem 0.4rem;
+		border: 1px solid var(--color-line);
+		color: var(--color-bright);
+		background: rgb(255 255 255 / 0.04);
+	}
+	.repo-tabs {
+		max-width: 100%;
+	}
+	.tab-mark {
+		font-weight: 700;
+		font-size: 0.72rem;
+		line-height: 1;
+	}
+	.cw-chain-item:not([aria-selected='true']) .tab-mark.fail {
+		color: var(--git-red-text);
+	}
+	.cw-chain-item:not([aria-selected='true']) .tab-mark.warn {
+		color: var(--color-warn);
+	}
+	.cw-chain-item:not([aria-selected='true']) .tab-mark.review {
+		color: var(--sec);
+	}
+	.cw-chain-item:not([aria-selected='true']) .tab-mark.ok {
+		color: var(--color-green);
+	}
+	.cw-chain-item:not([aria-selected='true']) .tab-mark.quiet {
+		color: var(--color-label);
+	}
+
+	/* Badges d'état (forme + texte, contraste >= 4.5:1) */
+	.st-badge {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.25rem;
+		padding: 0.08rem 0.4rem;
+		font-family: var(--font-mono);
+		font-size: 0.68rem;
+		font-weight: 700;
+		line-height: 1.25;
+		letter-spacing: 0.04em;
+		white-space: nowrap;
+		border: 1px solid var(--color-line);
+		background: rgb(255 255 255 / 0.04);
+		color: var(--color-ink);
+	}
+	.st-badge.fail {
+		border-color: color-mix(in srgb, var(--color-red) 75%, transparent);
+		background: color-mix(in srgb, var(--color-red) 16%, #000);
+		color: var(--git-red-text);
+	}
+	.st-badge.warn {
+		border-color: color-mix(in srgb, var(--color-warn) 75%, transparent);
+		background: color-mix(in srgb, var(--color-warn) 14%, #000);
+		color: var(--color-warn);
+	}
+	.st-badge.ok {
+		border-color: color-mix(in srgb, var(--color-green) 55%, transparent);
+		background: color-mix(in srgb, var(--color-green) 11%, #000);
+		color: var(--color-green);
+	}
+	.st-badge.review {
+		border-color: color-mix(in srgb, var(--sec) 70%, transparent);
+		background: color-mix(in srgb, var(--sec) 13%, #000);
+		color: var(--sec);
+	}
+	.st-badge.muted {
+		border-color: var(--color-line);
+		background: transparent;
+		color: var(--color-label);
+		font-weight: 500;
+	}
+
+	/* ==================== PETITE CARTE ==================== */
+	.small-wrap {
+		flex: 1 1 0;
+		min-height: 0;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
+	}
+	.small-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		flex: 1 1 auto;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+		min-width: 0;
+		overflow: hidden;
+	}
+	.small-row {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 6px 9px 7px 10px;
+		min-height: 44px;
+		min-width: 0;
+		border-left: 2px solid var(--color-line);
+		border-bottom: 1px solid var(--color-line-soft);
+		background: rgb(255 255 255 / 0.02);
+		transition: background-color 0.12s;
+	}
+	.small-row:hover,
+	.small-row:focus-within {
+		background: rgb(255 255 255 / 0.055);
+	}
+	.small-row.is-fail {
+		border-left: 3px solid var(--color-red);
+		background: color-mix(in srgb, var(--color-red) 9%, #000);
+		box-shadow: var(
+			--no-glow,
+			inset 3px 0 12px -4px color-mix(in srgb, var(--color-red) 55%, transparent)
+		);
+	}
+	.small-row.is-review {
+		border-left: 3px solid var(--sec);
+		background: color-mix(in srgb, var(--sec) 5%, #000);
+	}
+	.small-row.is-conflict {
+		border-left: 3px solid var(--color-warn);
+		background: color-mix(in srgb, var(--color-warn) 6%, #000);
+	}
+	.small-row.is-quiet {
+		border-left-color: var(--color-line-soft);
+		background: transparent;
+	}
+	.small-top {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		flex-wrap: wrap;
+		min-width: 0;
+	}
+	.small-repo {
+		font-family: var(--font-display);
+		font-size: 0.94rem;
+		font-weight: 700;
+		letter-spacing: 0.02em;
+		color: var(--color-bright);
+		line-height: 1.2;
+		text-decoration: none;
+		white-space: nowrap;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	a.small-repo:hover,
+	a.small-repo:focus-visible {
+		color: var(--acc);
+		text-decoration: underline;
+	}
+	.small-row.is-quiet .small-repo {
+		color: var(--color-ink);
+	}
+	.small-repo .owner {
+		color: var(--color-label);
+		font-weight: 500;
+	}
+	.small-pills {
+		margin-left: auto;
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		flex-wrap: nowrap;
+		flex-shrink: 0;
+	}
+	.small-commit-meta {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+		flex-wrap: wrap;
+		padding-left: 16px;
+	}
+	.small-commit {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+		line-height: 1.42;
+		padding-left: 16px;
+		padding-bottom: 1px;
+		min-width: 0;
+	}
+	.small-sha {
+		color: var(--sec);
+		flex: none;
+		font-weight: 500;
+	}
+	.small-row.is-quiet .small-sha {
+		color: var(--color-label);
+	}
+	.small-msg {
+		color: var(--color-ink);
+		flex: 1 1 0;
+		min-width: 0;
+		padding-bottom: 1px;
+	}
+	.small-row.is-fail .small-msg {
+		color: var(--color-bright);
+	}
+	.small-age {
+		color: var(--color-label);
+		flex: none;
+		white-space: nowrap;
+		font-family: var(--font-mono);
+		font-size: 0.7rem;
+	}
+	.small-row.is-fail .small-age {
+		color: var(--git-red-text);
+		font-weight: 700;
+	}
+	/* Ligne condensée sur 1 rangée (calmes ou actions quand la hauteur manque) */
+	.small-row.is-condensed {
+		flex-direction: row;
+		align-items: center;
+		gap: 6px;
+		padding: 4px 9px 4px 10px;
+		min-height: 40px;
+	}
+	@media (pointer: coarse) {
+		.small-row.is-condensed {
+			min-height: 44px;
+		}
+	}
+	.small-row.is-condensed .small-repo {
+		flex: 1 1 0;
+	}
+	.small-more-btn {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 8px;
+		width: 100%;
+		min-height: 44px;
+		padding: 0 10px;
+		border: 1px dashed var(--color-line);
+		background: rgb(255 255 255 / 0.02);
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+		color: var(--color-label);
+		text-align: left;
+		cursor: pointer;
+		min-width: 0;
+	}
+	.small-more-btn.has-action {
+		border-color: color-mix(in srgb, var(--color-warn) 70%, transparent);
+		background: color-mix(in srgb, var(--color-warn) 7%, #000);
+	}
+	.small-more-btn:hover,
+	.small-more-btn:focus-visible {
+		border-color: var(--sec);
+		color: var(--color-bright);
+		background: rgb(255 255 255 / 0.06);
+	}
+	.small-more-btn strong {
+		color: var(--color-bright);
+		white-space: nowrap;
+		flex: none;
+	}
+	.small-more-names {
+		flex: 1 1 0;
+		min-width: 0;
+		text-align: right;
+		color: var(--color-label);
+	}
+	.more-popover {
+		position: fixed;
+		inset: auto;
+		width: min(24rem, calc(100vw - 1.5rem));
+		margin: 0;
+		border: 0;
+		--edge-c: var(--sec);
+		--card-bg: #08080c;
+		color: var(--color-ink);
+		box-shadow: 0 14px 36px rgb(0 0 0 / 0.9);
+	}
+	.more-popover:not(:popover-open) {
+		display: none;
+	}
+	.more-popover:popover-open {
+		display: flex;
+		flex-direction: column;
+		gap: 0.65rem;
+	}
+	.more-pop-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem;
+		padding-bottom: 0.5rem;
+		border-bottom: 1px solid var(--color-line);
+	}
+	.more-pop-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		max-height: 60vh;
+		overflow-y: auto;
+	}
+	.more-pop-item {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		padding: 0.35rem 0.5rem;
+		border-left: 2px solid var(--color-line);
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+	}
+	.more-pop-item.is-action {
+		border-left-color: var(--color-warn);
+	}
+	.more-pop-item .repo {
+		color: var(--color-bright);
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		text-decoration: none;
+	}
+	.more-pop-item a.repo:hover {
+		color: var(--acc);
+		text-decoration: underline;
+	}
+
+	/* ==================== GRANDE CARTE ==================== */
+	.narrow-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.4rem 0.75rem;
+		padding-top: 0.15rem;
+		border-top: 1px solid var(--color-line-soft);
+	}
+	.narrow-facts {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		font-size: 0.7rem;
+		color: var(--color-label);
+	}
+	.narrow-facts .rel-val {
+		color: var(--acc);
+	}
+
+	.large-grid {
+		flex: 1 1 0;
+		min-height: 0;
+		min-width: 0;
+		display: grid;
+		grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+		gap: 0.9rem;
+		align-items: stretch;
+		overflow: hidden;
+	}
+	.large-grid.is-narrow {
+		grid-template-columns: minmax(0, 1fr);
+		align-items: start;
+	}
+	.col-left,
+	.col-right {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+	}
+	.block {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		min-width: 0;
+	}
+	.sec-head {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		font-family: var(--font-mono);
+		font-size: 0.68rem;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--color-label);
+	}
+	.sec-head b {
+		color: var(--color-ink);
+		font-weight: 700;
+		white-space: nowrap;
+	}
+	.sec-head .rule {
+		flex: 1;
+		height: 1px;
+		background: var(--color-line-soft);
+	}
+	.sec-head .meta {
+		color: var(--color-label);
+		text-transform: none;
+		letter-spacing: 0.04em;
+		white-space: nowrap;
+	}
+	.sec-head .bad {
+		color: var(--git-red-text);
+		font-weight: 700;
+	}
+	.sec-head .warn {
+		color: var(--color-warn);
+		font-weight: 700;
+	}
+
+	/* Actions récentes */
+	.runs-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.run-row {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.55rem;
+		padding: 0.38rem 0.55rem;
+		min-height: 40px;
+		border-left: 2px solid var(--color-line);
+		background: rgb(255 255 255 / 0.02);
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+	}
+	.run-row.main-fail {
+		border-left: 3px solid var(--color-red);
+		background: color-mix(in srgb, var(--color-red) 11%, #000);
+		box-shadow: var(
+			--no-glow,
+			inset 3px 0 14px -4px color-mix(in srgb, var(--color-red) 60%, transparent)
+		);
+	}
+	.run-row.branch-fail {
+		border-left: 2px solid var(--color-warn);
+		background: color-mix(in srgb, var(--color-warn) 5%, #000);
+	}
+	.run-info {
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		min-width: 0;
+	}
+	.run-top {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		flex-wrap: wrap;
+	}
+	.run-name {
+		font-family: var(--font-display);
+		font-size: 0.92rem;
+		font-weight: 700;
+		color: var(--color-bright);
+		line-height: 1.2;
+		text-decoration: none;
+	}
+	a.run-name:hover,
+	a.run-name:focus-visible {
+		color: var(--acc);
+		text-decoration: underline;
+	}
+	.run-branch {
+		padding: 0.05rem 0.35rem;
+		border: 1px solid var(--color-line);
+		color: var(--sec);
+		font-size: 0.68rem;
+		line-height: 1.3;
+	}
+	.run-row.main-fail .run-branch {
+		border-color: color-mix(in srgb, var(--color-red) 70%, transparent);
+		color: var(--color-bright);
+		background: color-mix(in srgb, var(--color-red) 25%, #000);
+		font-weight: 700;
+	}
+	.run-sub {
+		color: var(--color-label);
+		font-size: 0.68rem;
+	}
+	.run-right {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		white-space: nowrap;
+	}
+	.run-dur {
+		color: var(--color-bright);
+		font-weight: 500;
+	}
+	.run-age {
+		color: var(--color-label);
+	}
+	.run-row.main-fail .run-age {
+		color: var(--git-red-text);
+		font-weight: 700;
+	}
+
+	/* Pull Requests */
+	.pr-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+	}
+	.pr-row {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		padding: 0.42rem 0.6rem;
+		min-height: 40px;
+		border-left: 2px solid var(--color-line);
+		background: rgb(255 255 255 / 0.02);
+	}
+	.pr-row.pr-conflict {
+		border-left: 3px solid var(--color-warn);
+		background: color-mix(in srgb, var(--color-warn) 7%, #000);
+	}
+	.pr-row.pr-review {
+		border-left: 3px solid var(--sec);
+		background: color-mix(in srgb, var(--sec) 6%, #000);
+	}
+	.pr-row.pr-draft {
+		border-left-style: dashed;
+		border-left-color: var(--color-label);
+		background: transparent;
+	}
+	.pr-top {
+		display: flex;
+		align-items: baseline;
+		gap: 0.45rem;
+		flex-wrap: wrap;
+	}
+	.pr-num {
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+		font-weight: 700;
+		color: var(--acc);
+		flex: none;
+	}
+	.pr-row.pr-draft .pr-num {
+		color: var(--color-label);
+	}
+	.pr-title {
+		font-family: var(--font-display);
+		font-size: 0.92rem;
+		font-weight: 600;
+		color: var(--color-bright);
+		line-height: 1.25;
+		flex: 1;
+		min-width: 10rem;
+		text-decoration: none;
+	}
+	a.pr-title:hover,
+	a.pr-title:focus-visible {
+		color: var(--acc);
+		text-decoration: underline;
+	}
+	.pr-row.pr-draft .pr-title {
+		color: var(--color-ink);
+	}
+	.pr-bottom {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.45rem;
+		flex-wrap: wrap;
+	}
+	.pr-badges {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		flex-wrap: wrap;
+	}
+	.pr-meta {
+		font-family: var(--font-mono);
+		font-size: 0.68rem;
+		color: var(--color-label);
+		white-space: nowrap;
+	}
+
+	/* Derniers commits */
+	.commit-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+	}
+	.commit-row {
+		display: grid;
+		grid-template-columns: auto 3.8rem minmax(0, 1fr);
+		align-items: start;
+		gap: 0.35rem 0.55rem;
+		padding: 0.35rem 0.5rem;
+		min-height: 36px;
+		border-bottom: 1px solid var(--color-line-soft);
+	}
+	.commit-row:last-child {
+		border-bottom: 0;
+	}
+	.commit-row.commit-fail {
+		background: color-mix(in srgb, var(--color-red) 6%, #000);
+	}
+	.commit-status {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		padding-top: 2px;
+		font-family: var(--font-mono);
+		font-size: 0.68rem;
+		min-width: 3.9rem;
+	}
+	.commit-status.st-fail {
+		color: var(--git-red-text);
+		font-weight: 700;
+	}
+	.commit-status.st-ok {
+		color: var(--color-green);
+	}
+	.commit-status.st-muted {
+		color: var(--color-label);
+	}
+	.commit-sha {
+		font-family: var(--font-mono);
+		font-size: 0.7rem;
+		color: var(--sec);
+		padding-top: 2px;
+		font-weight: 500;
+		text-decoration: none;
+	}
+	a.commit-sha:hover {
+		text-decoration: underline;
+	}
+	.commit-main {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		min-width: 0;
+	}
+	.commit-msg {
+		font-family: var(--font-display);
+		font-size: 0.88rem;
+		font-weight: 600;
+		color: var(--color-bright);
+		line-height: 1.28;
+		overflow-wrap: break-word;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.commit-meta {
+		font-family: var(--font-mono);
+		font-size: 0.68rem;
+		color: var(--color-label);
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.2rem 0.5rem;
+	}
+
+	/* Colonne droite : Identité du dépôt */
+	.repo-block {
+		flex: 0 0 auto;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.repo-strip {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		padding: 0.55rem 0.7rem;
+	}
+	.repo-id {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		min-width: 0;
+	}
+	.repo-full {
+		font-family: var(--font-display);
+		font-size: 1.12rem;
+		font-weight: 700;
+		letter-spacing: 0.03em;
+		color: var(--color-bright);
+		line-height: 1.15;
+		text-decoration: none;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	a.repo-full:hover,
+	a.repo-full:focus-visible {
+		color: var(--acc);
+		text-decoration: underline;
+	}
+	.repo-full .owner {
+		color: var(--color-label);
+		font-weight: 500;
+	}
+	.repo-facts {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.3rem 0.9rem;
+		font-family: var(--font-mono);
+		font-size: 0.7rem;
+		color: var(--color-label);
+	}
+	.repo-fact {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.35rem;
+	}
+	.repo-fact strong,
+	.repo-fact a.rel-val {
+		font-family: var(--font-mono);
+		font-size: 0.8rem;
+		font-weight: 700;
+		color: var(--color-bright);
+		text-decoration: none;
+	}
+	.repo-fact .rel-val {
+		color: var(--acc);
+	}
+	.repo-fact a.rel-val:hover {
+		text-decoration: underline;
+	}
+
+	/* Phrase discrète quand le droit facultatif Administration : read est absent (pas une grande alerte orange) */
+	.traffic-quiet-note {
+		font-size: 0.68rem;
+		color: var(--color-label);
+		padding: 0.35rem 0.55rem;
+		border-left: 2px solid var(--color-line);
+	}
+	.card-note {
+		flex: 0 0 auto;
+		font-size: 0.68rem;
+		color: var(--color-label);
+		padding-top: 0.25rem;
+		border-top: 1px solid var(--color-line-soft);
+	}
+	.empty-state,
+	.empty-card {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.55rem 0.7rem;
+		border-left: 2px solid var(--color-line);
+		font-family: var(--font-mono);
+		font-size: 0.72rem;
+		color: var(--color-label);
+	}
+</style>

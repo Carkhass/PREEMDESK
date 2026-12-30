@@ -118,6 +118,12 @@ export const CARD_FIELDS = {
 			['inspector', t('fiche du port sélectionné')],
 			['top', t('ports les plus actifs')]
 		]);
+	},
+	get git() {
+		return /** @type {[string, string][]} */ ([
+			['activity', t('Activité commits')],
+			['traffic', t('Trafic (14 jours)')]
+		]);
 	}
 };
 

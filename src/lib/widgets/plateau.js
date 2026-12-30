@@ -68,7 +68,8 @@ export const CARD_SIZES = {
 	// La scène du réseau : le câble et les constellations côte à côte, la fiche à droite.
 	lan: { min: [20, MIN_HEIGHTS.lan], def: [40, 20] },
 	facts: { min: [14, MIN_HEIGHTS.facts], def: [22, 12] },
-	gallery: { min: [8, MIN_HEIGHTS.gallery], def: [24, 14] }
+	gallery: { min: [8, MIN_HEIGHTS.gallery], def: [24, 14] },
+	git: { min: [12, MIN_HEIGHTS.git], def: [20, 14] }
 };
 
 /**
