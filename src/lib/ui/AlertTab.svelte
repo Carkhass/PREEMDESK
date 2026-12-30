@@ -31,6 +31,7 @@
 	 *   hushed?: number,
 	 *   tabless?: boolean,
 	 *   pulseless?: boolean,
+	 *   kiosk?: boolean,
 	 *   open?: boolean,
 	 *   phase?: 'none' | 'live' | 'seen' | 'back',
 	 *   lastSubject?: string,
@@ -51,6 +52,7 @@
 		hushed = 0,
 		tabless = false,
 		pulseless = false,
+		kiosk = false,
 		open = $bindable(false),
 		phase = $bindable(/** @type {'none' | 'live' | 'seen' | 'back'} */ ('none')),
 		lastSubject = $bindable(''),
@@ -134,9 +136,14 @@
 	});
 
 	// Le tracé prend la place du trait de l'en-tête, qui s'efface le temps qu'il passe.
+	// En mode kiosque (pas d'en-tête), le trait se cale tout en haut de l'écran sans toucher une carte.
 	function place() {
+		if (kiosk) {
+			lineY = 2;
+			return;
+		}
 		const header = document.querySelector('.head')?.getBoundingClientRect();
-		lineY = Math.max(16, Math.round(low ? (header?.top ?? 80) : (header?.bottom ?? 80)));
+		lineY = header ? Math.max(16, Math.round(low ? header.top : header.bottom)) : 2;
 	}
 	const showLine = $derived(
 		!pulseless && (phase === 'back' || (phase === 'live' && appearance.alertEcg))
@@ -231,6 +238,7 @@
 		class:back={phase === 'back'}
 		class:seen={phase === 'seen'}
 		class:still
+		class:kiosk
 		class:low
 		style="--line-y:{lineY}px;--dock-top:{dockTop}px"
 	>
@@ -486,6 +494,12 @@
 	/* L'en-tête en bas : les pics descendent dans l'en-tête, du côté opposé aux cartes. */
 	.low .flatline {
 		transform: scaleY(-1);
+	}
+	/* Kiosque : trait fin calé tout en haut de l'écran, dans la marge haute, sans jamais toucher une carte. */
+	.kiosk .flatline {
+		top: 0;
+		height: 0.9rem;
+		margin-top: 0;
 	}
 	/* Trait rouge calme quand l'alerte est marquée vue */
 	.seen-line {

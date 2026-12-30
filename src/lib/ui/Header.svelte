@@ -5,6 +5,7 @@
 	import BrandBadge from './BrandBadge.svelte';
 	import { adminMode, closeAdmin } from './admin-mode.svelte.js';
 	import { onMount, tick, untrack } from 'svelte';
+	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { decode } from '#lib/fx/decode.js';
 	import { locale, t } from '#lib/i18n/t.js';
 
@@ -700,8 +701,42 @@
 	let greetFading = $state(false);
 	/** Une salutation plus large que le titre rétrécit, au lieu de pousser les desks. */
 	let greetFit = $state(1);
+	let greetReady = false;
 	/** @type {HTMLElement | undefined} */
 	let greetText = $state();
+	/** Sur mobile (<= 640 px), le titre rétrécit pour tenir dans sa case sans jamais être coupé. */
+	let titleFit = $state(1);
+	/** @type {HTMLElement | undefined} */
+	let titleEl = $state();
+	const TITLE_FIT_MIN = 0.56;
+
+	function fitMobileTitle() {
+		if (!identityBox || !titleEl) return;
+		if (typeof window === 'undefined' || window.innerWidth > 640) {
+			if (titleFit !== 1) titleFit = 1;
+			return;
+		}
+		const avail = identityBox.clientWidth;
+		if (avail <= 0) return;
+		// Mesure la largeur naturelle du texte à échelle 1 (en divisant par l'échelle courante)
+		const natural = titleEl.scrollWidth / Math.max(0.1, titleFit);
+		const next = natural > avail ? Math.max(TITLE_FIT_MIN, (avail - 2) / natural) : 1;
+		const rounded = Math.round(next * 100) / 100;
+		if (Math.abs(rounded - titleFit) > 0.01) titleFit = rounded;
+		if (greetReady && greetText && greetText.scrollWidth > avail) {
+			const gNext = Math.max(0.45, greetFit * ((avail - 2) / greetText.scrollWidth));
+			greetFit = Math.round(gNext * 100) / 100;
+		}
+	}
+
+	$effect(() => {
+		void [title, greetWord];
+		if (!identityBox || typeof ResizeObserver === 'undefined') return;
+		fitMobileTitle();
+		const ro = new ResizeObserver(fitMobileTitle);
+		ro.observe(identityBox);
+		return () => ro.disconnect();
+	});
 	const GREET_HOLD_MS = 3500;
 	/** Sous ce rapport à la taille du titre, la phrase passe sur deux lignes… */
 	const TWO_LINES_BELOW = 0.7;
@@ -749,11 +784,13 @@
 				greet = { word, line: '' };
 				later(() => {
 					greetFit = Math.min(TWO_LINES_MAX, fitNow());
+					greetReady = true;
 					start();
 				}, 0);
 				return;
 			}
 			greetFit = fit;
+			greetReady = true;
 			start();
 		}, 0);
 		const leave = () => {
@@ -860,14 +897,20 @@
 			<div
 				class="face title-face min-w-0"
 				class:off={face !== 'title' || (!!greet && !greetFading)}
+				style="--title-fit:{titleFit}"
 			>
 				<h1
-					class="cw-fill-text title m-0 text-[2.2rem] leading-none font-bold tracking-[.16em]"
+					bind:this={titleEl}
+					class="cw-fill-text cw-clip title m-0 text-[2.2rem] leading-none font-bold tracking-[.16em]"
 					aria-label={title}
+					use:autoScroll={title}
 				>
-					{#each words as word, i (i)}{#if word.text.trim()}<span class="word" data-text={word.text}
-								><span>{word.drawn}</span></span
-							>{:else}{word.text}{/if}{/each}
+					<span
+						>{#each words as word, i (i)}{#if word.text.trim()}<span
+									class="word"
+									data-text={word.text}><span>{word.drawn}</span></span
+								>{:else}{word.text}{/if}{/each}</span
+					>
 				</h1>
 				<p class="version cw-label m-0 mt-1">
 					v{version}{#if host}{' · '}<span class="text-acc">{host}</span>{/if} · netrunner: {netrunner ||
@@ -1713,14 +1756,24 @@
 		}
 		.head :global(.desks),
 		.search-chain,
-		.mob-alert-host,
 		.actions,
 		.admin {
 			order: 2;
 		}
+		/* Réserve 44 px de hauteur sur la rangée 1 : aucun saut de 2 à 4 px quand la puce arrive. */
+		.identity {
+			min-height: 44px;
+		}
+		/* Sur tablette (641-1180 px), la puce d'alerte s'insère sur la rangée 1 entre le logo et
+		   l'horloge : la rangée 2 (desks, recherche, réglages) et les cartes ne bougent jamais de 0 px. */
 		.mob-alert-host:not(:empty) {
 			display: inline-flex;
 			align-items: center;
+			order: 0;
+			margin-left: auto;
+		}
+		.head:has(.mob-alert-host:not(:empty)) .clock-block {
+			margin-left: 0;
 		}
 		.demo {
 			order: 3;
@@ -1765,11 +1818,17 @@
 		.head {
 			padding-block: 0.75rem;
 		}
-		/* Le badge, plus bas, tient à côté des boutons. */
+		/* Le badge, plus bas, tient à côté des boutons ; hauteur 44 px réservée d'avance (0 px de saut). */
 		.identity {
 			flex: 1 1 0;
 			min-width: 0;
+			min-height: 44px;
+			overflow: hidden;
 			--badge-height: 2.5rem;
+		}
+		.title-face .title {
+			font-size: calc(1.6rem * var(--title-fit, 1));
+			white-space: nowrap;
 		}
 		.greet-word {
 			font-size: calc(clamp(0.9rem, 4.8vw, 1.35rem) * var(--fit, 1));
@@ -1784,6 +1843,8 @@
 		.actions {
 			order: 0;
 			margin-left: auto;
+			min-height: 44px;
+			align-items: center;
 		}
 		.mob-alert-host:not(:empty) + .actions {
 			margin-left: 0;

@@ -2907,6 +2907,7 @@
 	const alertDeskLoc = $derived(
 		locateIncidentDesks(incidents, desks, current, {
 			services: (fresh.services ?? data.widgets.services)?.data?.services ?? [],
+			instances: data.edit.sources ?? [],
 			widgetSources: widgetSourceKinds
 		})
 	);
@@ -2917,7 +2918,7 @@
 			singleOtherDesk: alertDeskLoc.singleOtherDesk
 		})
 	);
-	const alertTabless = $derived(editing || !!deskViews[current]?.labels);
+	const alertTabless = $derived(editing || !!deskViews[current]?.labels || !!data.kiosk);
 	const hasPulseBar = $derived(!data.kiosk && !deskViews[current]?.labels && !showOnboarding);
 
 	const rootStyle = $derived(
@@ -3569,6 +3570,7 @@
 		dockTop={editing ? barHeight : 0}
 		tabless={alertTabless}
 		pulseless={!!deskViews[current]?.labels && bioOf(deskViews[current])}
+		kiosk={!!data.kiosk}
 		bind:open={alertOpen}
 		bind:phase={alertPhase}
 		bind:lastSubject={alertLastSubject}

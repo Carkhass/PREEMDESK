@@ -1,63 +1,47 @@
+import { CARD_SOURCES, cardInstances, cardSource } from '#lib/config/instances.js';
 import { elapsedLabel } from '#lib/freshness.js';
 import { t } from '#lib/i18n/t.js';
 import { tileOf } from '#lib/providers/alerts.js';
 import { deskNumbers } from '#lib/widgets/desk-order.js';
 
-/** Préfixes d'identifiants d'alerte qui ne sont pas une panne « hors ligne ». */
-const NON_OFFLINE_PREFIXES = [
-	'disk-health:',
-	'disk:',
-	'smart:',
-	'metric:',
-	'ups:',
-	'git:',
-	'backup:',
-	'cert:',
-	'home:',
-	'quorum:',
-	'speed:',
-	'switch:',
-	'torrent:',
-	'webhook:'
-];
+/** Motifs textuels indiquant un service lent (pas une panne hors ligne). */
+const SLOW_RE = /\b(lentement|slow|degraded)\b/i;
 
-/** Préfixes d'identifiants d'alerte qui représentent une panne « hors ligne ». */
-const OFFLINE_PREFIXES = ['source:', 'service:', 'api:', 'guest:', 'container:', 'incident:'];
-
-/** Motifs textuels indiquant une panne hors ligne (FR et EN). */
-const OFFLINE_RE =
-	/\b(ne répond plus|hors ligne|injoignable|tombé|offline|unreachable|not responding|down)\b/i;
+/** Motifs textuels indiquant une indisponibilité dans `meta` pour un check. */
+const CHECK_OFFLINE_RE = /\b(injoignable|unreachable|hors ligne|offline)\b/i;
 
 /** Suffixes retirés pour isoler le nom court du sujet quand la panne est « hors ligne ». */
 const STRIP_SUFFIX_RE =
-	/\s*(?:ne répond plus|is not responding|not responding|est hors ligne|hors ligne|est injoignable|injoignable|offline|unreachable|tombé(?:,\s*.*)?)\s*$/i;
+	/\s*(?:ne répond plus|is not responding|not responding|est hors ligne|hors ligne|est injoignable|injoignable|offline|unreachable)\s*$/i;
 
 /**
- * Indique si une alerte critique correspond réellement à un service ou une source hors ligne.
- * Une alerte d'autre nature (disque en défaut, quorum perdu, batterie, test…) retourne `false`
- * afin de garder son propre titre sans ajouter « HORS LIGNE ».
- * @param {{ id?: string, title?: string, meta?: string }} incident
+ * Indique si une alerte critique correspond réellement à une source ou un service hors ligne
+ * (auquel cas le bandeau affiche « {NAME} HORS LIGNE »).
+ * Toutes les autres familles (latence « Coupure : X injoignable », « répond lentement »,
+ * KVM « X · KVM hors ligne », disque en défaut, quorum, onduleur, routeur, switch, git,
+ * sauvegardes, certificats, domotique, incident replié, test…) gardent leur propre titre tel quel.
+ * @param {{ id?: string, title?: string, meta?: string, warn?: boolean }} incident
  * @returns {boolean}
  */
 export function isOfflineIncident(incident) {
 	if (!incident) return false;
 	const id = String(incident.id ?? '');
-	if (id === 'test') return false;
 	if (id === 'server') return true;
-	if (NON_OFFLINE_PREFIXES.some((prefix) => id.startsWith(prefix))) return false;
-	if (OFFLINE_PREFIXES.some((prefix) => id.startsWith(prefix))) return true;
-	if (id.startsWith('check:')) {
-		return (
-			OFFLINE_RE.test(String(incident.meta ?? '')) || OFFLINE_RE.test(String(incident.title ?? ''))
-		);
+	if (id.startsWith('source:')) return true;
+	if (id.startsWith('service:')) {
+		if (incident.warn) return false;
+		return !SLOW_RE.test(String(incident.title ?? ''));
 	}
-	return OFFLINE_RE.test(String(incident.title ?? ''));
+	if (id.startsWith('check:')) {
+		return CHECK_OFFLINE_RE.test(String(incident.meta ?? ''));
+	}
+	return false;
 }
 
 /**
  * Extrait le nom court (pour « PLEX HORS LIGNE », « PLEX RÉTABLI », puce mobile « × 1 PLEX »)
  * ou conserve le titre propre de l'alerte si ce n'est pas une panne hors ligne.
- * @param {{ id?: string, title?: string, meta?: string }} incident
+ * @param {{ id?: string, title?: string, meta?: string, warn?: boolean }} incident
  * @returns {string}
  */
 export function incidentSubject(incident) {
@@ -70,11 +54,11 @@ export function incidentSubject(incident) {
 
 /**
  * Formate le texte affiché dans le trait du pouls (ordinateur) et dans la puce mobile.
- * - 1 panne : « PLEX HORS LIGNE » + « 2 MIN » (ou titre propre si ce n'est pas une panne)
+ * - 1 panne : « PLEX HORS LIGNE » + « 2 min » (ou titre propre si ce n'est pas une panne)
  * - 2 pannes : « PLEX · CADDY HORS LIGNE » (si les deux sont hors ligne), sinon « A · B »
  * - 3 et plus : « PLEX HORS LIGNE » + badge « +4 »
  * - Retour à la normale : « PLEX RÉTABLI » (jamais si sourdine)
- * @param {{ id: string, title: string, meta?: string, since: number, seen?: boolean }[]} incidents
+ * @param {{ id: string, title: string, meta?: string, since: number, seen?: boolean, warn?: boolean }[]} incidents
  * @param {number} now
  * @param {{
  *   phase: 'none' | 'live' | 'seen' | 'back',
@@ -173,37 +157,46 @@ export function formatPulseBanner(
 	};
 }
 
-/** Correspondance préfixe d'identifiant d'alerte → types de cartes qui portent cette alerte. */
+/** Identifiants exacts (sans deux-points) produits par `buildAlerts` → types de cartes. */
+const EXACT_ID_WIDGET_TYPES = /** @type {Record<string, string[]>} */ ({
+	backups: ['backups'],
+	indexers: ['indexers'],
+	uptimekuma: ['uptime'],
+	torrents: ['downloads'],
+	containers: ['containers'],
+	speedtest: ['speed']
+});
+
+/** Préfixes réels (avec deux-points) produits par `buildAlerts` et ses modules → types de cartes. */
 const PREFIX_WIDGET_TYPES = /** @type {Record<string, string[]>} */ ({
-	'disk-health:': ['storage', 'node', 'proxmox'],
-	'disk:': ['storage', 'node', 'proxmox'],
-	'smart:': ['storage'],
-	'metric:': ['node', 'proxmox'],
-	'ups:': ['ups'],
+	'disk-health:': ['storage', 'node'],
+	'disk:': ['storage', 'node'],
+	'disk-smart:': ['storage', 'node'],
+	'metric:': ['node'],
+	'ups:': ['ups', 'energy'],
 	'git:': ['git'],
-	'backup:': ['backups'],
-	'quorum:': ['proxmox', 'guests'],
-	'guest:': ['guests', 'proxmox'],
-	'container:': ['containers', 'services'],
 	'incident:': ['services', 'containers', 'guests'],
+	'remote-key:': ['remote'],
 	'cert:': ['certificates'],
+	'domain:': ['certificates'],
 	'home:': ['home'],
-	'router:': ['network', 'lan', 'topology', 'flow'],
-	'switch:': ['network', 'lan', 'topology', 'flow'],
-	'speed:': ['network', 'latency'],
-	'torrent:': ['torrents'],
-	'indexers:': ['indexers'],
-	'printer:': ['printer3d'],
+	'router:': ['router', 'lan'],
+	'switch:': ['switch', 'lan'],
+	'switch-err:': ['switch', 'lan'],
+	'switch-poe:': ['switch', 'lan'],
+	'latency:': ['speed'],
+	'speedtest:': ['speed'],
+	'printer3d:': ['printer3d'],
 	'kvm:': ['kvm'],
 	'sync:': ['sync'],
-	'auto:': ['automations'],
+	'automations:': ['automations'],
 	'zabbix:': ['zabbix']
 });
 
 /**
  * Extrait la liste des widgets portés par un desk (hors vues en étiquettes).
  * @param {any} desk
- * @returns {{ type: string, source?: string, sources?: string[] }[]}
+ * @returns {{ type: string, source?: string, sources?: string[], tabs?: string[] }[]}
  */
 function widgetsOfDesk(desk) {
 	if (!desk || desk.labels) return [];
@@ -215,18 +208,54 @@ function widgetsOfDesk(desk) {
 }
 
 /**
- * Vérifie si un widget correspond à un incident donné.
- * Réutilise `tileOf` pour relier une source à sa tuile dans la carte Services.
+ * Résout les noms d'instances de sources réellement lues par une carte, exactement comme
+ * `cardSource` / `cardInstances` dans `src/lib/config/instances.js`.
+ * Une carte qui lit un AUTRE Proxmox que celui en panne ne sera donc jamais désignée.
  * @param {{ type: string, source?: string, sources?: string[] }} widget
+ * @param {{ name: string, kind: string }[]} instances
+ * @returns {string[]}
+ */
+export function widgetInstanceNames(widget, instances) {
+	const role = /** @type {Record<string, { kinds: string[], mode: string }>} */ (CARD_SOURCES)[
+		widget.type
+	];
+	if (!role) return [];
+	const explicit =
+		Array.isArray(widget.sources) && widget.sources.length
+			? widget.sources
+			: widget.source
+				? [widget.source]
+				: null;
+	if (role.mode === 'one' || role.mode === 'merge') {
+		if (explicit) return explicit;
+		const def = cardSource(widget, instances);
+		return def ? [def] : [];
+	}
+	// mode === 'many' : la carte lit toutes les sources de ses `kinds` (ou celles nommées).
+	if (explicit) return explicit;
+	return instances.filter((inst) => role.kinds.includes(inst.kind)).map((inst) => inst.name);
+}
+
+/**
+ * Vérifie si un widget correspond à un incident donné.
+ * Réutilise `cardSource` / `cardInstances` (sources nommées) et `tileOf` (tuiles Services).
+ * @param {{ type: string, source?: string, sources?: string[], tabs?: string[] }} widget
  * @param {{ id: string, service?: string, title?: string }} incident
- * @param {{ services?: any[], widgetSources?: Record<string, string[]> }} ctx
+ * @param {{ services?: any[], instances?: { name: string, kind: string }[], widgetSources?: Record<string, string[]> }} ctx
+ * @returns {boolean}
  */
 function widgetCarriesIncident(widget, incident, ctx) {
 	const id = String(incident.id ?? '');
 	if (!id || id === 'test' || id === 'server') return false;
 
+	// Carte à onglets : vérifie si l'un de ses onglets porte la panne.
+	if (widget.type === 'tabs' && Array.isArray(widget.tabs)) {
+		return widget.tabs.some((tabType) => widgetCarriesIncident({ type: tabType }, incident, ctx));
+	}
+
 	const type = widget.type;
 	const services = ctx.services ?? [];
+	const instances = ctx.instances ?? [];
 	const widgetSources = ctx.widgetSources ?? {};
 
 	// 1. Alerte directe de tuile Services (`service:<nom>`)
@@ -234,15 +263,19 @@ function widgetCarriesIncident(widget, incident, ctx) {
 		return type === 'services';
 	}
 
-	// 2. Alerte de source (`source:<id>` ou `api:<id>`)
+	// 2. Alerte de source (`source:<id>`) ou d'API (`api:<source>` / `api:<source>:<path>`)
 	if (id.startsWith('source:') || id.startsWith('api:')) {
-		const sourceId = id.slice(id.indexOf(':') + 1);
-		const explicit = widget.sources ?? (widget.source ? [widget.source] : null);
-		if (explicit) {
-			if (explicit.includes(sourceId)) return true;
+		const rest = id.slice(id.indexOf(':') + 1);
+		const sourceId = id.startsWith('api:') ? rest.split(':')[0] : rest;
+		if (instances.length) {
+			if (widgetInstanceNames(widget, instances).includes(sourceId)) return true;
 		} else {
-			const supported = widgetSources[type] ?? [];
-			if (supported.includes(sourceId)) return true;
+			const explicit = widget.sources ?? (widget.source ? [widget.source] : null);
+			if (explicit) {
+				if (explicit.includes(sourceId)) return true;
+			} else if ((widgetSources[type] ?? []).includes(sourceId)) {
+				return true;
+			}
 		}
 		if (type === 'services' && tileOf(services, sourceId)) return true;
 		return false;
@@ -256,7 +289,13 @@ function widgetCarriesIncident(widget, incident, ctx) {
 		return false;
 	}
 
-	// 4. Autres préfixes connus (disque, UPS, Git, sauvegardes, certificats, domotique, etc.)
+	// 4. Identifiants exacts sans deux-points (`backups`, `containers`, `indexers`, `torrents`, `uptimekuma`, `speedtest`)
+	const exactTypes = EXACT_ID_WIDGET_TYPES[id];
+	if (exactTypes) {
+		if (exactTypes.includes(type)) return true;
+	}
+
+	// 5. Préfixes réels avec deux-points produits par `buildAlerts` et ses modules
 	for (const [prefix, types] of Object.entries(PREFIX_WIDGET_TYPES)) {
 		if (id.startsWith(prefix)) {
 			if (types.includes(type)) return true;
@@ -264,7 +303,7 @@ function widgetCarriesIncident(widget, incident, ctx) {
 		}
 	}
 
-	// 5. Fallback via `incident.service` (ex. téléchargements bloqués visant un service précis)
+	// 6. Fallback via `incident.service` (ex. téléchargements bloqués ou sauvegardes visant une tuile Services)
 	if (incident.service && type === 'services' && tileOf(services, incident.service)) {
 		return true;
 	}
@@ -282,11 +321,13 @@ function widgetCarriesIncident(widget, incident, ctx) {
  * - La panne est uniquement sur un ou plusieurs autres desks → losange rouge sur chacun, et ALLER vers le premier.
  *
  * @param {{ id: string, title?: string, service?: string }[]} incidents
- * @param {{ id: string, name: string, labels?: any, widgets?: any[], items?: any[], slots?: any[] }[]} desks
+ * @param {{ id: string, name: string, labels?: any, desktop?: { widgets?: any[] }, widgets?: any[], items?: any[], slots?: any[] }[]} desks
  * @param {number} currentIndex
- * @param {{ services?: any[], widgetSources?: Record<string, string[]> }} [ctx]
+ * @param {{ services?: any[], instances?: { name: string, kind: string }[], providers?: Record<string, any>, widgetSources?: Record<string, string[]> }} [ctx]
  */
 export function locateIncidentDesks(incidents, desks, currentIndex, ctx = {}) {
+	const instances = ctx.instances ?? (ctx.providers ? cardInstances(ctx.providers) : []);
+	const resolvedCtx = { ...ctx, instances };
 	const numbers = deskNumbers(desks);
 	/** @type {Set<number>} */
 	const alertDesks = new Set();
@@ -298,7 +339,7 @@ export function locateIncidentDesks(incidents, desks, currentIndex, ctx = {}) {
 		const matches = [];
 		for (let i = 0; i < desks.length; i += 1) {
 			const widgets = widgetsOfDesk(desks[i]);
-			if (widgets.some((w) => widgetCarriesIncident(w, incident, ctx))) {
+			if (widgets.some((w) => widgetCarriesIncident(w, incident, resolvedCtx))) {
 				matches.push(i);
 			}
 		}

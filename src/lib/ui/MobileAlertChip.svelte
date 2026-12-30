@@ -43,19 +43,25 @@
 
 		const identity = head.querySelector('.identity');
 		const actions = head.querySelector('.actions');
+		const clock = head.querySelector('.clock-block');
 		const titleEl = identity?.querySelector('.title-face .title, .greet-word');
 		const identityW = Math.max(
 			identity ? identity.scrollWidth : 0,
 			titleEl ? Math.ceil(titleEl.scrollWidth) : 0
 		);
-		const actionsOtherW = actions
-			? [...actions.children]
-					.filter((el) => el !== btn && !el.contains(btn))
-					.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0)
-			: 0;
+		const isPhone = typeof window !== 'undefined' && window.innerWidth <= 640;
+		const rightW = isPhone
+			? actions
+				? [...actions.children]
+						.filter((el) => el !== btn && !el.contains(btn))
+						.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0)
+				: 0
+			: clock
+				? clock.getBoundingClientRect().width
+				: 0;
 
-		// Espace réellement disponible entre le logo (à sa largeur naturelle) et les autres boutons
-		const available = innerW - identityW - actionsOtherW - 24;
+		// Espace réellement disponible entre le logo (largeur naturelle) et les boutons / horloge de la rangée 1
+		const available = innerW - identityW - rightW - 28;
 		const needed = Math.min(168, Math.ceil(probeEl.getBoundingClientRect().width) + 26);
 		compact = available < needed;
 	}

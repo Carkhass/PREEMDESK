@@ -364,4 +364,169 @@ test.describe('Alerte critique mobile (Maquette C : 390×844 et 360×780)', () =
 			await expect(sheet).toHaveCount(0);
 		}
 	});
+
+	test('défauts 2 & 3 : 0 px de décalage (cartes, onglets, boutons) à 800×1100, 390×844 et 360×780 + logo jamais coupé (ALERTE//E2E, BONSOIR CHOOM, titre 24 car.)', async ({
+		page
+	}) => {
+		test.setTimeout(120_000);
+		const alertsBox = { current: /** @type {any[]} */ ([]) };
+		await mockAlerts(page, alertsBox);
+
+		const oneOutage = [
+			{
+				id: 'source:plex',
+				title: 'Plex ne répond plus',
+				meta: 'injoignable',
+				severity: 'critical',
+				ageMs: 120_000
+			}
+		];
+
+		// 1. Positions exactes au pixel près (cartes, onglets, bouton réglages) à 800×1100, 390×844 et 360×780
+		for (const [width, height] of [
+			[800, 1100],
+			[390, 844],
+			[360, 780]
+		]) {
+			alertsBox.current = [];
+			await page.setViewportSize({ width, height });
+			await page.goto('/?desk=main');
+			await expect(page.locator('.head .identity')).toBeVisible();
+			await expect(page.locator('main .cw-panel').first()).toBeVisible();
+
+			const snap = () =>
+				page.evaluate(() => {
+					const card = document.querySelector('main .cw-panel')?.getBoundingClientRect();
+					const tab = document.querySelector('.desk-btn')?.getBoundingClientRect();
+					const gear = [...document.querySelectorAll('.head .gear')]
+						.at(-1)
+						?.getBoundingClientRect();
+					return {
+						cardTop: Math.round(card?.top ?? 0),
+						tabTop: Math.round(tab?.top ?? 0),
+						gearLeft: Math.round(gear?.left ?? 0),
+						gearTop: Math.round(gear?.top ?? 0)
+					};
+				});
+
+			const before = await snap();
+
+			alertsBox.current = oneOutage;
+			await expect(async () => {
+				await refreshAlerts(page);
+				await expect(page.locator('.mob-alert-chip')).toBeVisible({ timeout: 1500 });
+			}).toPass({ timeout: 10_000 });
+			await page.waitForTimeout(250);
+
+			const during = await snap();
+			expect(during, `${width}×${height} : 0 px pendant l'alerte`).toEqual(before);
+
+			// Vérifie que le titre n'est jamais coupé net sur téléphone (rétréci ou défilement doux .cw-clip)
+			if (width <= 640) {
+				const logoCut = await page.evaluate(() => {
+					const h1 = document.querySelector('.head .title-face .title');
+					if (!h1) return false;
+					const hasScroll = h1.classList.contains('cw-clip');
+					return !hasScroll && h1.scrollWidth > h1.clientWidth + 2;
+				});
+				expect(logoCut, `${width}×${height} logo jamais coupé net`).toBe(false);
+			}
+
+			alertsBox.current = [];
+			await refreshAlerts(page);
+			await page.waitForTimeout(300);
+			const after = await snap();
+			expect(after, `${width}×${height} : 0 px après l'alerte`).toEqual(before);
+		}
+
+		// 2. Titre de 24 caractères à 390×844 et 360×780 avec puce active : jamais coupé net
+		await configure(
+			page,
+			BASE_YAML.replace('title: ALERTE//E2E', 'title: HOMELAB//SURVEILLANCE-24')
+		);
+		for (const [width, height] of [
+			[390, 844],
+			[360, 780]
+		]) {
+			alertsBox.current = oneOutage;
+			await page.setViewportSize({ width, height });
+			await page.goto('/?desk=main');
+			await expect(async () => {
+				await refreshAlerts(page);
+				await expect(page.locator('.mob-alert-chip')).toBeVisible({ timeout: 1500 });
+			}).toPass({ timeout: 10_000 });
+			const ok = await page.evaluate(() => {
+				const h1 = document.querySelector('.head .title-face .title');
+				if (!h1) return false;
+				return h1.scrollWidth <= h1.clientWidth + 2 || h1.classList.contains('cw-clip');
+			});
+			expect(ok, `titre 24 car. à ${width}×${height}`).toBe(true);
+		}
+	});
+});
+
+test.describe('Défaut 1 : mode kiosque (?kiosk=1)', () => {
+	test.use({ baseURL: LIVE });
+	let original = '';
+
+	/** @param {import('@playwright/test').Page} page @param {string} yaml */
+	async function configure(page, yaml) {
+		await page.request.put(`${FAKE}/config`, { data: yaml });
+		await page.waitForTimeout(900);
+	}
+
+	test.beforeEach(async ({ page }) => {
+		original = await (await page.request.get(`${FAKE}/config`)).text();
+		await configure(page, BASE_YAML);
+	});
+
+	test.afterEach(async ({ page }) => {
+		if (original) await configure(page, original);
+	});
+
+	test('kiosque 1460×880 : aucun texte ni bouton, tour rouge conservé, trait calé tout en haut sans toucher les cartes', async ({
+		page
+	}) => {
+		const alertsBox = { current: /** @type {any[]} */ ([]) };
+		await mockAlerts(page, alertsBox);
+
+		await page.setViewportSize({ width: 1460, height: 880 });
+		await page.goto('/?desk=main&kiosk=1');
+		await expect(page.locator('.plateau-cell').first()).toBeVisible();
+
+		const topBefore = await page
+			.locator('.plateau-cell')
+			.first()
+			.evaluate((el) => Math.round(el.getBoundingClientRect().top));
+
+		alertsBox.current = [
+			{
+				id: 'source:plex',
+				title: 'Plex ne répond plus',
+				meta: 'injoignable',
+				severity: 'critical',
+				ageMs: 120_000
+			}
+		];
+		await expect(async () => {
+			await refreshAlerts(page);
+			await expect(page.locator('.alert-root .edges')).toBeVisible({ timeout: 1500 });
+		}).toPass({ timeout: 10_000 });
+
+		// Aucun texte ni bouton en mode kiosque
+		await expect(page.locator('.pulse-anchor')).toHaveCount(0);
+		// Le trait est calé tout en haut sans toucher aucune carte
+		const check = await page.evaluate(() => {
+			const line = document.querySelector('.alert-root .flatline')?.getBoundingClientRect();
+			const card = document.querySelector('.plateau-cell')?.getBoundingClientRect();
+			return {
+				lineTop: line?.top ?? -1,
+				lineBottom: line?.bottom ?? 999,
+				cardTop: Math.round(card?.top ?? 0)
+			};
+		});
+		expect(check.lineTop).toBeLessThanOrEqual(2);
+		expect(check.lineBottom).toBeLessThanOrEqual(check.cardTop + 1);
+		expect(check.cardTop).toBe(topBefore);
+	});
 });
