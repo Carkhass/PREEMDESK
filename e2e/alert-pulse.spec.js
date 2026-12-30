@@ -365,10 +365,10 @@ test.describe('Alerte critique mobile (Maquette C : 390×844 et 360×780)', () =
 		}
 	});
 
-	test('défauts 2 & 3 : 0 px de décalage (cartes, onglets, boutons) à 800×1100, 390×844 et 360×780 + logo jamais coupé (ALERTE//E2E, BONSOIR CHOOM, titre 24 car.)', async ({
+	test('défauts 2 & 3 : 0 px de décalage (cartes, onglets, boutons) à 800, 660, 650, 641, 390 et 360 px + logo mesuré sans coupe ni sur-rétrécissement', async ({
 		page
 	}) => {
-		test.setTimeout(120_000);
+		test.setTimeout(150_000);
 		const alertsBox = { current: /** @type {any[]} */ ([]) };
 		await mockAlerts(page, alertsBox);
 
@@ -382,9 +382,12 @@ test.describe('Alerte critique mobile (Maquette C : 390×844 et 360×780)', () =
 			}
 		];
 
-		// 1. Positions exactes au pixel près (cartes, onglets, bouton réglages) à 800×1100, 390×844 et 360×780
+		// 1. Positions exactes au pixel près (cartes, onglets, bouton réglages) à 800, 660, 650, 641, 390 et 360 px
 		for (const [width, height] of [
 			[800, 1100],
+			[660, 900],
+			[650, 900],
+			[641, 900],
 			[390, 844],
 			[360, 780]
 		]) {
@@ -421,15 +424,23 @@ test.describe('Alerte critique mobile (Maquette C : 390×844 et 360×780)', () =
 			const during = await snap();
 			expect(during, `${width}×${height} : 0 px pendant l'alerte`).toEqual(before);
 
-			// Vérifie que le titre n'est jamais coupé net sur téléphone (rétréci ou défilement doux .cw-clip)
+			// Sur téléphone (390 & 360), pour ALERTE//E2E : bord droit du <span> intérieur <= bord droit de .identity
 			if (width <= 640) {
-				const logoCut = await page.evaluate(() => {
-					const h1 = document.querySelector('.head .title-face .title');
-					if (!h1) return false;
-					const hasScroll = h1.classList.contains('cw-clip');
-					return !hasScroll && h1.scrollWidth > h1.clientWidth + 2;
+				const logo = await page.evaluate(() => {
+					const idBox = document.querySelector('.head .identity')?.getBoundingClientRect();
+					const span = document
+						.querySelector('.head .title-face .title > span')
+						?.getBoundingClientRect();
+					return {
+						spanRight: span?.right ?? 9999,
+						idRight: idBox?.right ?? 0,
+						spanW: span?.width ?? 0,
+						idW: idBox?.width ?? 0
+					};
 				});
-				expect(logoCut, `${width}×${height} logo jamais coupé net`).toBe(false);
+				expect(logo.spanRight, `${width}×${height} ALERTE//E2E non coupé`).toBeLessThanOrEqual(
+					logo.idRight + 1
+				);
 			}
 
 			alertsBox.current = [];
@@ -439,7 +450,33 @@ test.describe('Alerte critique mobile (Maquette C : 390×844 et 360×780)', () =
 			expect(after, `${width}×${height} : 0 px après l'alerte`).toEqual(before);
 		}
 
-		// 2. Titre de 24 caractères à 390×844 et 360×780 avec puce active : jamais coupé net
+		// 2. PREEMDESK à 390 et 360 px : bord droit du texte <= bord droit de .identity
+		await configure(page, BASE_YAML.replace('title: ALERTE//E2E', 'title: PREEMDESK'));
+		for (const [width, height] of [
+			[390, 844],
+			[360, 780]
+		]) {
+			alertsBox.current = oneOutage;
+			await page.setViewportSize({ width, height });
+			await page.goto('/?desk=main');
+			await expect(async () => {
+				await refreshAlerts(page);
+				await expect(page.locator('.mob-alert-chip')).toBeVisible({ timeout: 1500 });
+			}).toPass({ timeout: 10_000 });
+			await page.waitForTimeout(200);
+			const logo = await page.evaluate(() => {
+				const idBox = document.querySelector('.head .identity')?.getBoundingClientRect();
+				const span = document
+					.querySelector('.head .title-face .title > span')
+					?.getBoundingClientRect();
+				return { spanRight: span?.right ?? 9999, idRight: idBox?.right ?? 0 };
+			});
+			expect(logo.spanRight, `PREEMDESK non coupé à ${width}×${height}`).toBeLessThanOrEqual(
+				logo.idRight + 1
+			);
+		}
+
+		// 3. Titre de 24 caractères à 390×844 et 360×780 : prouve qu'il défile vraiment (décalage X change dans le temps)
 		await configure(
 			page,
 			BASE_YAML.replace('title: ALERTE//E2E', 'title: HOMELAB//SURVEILLANCE-24')
@@ -455,12 +492,20 @@ test.describe('Alerte critique mobile (Maquette C : 390×844 et 360×780)', () =
 				await refreshAlerts(page);
 				await expect(page.locator('.mob-alert-chip')).toBeVisible({ timeout: 1500 });
 			}).toPass({ timeout: 10_000 });
-			const ok = await page.evaluate(() => {
-				const h1 = document.querySelector('.head .title-face .title');
-				if (!h1) return false;
-				return h1.scrollWidth <= h1.clientWidth + 2 || h1.classList.contains('cw-clip');
-			});
-			expect(ok, `titre 24 car. à ${width}×${height}`).toBe(true);
+			// Attend que la salutation laisse place au titre puis que autoScroll active `.run` et fasse bouger le texte
+			await expect(page.locator('.head .title-face .title.run')).toBeVisible({ timeout: 8000 });
+			const left0 = await page
+				.locator('.head .title-face .title > span')
+				.evaluate((el) => el.getBoundingClientRect().left);
+			await expect
+				.poll(
+					() =>
+						page
+							.locator('.head .title-face .title > span')
+							.evaluate((el) => el.getBoundingClientRect().left),
+					{ message: `titre 24 car. défile réellement à ${width}×${height}`, timeout: 5000 }
+				)
+				.not.toBe(left0);
 		}
 	});
 });

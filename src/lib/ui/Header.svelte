@@ -718,11 +718,15 @@
 		}
 		const avail = identityBox.clientWidth;
 		if (avail <= 0) return;
-		// Mesure la largeur naturelle du texte à échelle 1 (en divisant par l'échelle courante)
-		const natural = titleEl.scrollWidth / Math.max(0.1, titleFit);
-		const next = natural > avail ? Math.max(TITLE_FIT_MIN, (avail - 2) / natural) : 1;
-		const rounded = Math.round(next * 100) / 100;
-		if (Math.abs(rounded - titleFit) > 0.01) titleFit = rounded;
+		// Mesure le <span> intérieur (largeur réelle du texte, jamais gonflée à clientWidth ni brouillée par un overflow).
+		const inner = /** @type {HTMLElement | null} */ (titleEl.firstElementChild);
+		const measuredW = inner ? inner.getBoundingClientRect().width : titleEl.scrollWidth;
+		if (measuredW > 0) {
+			const natural = measuredW / Math.max(0.1, titleFit);
+			const next = natural > avail ? Math.max(TITLE_FIT_MIN, (avail - 2) / natural) : 1;
+			const rounded = Math.round(next * 100) / 100;
+			if (Math.abs(rounded - titleFit) > 0.02) titleFit = rounded;
+		}
 		if (greetReady && greetText && greetText.scrollWidth > avail) {
 			const gNext = Math.max(0.45, greetFit * ((avail - 2) / greetText.scrollWidth));
 			greetFit = Math.round(gNext * 100) / 100;
@@ -1829,6 +1833,9 @@
 		.title-face .title {
 			font-size: calc(1.6rem * var(--title-fit, 1));
 			white-space: nowrap;
+		}
+		.title-face .title > span {
+			display: inline-block;
 		}
 		.greet-word {
 			font-size: calc(clamp(0.9rem, 4.8vw, 1.35rem) * var(--fit, 1));

@@ -40,30 +40,31 @@
 		const cs = getComputedStyle(head);
 		const innerW = head.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
 		if (innerW <= 0) return;
+		const colGap = parseFloat(cs.columnGap) || 0;
 
 		const identity = head.querySelector('.identity');
 		const actions = head.querySelector('.actions');
 		const clock = head.querySelector('.clock-block');
-		const titleEl = identity?.querySelector('.title-face .title, .greet-word');
+		const titleSpan = identity?.querySelector('.title-face .title > span');
+		const greetEl = identity?.querySelector('.greet-word');
 		const identityW = Math.max(
-			identity ? identity.scrollWidth : 0,
-			titleEl ? Math.ceil(titleEl.scrollWidth) : 0
+			identity ? Math.ceil(identity.getBoundingClientRect().width) : 0,
+			titleSpan ? Math.ceil(titleSpan.getBoundingClientRect().width) : 0,
+			greetEl ? Math.ceil(greetEl.scrollWidth) : 0
 		);
 		const isPhone = typeof window !== 'undefined' && window.innerWidth <= 640;
-		const rightW = isPhone
-			? actions
-				? [...actions.children]
-						.filter((el) => el !== btn && !el.contains(btn))
-						.reduce((sum, el) => sum + el.getBoundingClientRect().width, 0)
-				: 0
-			: clock
-				? clock.getBoundingClientRect().width
-				: 0;
+		const rightEl = isPhone ? actions : clock;
+		const rightW = rightEl ? Math.ceil(rightEl.getBoundingClientRect().width) : 0;
 
-		// Espace réellement disponible entre le logo (largeur naturelle) et les boutons / horloge de la rangée 1
-		const available = innerW - identityW - rightW - 28;
-		const needed = Math.min(168, Math.ceil(probeEl.getBoundingClientRect().width) + 26);
-		compact = available < needed;
+		// Rangée 1 compte 3 blocs (.identity, puce, horloge ou .actions) séparés par 2× column-gap.
+		const available = innerW - identityW - rightW - 2 * colGap - 14;
+		const needed = Math.ceil(probeEl.getBoundingClientRect().width);
+		// Garde-fou DOM : si le bloc de droite (horloge ou boutons) est passé sous la ligne du logo, réduire aussitôt.
+		const wrapped =
+			!!identity &&
+			!!rightEl &&
+			rightEl.getBoundingClientRect().top >= identity.getBoundingClientRect().bottom - 4;
+		compact = wrapped || available < needed;
 	}
 
 	$effect(() => {
@@ -92,9 +93,9 @@
 {#if phase !== 'none'}
 	<span class="chip-probe font-mono" aria-hidden="true" bind:this={probeEl}>
 		{#if phase === 'back'}
-			✓ {backText || t('RÉTABLI')}
+			<span>✓</span><span>{backText || t('RÉTABLI')}</span>
 		{:else}
-			× {count} {name}
+			<span>×</span><span>{count}</span>{#if name}<span class="probe-name">{name}</span>{/if}
 		{/if}
 	</span>
 	<button
@@ -140,11 +141,20 @@
 		left: -9999px;
 		visibility: hidden;
 		pointer-events: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		max-width: 10.5rem;
+		padding: 0 0.75rem;
 		white-space: nowrap;
 		font-size: 0.75rem;
 		font-weight: 700;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
+	}
+	.probe-name {
+		max-width: 5.8rem;
+		overflow: hidden;
 	}
 	.mob-alert-chip {
 		display: none;
