@@ -12,6 +12,7 @@ import {
 	planSmallRowsMeasured,
 	planTableRows,
 	planTableRowsMeasured,
+	planTileBody,
 	planTileGrid,
 	sortGitRepos,
 	sparklinePoints,
@@ -816,13 +817,43 @@ test('défauts 3, 4, 5, 6, 7 : pas d’ellipse tableau, matrice libre, libellé 
 		'grille partagée subgrid sur en-tête et lignes'
 	);
 
-	// Défaut 4 : aucun plafond max-height sur .tile-matrix
+	// Point B : matrice bornée (<= 8 rem, aspect-ratio 12/7), planTileBody riche sur tuile haute, dépôt illisible sobre
 	const tilesSrc = readFileSync('src/lib/widgets/git/GitTilesView.svelte', 'utf8');
-	assert.doesNotMatch(
+	assert.match(
 		tilesSrc,
-		/\.tile-matrix\s*\{[^}]*max-height:/,
-		'.tile-matrix prend toute la hauteur libre sans max-height'
+		/\.tile-matrix\s*\{[^}]*max-height:\s*8rem/,
+		'.tile-matrix bornée à 8 rem'
 	);
+	assert.match(
+		tilesSrc,
+		/aspect-ratio:\s*12\s*\/\s*7/,
+		'.tile-matrix garde des cases quasi carrées'
+	);
+	assert.match(
+		tilesSrc,
+		/Dépôt privé ou introuvable : ajoute un jeton GitHub qui y a accès/,
+		'message LAN pour dépôt illisible'
+	);
+	const richTile = planTileBody(780, 460, {
+		rootPx: 16,
+		showActivity: true,
+		prCount: 3,
+		runCount: 4,
+		commitCount: 10,
+		fixedH: 100
+	});
+	assert.equal(richTile.rich, true);
+	assert.ok(richTile.matH <= 780 * 0.25 && richTile.matH <= 8 * 16, 'matrice <= 25% et <= 8 rem');
+	assert.ok(richTile.maxPrs >= 1 && richTile.maxRuns >= 1 && richTile.maxCommits >= 1);
+	const shortTile = planTileBody(220, 380, {
+		rootPx: 16,
+		showActivity: true,
+		prCount: 2,
+		runCount: 2,
+		commitCount: 5,
+		fixedH: 100
+	});
+	assert.equal(shortTile.rich, false, 'tuile basse (6 dépôts) reste en mode compact');
 
 	// Défaut 5 : libellé « Activité en cours de lecture »
 	assert.match(tilesSrc, /Activité en cours de lecture/);

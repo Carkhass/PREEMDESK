@@ -890,6 +890,101 @@ export function planTileGrid(rawRepos, availWidth, availHeight, measured) {
 }
 
 /**
+ * Calcule les dimensions bornées de la matrice 12×7 dans une tuile (cases quasi carrées,
+ * hauteur <= 25 % de la tuile et <= 7.5 rem) et la répartition des listes riches
+ * (PR ouvertes → dernières actions → derniers commits) dans la hauteur restante mesurée.
+ * @param {number} tileH Hauteur disponible d'une tuile (px).
+ * @param {number} tileInnerW Largeur intérieure disponible d'une tuile (px).
+ * @param {{
+ *   rootPx?: number,
+ *   showActivity?: boolean,
+ *   prCount: number,
+ *   runCount: number,
+ *   commitCount: number,
+ *   fixedH: number,
+ *   rowH?: number,
+ *   secHeadH?: number,
+ *   emptyLineH?: number,
+ *   gap?: number
+ * }} opts
+ */
+export function planTileBody(tileH, tileInnerW, opts) {
+	const rem = opts.rootPx ?? 16;
+	const gap = opts.gap ?? 0.35 * rem;
+	const rowH = Math.max(20, opts.rowH ?? 1.85 * rem);
+	const secHeadH = Math.max(14, opts.secHeadH ?? 1.15 * rem);
+	const emptyLineH = Math.max(16, opts.emptyLineH ?? 1.3 * rem);
+
+	// Matrice 12×7 : cases carrées (ratio 12/7), plafonnée à 25 % de la tuile et 7.5 rem.
+	const maxMatByTile = Math.max(2.4 * rem, tileH * 0.24);
+	const maxMatByRem = 7.5 * rem;
+	// Laisse la place au bloc stats à droite si la tuile est assez large.
+	const maxMatW = Math.max(5.5 * rem, tileInnerW * 0.62);
+	const maxMatByW = maxMatW * (7 / 12);
+	const matH = opts.showActivity
+		? Math.max(2.4 * rem, Math.floor(Math.min(maxMatByTile, maxMatByRem, maxMatByW)))
+		: 0;
+	const matW = matH > 0 ? Math.round(matH * (12 / 7)) : 0;
+
+	const avail = Math.max(0, tileH - opts.fixedH - (matH > 0 ? matH + gap : 0));
+	// En dessous d'un seuil (~6.5 rem libres), mode compact : dernier commit seul (comme avant à 6 dépôts).
+	if (avail < 6.5 * rem) {
+		return { rich: false, matH, matW, maxPrs: 0, maxRuns: 0, maxCommits: 1 };
+	}
+
+	let remH = avail;
+	let maxPrs = 0;
+	let maxRuns = 0;
+	let maxCommits = 0;
+
+	// 1. PR ouvertes : 1 ligne discrète « Aucune PR ouverte » si vide, sinon en-tête + lignes.
+	if (opts.prCount === 0) {
+		if (remH >= emptyLineH + gap) {
+			remH -= emptyLineH + gap;
+		}
+	} else if (remH >= secHeadH + rowH) {
+		remH -= secHeadH;
+		// Réserve une part pour actions et commits s'ils existent.
+		const reserve =
+			(opts.runCount > 0 ? secHeadH + rowH + gap : 0) +
+			(opts.commitCount > 0 ? secHeadH + rowH + gap : 0);
+		const prBudget = Math.max(rowH, remH - reserve);
+		maxPrs = Math.min(opts.prCount, Math.max(1, Math.floor((prBudget + 2) / (rowH + 2))));
+		remH -= maxPrs * (rowH + 2) + gap;
+	}
+
+	// 2. Dernières actions (si présentes)
+	if (opts.runCount > 0 && remH >= secHeadH + rowH) {
+		remH -= secHeadH;
+		const reserve = opts.commitCount > 0 ? secHeadH + rowH + gap : 0;
+		const runBudget = Math.max(rowH, remH - reserve);
+		const cap = opts.commitCount > 0 ? Math.min(opts.runCount, 4) : opts.runCount;
+		maxRuns = Math.min(cap, Math.max(1, Math.floor((runBudget + 2) / (rowH + 2))));
+		remH -= maxRuns * (rowH + 2) + gap;
+	}
+
+	// 3. Derniers commits : remplissent toute la hauteur restante
+	if (opts.commitCount > 0 && remH >= secHeadH + rowH) {
+		remH -= secHeadH;
+		maxCommits = Math.min(opts.commitCount, Math.max(1, Math.floor((remH + 2) / (rowH + 2))));
+		remH -= maxCommits * (rowH + 2);
+	}
+
+	// Si de la place reste après commits, ajoute d'autres actions ou PR disponibles
+	while (remH >= rowH + 2 && (maxRuns < opts.runCount || maxPrs < opts.prCount)) {
+		if (maxRuns < opts.runCount) {
+			maxRuns += 1;
+			remH -= rowH + 2;
+		} else if (maxPrs < opts.prCount) {
+			maxPrs += 1;
+			remH -= rowH + 2;
+		}
+	}
+
+	return { rich: true, matH, matW, maxPrs, maxRuns, maxCommits };
+}
+
+/**
  * Calcule les lignes visibles du tableau (M2) à partir des vraies hauteurs DOM mesurées :
  * - « +N calmes » n'apparaît que s'il ne reste plus la place d'une ligne ;
  * - un dépôt en échec (ou conflit / à relire) n'est jamais caché derrière « calmes » (`+N à voir`) ;

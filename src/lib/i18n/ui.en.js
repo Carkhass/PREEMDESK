@@ -4070,6 +4070,10 @@ export const UI_EN = {
 		'Activity paused (<= 48 req/h without token) to preserve commits and main status.',
 	'{n} PR': { one: '{n} PR', other: '{n} PRs' },
 	'conflits non vérifiés': 'conflicts not verified',
+	'Dépôt privé ou introuvable : ajoute un jeton GitHub qui y a accès':
+		'Private or missing repository: add a GitHub token with access',
+	'Dépôt indisponible.': 'Repository unavailable.',
+	'cette sem. : {n}': 'this wk: {n}',
 	'vue Git invalide : attendu auto, tiles, table ou detail':
 		'invalid Git view: expected auto, tiles, table or detail'
 };

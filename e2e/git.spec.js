@@ -2157,3 +2157,113 @@ test('point 2 : tableau forcé à 3 dépôts en 900×800 — le titre long du co
 	expect(audit.panelOverflowX).toBeLessThanOrEqual(2);
 	expect(audit.panelOverflowY).toBeLessThanOrEqual(2);
 });
+
+test('point B : tuiles Git matrice bornée (ratio 0,6–1,7, <= 30 %), contenu riche, dépôt illisible, 5 tailles × 2/4/6 dépôts', async ({
+	page
+}) => {
+	test.setTimeout(180_000);
+	state.mainFail = true;
+	state.holoConflict = true;
+
+	const repos2 = ['nova/holo-relay', 'nova/inexistant-priv'];
+	const repos4 = ['nova/holo-relay', 'nova/edge-proxy', 'kestrel/log-sink', 'nova/inexistant-priv'];
+	const repos6 = [
+		'nova/holo-relay',
+		'nova/edge-proxy',
+		'nova/pulse-agent',
+		'kestrel/log-sink',
+		'kestrel/net-probe',
+		'nova/inexistant-priv'
+	];
+
+	const viewports = /** @type {const} */ ([
+		[1050, 980],
+		[900, 800],
+		[1460, 880],
+		[1920, 1080],
+		[2560, 1440]
+	]);
+
+	for (const [label, list] of /** @type {const} */ ([
+		['2 dépôts', repos2],
+		['4 dépôts', repos4],
+		['6 dépôts', repos6]
+	])) {
+		await setConfig({
+			title: 'GIT//POINT-B',
+			locale: 'fr-FR',
+			appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+			providers: { github: { repos: list, key: '${GITHUB_TOKEN}', severity: 'warning' } },
+			layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+		});
+		// Charge toutes les activités une fois pour cette config
+		await page.setViewportSize({ width: 1460, height: 880 });
+		await page.goto(`${baseUrl}/`);
+		await expect(page.locator('.git-panel .m1-body')).toBeVisible();
+		await expect(page.locator('.git-panel .tile-act-empty')).toHaveCount(0, { timeout: 25_000 });
+
+		const hitsAfterLoad = state.hits;
+		for (const [w, h] of viewports) {
+			await page.setViewportSize({ width: w, height: h });
+			await page.waitForTimeout(220);
+
+			const res = await page.evaluate(() => {
+				const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+				const tiles = [...document.querySelectorAll('.git-panel .git-tile')];
+				/** @type {any[]} */
+				const issues = [];
+				let hasUnreadableMsg = false;
+				for (const tile of tiles) {
+					const isUnreadable = tile.classList.contains('is-unreadable');
+					const rect = tile.getBoundingClientRect();
+					if (isUnreadable) {
+						const txt = tile.textContent ?? '';
+						if (txt.includes('Dépôt privé ou introuvable')) hasUnreadableMsg = true;
+						if (txt.includes('Aucun commit récent'))
+							issues.push('unreadable shows Aucun commit récent');
+						continue;
+					}
+					const mat = tile.querySelector('.tile-matrix');
+					if (mat) {
+						const mr = mat.getBoundingClientRect();
+						if (mr.height / rect.height > 0.305) {
+							issues.push(`matrix ratio ${(mr.height / rect.height).toFixed(2)} > 0.30`);
+						}
+						const cell = mat.querySelector('.m-cell');
+						if (cell) {
+							const cr = cell.getBoundingClientRect();
+							const aspect = cr.width / Math.max(0.1, cr.height);
+							if (aspect < 0.6 || aspect > 1.7) {
+								issues.push(`cell aspect ${aspect.toFixed(2)} out of [0.6, 1.7]`);
+							}
+						}
+					}
+					const kids = [...tile.children];
+					if (kids.length) {
+						const last = kids[kids.length - 1].getBoundingClientRect();
+						const padB = parseFloat(getComputedStyle(tile).paddingBottom) || 0;
+						const bottomVoid = rect.bottom - padB - last.bottom;
+						const maxVoid = 40 * (rootPx / 16);
+						if (bottomVoid > maxVoid) {
+							issues.push(`bottomVoid ${bottomVoid.toFixed(1)} > ${maxVoid.toFixed(1)}`);
+						}
+					}
+					if (tile.scrollHeight > tile.clientHeight + 2) {
+						issues.push(`tile overflow ${tile.scrollHeight - tile.clientHeight}px`);
+					}
+				}
+				return { issues, hasUnreadableMsg, tileCount: tiles.length };
+			});
+
+			expect(res.issues, `${label} ${w}×${h}`).toEqual([]);
+			expect(res.hasUnreadableMsg, `${label} ${w}×${h} message illisible LAN`).toBe(true);
+			const audit = await auditGitCard(page);
+			expect(audit.panelOverflowX, `${label} ${w}×${h} overflowX`).toBeLessThanOrEqual(2);
+			expect(audit.panelOverflowY, `${label} ${w}×${h} overflowY`).toBeLessThanOrEqual(2);
+			expect(audit.overlaps, `${label} ${w}×${h} overlaps`).toEqual([]);
+		}
+		expect(state.hits, `${label} : 0 appel GitHub supplémentaire au redimensionnement`).toBe(
+			hitsAfterLoad
+		);
+	}
+});

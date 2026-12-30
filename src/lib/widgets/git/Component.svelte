@@ -1394,6 +1394,7 @@
 				{rootFontPx}
 				{fontsTick}
 				{isCoarse}
+				outside={isOutside}
 				onopen={openRepoDetail}
 			/>
 			{#if activeData?.note}
