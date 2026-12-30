@@ -1,7 +1,7 @@
 import { CARD_SOURCES, cardInstances, cardSource } from '#lib/config/instances.js';
 import { elapsedLabel } from '#lib/freshness.js';
 import { t } from '#lib/i18n/t.js';
-import { tileOf } from '#lib/providers/alerts.js';
+import { tileOf } from '#lib/providers/tile-of.js';
 import { deskNumbers } from '#lib/widgets/desk-order.js';
 
 /** Motifs textuels indiquant un service lent (pas une panne hors ligne). */
