@@ -97,8 +97,9 @@ appearance:
 # notes: { dir: /vault }
 # Chaque carte lit `options: { file: Courses.md }` (notes.md par défaut), relatif à ce dossier.
 # Gravité : ajoute `severity: critical | warning | info` à un service ou à un provider (critique et alerte,
-# les mots d'avant, restent acceptés). `info` (défaut de gallery, facts, weather) reste au journal et en gris,
-# sans faire passer le POULS en alerte.
+# les mots d'avant, restent acceptés). Par défaut : `critical` pour les hôtes, proxies (caddy, traefik, npm),
+# DNS (adguard, pihole, technitium), domotique (homeassistant) et médias (plex, jellyfin, emby) ; `info` pour
+# gallery, facts et weather (journal seul, carte en gris, sans alerte dans le POULS) ; `warning` pour le reste.
 # Seuils des alertes, communs à tout le tableau (défauts ci-dessous). Ils remplacent les options d'une carte alerts.
 # alerts:
 #   stalledTorrentDays: 30   # torrent bloqué depuis plus de N jours, de 1 à 365

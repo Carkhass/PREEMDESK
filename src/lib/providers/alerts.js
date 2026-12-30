@@ -461,11 +461,19 @@ export function buildAlerts(
 				warn: true
 			});
 		} else if (!check.ok && !check.unknown) {
-			const severity = severityOf(check.source, providers);
-			const note =
-				check.meta === t('injoignable')
-					? t('alert.source.apiToo')
-					: t('{name} : {message}', { name: check.name, message: check.meta });
+			const baseSeverity = severityOf(check.source, providers);
+			const isOutage = check.meta === t('injoignable');
+			// Une alerte secondaire d'un bloqueur DNS (filtrage en pause, pas une panne) reste `warning`
+			// sauf gravité explicitement écrite dans le YAML ; seule la source injoignable est critique.
+			const isDnsBlocker =
+				check.source === 'adguard' || check.source === 'pihole' || check.source === 'technitium';
+			const severity =
+				isDnsBlocker && !isOutage && !providers?.[check.source]?.severity
+					? 'warning'
+					: baseSeverity;
+			const note = isOutage
+				? t('alert.source.apiToo')
+				: t('{name} : {message}', { name: check.name, message: check.meta });
 			if (joinTile(check.source, severity, note)) continue;
 			alerts.push({
 				id: `check:${check.name}`,

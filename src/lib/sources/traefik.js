@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { splitLogin } from '#lib/providers/json.js';
-import { basicAuth, Http, INSECURE_FIELD, LOGIN_HELP } from './common.js';
+import { basicAuth, Http, INSECURE_FIELD, LOGIN_HELP, Severity } from './common.js';
 
 /** @type {import('./common.js').Source} */
 export default {
@@ -23,11 +23,13 @@ export default {
 	schema: v.object({
 		url: Http,
 		login: v.optional(v.pipe(v.string(), v.nonEmpty())),
-		insecure: v.optional(v.boolean(), false)
+		insecure: v.optional(v.boolean(), false),
+		severity: Severity
 	}),
 	docs: {
 		'': "Traefik : les hôtes de ses routeurs HTTP en TLS (Host(...) de leur règle), lus dans son API (/api/http/routers), vérifiés par la carte Certificats. login : utilisateur!motdepasse, si l'API est derrière une authentification basique."
 	},
+	severity: 'critical',
 	probe: (values) => {
 		const login = values.login ? splitLogin(values.login) : null;
 		return {

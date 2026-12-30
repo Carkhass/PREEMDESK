@@ -7,8 +7,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 - **POULS : alignement complet sur la gravité réglée (`critical` / `warning` / `info`).**
   - `gallery`, `facts` et `weather` ont désormais la gravité par défaut `info` (réglable dans l'onglet GRAVITÉ et
-    acceptée dans leur schéma YAML) ; `plex`, `jellyfin` et `emby` passent à `critical` par défaut (`tautulli` reste
-    `warning`). Une gravité écrite dans le YAML gagne toujours.
+    acceptée dans leur schéma YAML) ; `plex`, `jellyfin`, `emby`, `caddy`, `traefik`, `npm`, `homeassistant`, `adguard`,
+    `pihole` et `technitium` passent à `critical` par défaut (`tautulli` reste `warning`, toutes réglables dans l'onglet
+    GRAVITÉ ; les alertes secondaires comme le filtrage DNS en pause, un certificat bientôt expiré ou une règle d'entité
+    Home Assistant gardent leur propre gravité). Une gravité écrite dans le YAML gagne toujours.
   - Le POULS, le dock, les onglets, les cartes et les panneaux LCD suivent tous la gravité unique calculée par
     `alerts.js` : `critical` → rouge (`DÉGRADÉ`, « Alerte critique », tiroir rouge, tracé plat), `warning` → orange
     (`FONCTIONNEL`, « Avertissement », tiroir orange, tracé irrégulier — y compris un échec `main` Git avec `github` en

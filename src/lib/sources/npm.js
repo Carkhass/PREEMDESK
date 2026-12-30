@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { splitLogin } from '#lib/providers/json.js';
-import { Http, INSECURE_FIELD, LOGIN_HELP, Secret } from './common.js';
+import { Http, INSECURE_FIELD, LOGIN_HELP, Secret, Severity } from './common.js';
 
 /** @type {import('./common.js').Source} */
 export default {
@@ -21,10 +21,16 @@ export default {
 		},
 		INSECURE_FIELD
 	],
-	schema: v.object({ url: Http, login: Secret, insecure: v.optional(v.boolean(), false) }),
+	schema: v.object({
+		url: Http,
+		login: Secret,
+		insecure: v.optional(v.boolean(), false),
+		severity: Severity
+	}),
 	docs: {
 		'': "Nginx Proxy Manager (interface, port 81) : ses proxy hosts actifs qui ont un certificat, vérifiés par la carte Certificats. login : e-mail!motdepasse d'un utilisateur aux droits « voir »."
 	},
+	severity: 'critical',
 	// La connexion elle-même : NPM refuse de mauvais identifiants.
 	probe: (values) => {
 		const { user, password } = splitLogin(values.login);

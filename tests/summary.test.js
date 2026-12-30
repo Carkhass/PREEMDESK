@@ -4,7 +4,7 @@ import { summaryOf, SUMMARY_TYPES } from '#lib/widgets/summary.js';
 import { WIDGET_TYPES } from '#lib/widgets/types.js';
 import { fetchMockWidgets } from '#lib/providers/mock.js';
 import { SOURCES } from '#lib/sources/index.js';
-import { buildAlerts, severityOf } from '#lib/providers/alerts.js';
+import { buildAlerts, severityChoices, severityOf } from '#lib/providers/alerts.js';
 import { impactChain } from '#lib/providers/impact.js';
 import * as v from 'valibot';
 
@@ -217,4 +217,73 @@ test('POULS : une source de confort (info) hors ligne reste silencieuse, critica
 	assert.equal(infoWithCriticalChild[0].root.name, 'proxy');
 	assert.equal(infoWithCriticalChild[0].severity, 'critical');
 	assert.equal(infoWithCriticalChild[0].touched[0].name, 'Plex');
+});
+
+test('gravités par défaut : caddy, traefik, npm, homeassistant, adguard, pihole, technitium en critical + alertes secondaires inchangées', () => {
+	const infraCritical = [
+		'caddy',
+		'traefik',
+		'npm',
+		'homeassistant',
+		'adguard',
+		'pihole',
+		'technitium'
+	];
+	for (const id of infraCritical) {
+		const src = SOURCES.find((s) => s.id === id);
+		assert.equal(src?.severity, 'critical', `${id} doit avoir severity: 'critical' par défaut`);
+		assert.equal(severityOf(id, {}), 'critical', `severityOf('${id}') === 'critical'`);
+		// Priorité au YAML
+		assert.equal(severityOf(id, { [id]: { severity: 'warning' } }), 'warning');
+		assert.equal(severityOf(id, { [id]: { severity: 'info' } }), 'info');
+		// Apparaît dans l'onglet GRAVITÉ (`severityChoices`)
+		const choices = severityChoices({ [id]: {} });
+		assert.deepEqual(choices, [{ id, severity: 'critical' }], `${id} dans severityChoices`);
+		// Le schéma accepte `severity`
+		const base =
+			id === 'caddy' || id === 'traefik'
+				? { url: 'http://192.0.2.10:8080' }
+				: id === 'npm' || id === 'adguard'
+					? { url: 'http://192.0.2.10:81', login: 'u!p' }
+					: { url: 'http://192.0.2.10:8123', key: 'secret' };
+		for (const sev of ['info', 'warning', 'critical']) {
+			assert.doesNotThrow(() => v.parse(src.schema, { ...base, severity: sev }), `${id} ${sev}`);
+		}
+	}
+
+	// Source injoignable -> critical ; alerte secondaire DNS (filtrage en pause) -> warning (pas élevée en critical)
+	const dnsOutage = buildAlerts(
+		{ checks: [{ name: 'AdGuard', source: 'adguard', ok: false, meta: 'injoignable' }] },
+		{ providers: { adguard: {} } }
+	);
+	assert.equal(dnsOutage[0].severity, 'critical');
+
+	const dnsPaused = buildAlerts(
+		{ checks: [{ name: 'AdGuard', source: 'adguard', ok: false, meta: 'protection désactivée' }] },
+		{ providers: { adguard: {} } }
+	);
+	assert.equal(dnsPaused[0].severity, 'warning', 'filtrage DNS en pause reste warning');
+
+	// Certificat bientôt expiré (issu de caddy/traefik/npm) -> reste warning
+	const certSoon = buildAlerts(
+		{ certificates: { rows: [{ host: 'app.example.com', days: 7, state: 'soon', issuer: 'LE' }] } },
+		{ providers: { caddy: {} } }
+	);
+	assert.equal(certSoon[0].severity, 'warning', 'certificat bientôt expiré reste warning');
+
+	// Entité Home Assistant avec règle alert warning -> reste warning
+	const haEntity = buildAlerts(
+		{
+			home: {
+				data: {
+					entities: {
+						'sensor.cave': { id: 'sensor.cave', domain: 'sensor', name: 'Cave', numeric: 30, value: '30', unit: '°C' }
+					}
+				},
+				specs: [{ entity: 'sensor.cave', alert: { above: 28 } }]
+			}
+		},
+		{ providers: { homeassistant: {} } }
+	);
+	assert.equal(haEntity[0].severity, 'warning', 'alerte d’entité Home Assistant reste warning');
 });

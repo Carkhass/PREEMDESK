@@ -20,6 +20,7 @@ export default {
 		OPEN_FIELD
 	],
 	schema: KeyedService,
+	severity: 'critical',
 	docs: {
 		'': 'Home Assistant : la carte MAISON lit /api/states (l’état de toutes les entités, en lecture seule) toutes les 30 s. key : un jeton longue durée, d’un utilisateur dédié non administrateur (un jeton ne se limite pas à la lecture). Sans options.entities, la carte montre un résumé ; avec, ces entités.'
 	},

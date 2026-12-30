@@ -21,7 +21,7 @@ export default {
 	],
 	schema: LoginService,
 	docs: { '': 'Requêtes DNS et blocages.' },
-	severity: 'warning',
+	severity: 'critical',
 	probe: (values) => {
 		const { user, password } = splitLogin(values.login);
 		return {

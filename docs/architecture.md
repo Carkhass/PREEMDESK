@@ -1000,8 +1000,10 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
      son fuseau (le conteneur tourne en UTC : le journal retardait d'une heure). Lot B fait : gravités `critical | warning | info`
      dans le YAML et le code, `critique` et `alerte` acceptés et convertis (`SeverityWord`). Le POULS, les cartes, les
      panneaux LCD (`LcdPanel`) et le tiroir d'incidents suivent tous cette même source de vérité (`alerts.js` /
-     `severityOf` / `impactChain`) : `critical` en rouge (`DÉGRADÉ`, défaut de `plex`/`jellyfin`/`emby` en plus des
-     hôtes), `warning` en orange (`FONCTIONNEL`, tiroir orange, tracé irrégulier — y compris un échec `main` Git dans le
+     `severityOf` / `impactChain`) : `critical` en rouge (`DÉGRADÉ`, défaut de `plex`, `jellyfin`, `emby`, `caddy`,
+     `traefik`, `npm`, `homeassistant`, `adguard`, `pihole`, `technitium` en plus des hôtes ; les alertes secondaires
+     comme le filtrage DNS en pause, un certificat bientôt expiré ou une entité Home Assistant gardent leur gravité),
+     `warning` en orange (`FONCTIONNEL`, tiroir orange, tracé irrégulier — y compris un échec `main` Git dans le
      POULS), `info` silencieux en gris (`gallery`, `facts`, `weather` par défaut) ; critiques par nature (quorum, disque,
      batterie) toujours rouges, et chaque incident prend la pire gravité de ce qu'il entraîne. Lot C fait : alertes,
      journal, notifications sortantes et durées passent par `t()` (`src/lib/i18n`, catalogue français et anglais,
