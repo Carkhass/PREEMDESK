@@ -9,6 +9,7 @@ import { t } from '#lib/i18n/t.js';
  *   id: string,
  *   workflowId?: string,
  *   name: string,
+ *   title?: string,
  *   branch: string,
  *   isMain: boolean,
  *   status: 'ok' | 'fail' | 'running' | 'cancelled' | 'other',
@@ -63,7 +64,7 @@ import { t } from '#lib/i18n/t.js';
  *   error: null | 'not_found' | 'forbidden' | 'unavailable',
  *   stars: number | null,
  *   openIssues: number | null,
- *   release: { tag: string, publishedAt: number | null, href: string | null } | null,
+ *   release: { tag: string, publishedAt: number | null, href: string | null, prerelease?: boolean } | null,
  *   mainCi: CiState,
  *   quiet: boolean,
  *   reviewCount: number,
@@ -237,6 +238,7 @@ export function mapGitHubRuns(payload, owner, name, defaultBranch) {
 			? String(run.head_sha).slice(0, 7)
 			: '';
 		const runName = cleanText(run?.name ?? t('Action'), 100);
+		const displayTitle = cleanText(run?.display_title ?? '', 180);
 		const workflowId =
 			run?.workflow_id !== undefined && run?.workflow_id !== null
 				? String(run.workflow_id)
@@ -245,6 +247,7 @@ export function mapGitHubRuns(payload, owner, name, defaultBranch) {
 			id: Number.isInteger(numId) && numId > 0 ? String(numId) : `run-${i}`,
 			workflowId,
 			name: runName,
+			...(displayTitle ? { title: displayTitle } : {}),
 			branch: branch || defaultBranch,
 			isMain: !isPrEvent && !isFork && branch === defaultBranch,
 			status: mapRunStatus(run?.status, run?.conclusion),
@@ -529,6 +532,47 @@ export function computeGitSummary(repos) {
 }
 
 /**
+ * Choisit la version à montrer depuis `GET /repos/{o}/{r}/releases?per_page=10` (ou un objet unique) :
+ * - ignore toujours les brouillons (`draft: true`), dedans comme dehors ;
+ * - préfère la dernière version stable (`prerelease !== true`) ;
+ * - sinon retombe sur la dernière pré-version (`prerelease: true`).
+ * @param {any} payload
+ * @param {string} owner
+ * @param {string} name
+ * @returns {GitRepo['release']}
+ */
+export function pickGitHubRelease(payload, owner, name) {
+	const rawList = Array.isArray(payload)
+		? payload
+		: payload && typeof payload === 'object'
+			? [payload]
+			: [];
+	const candidates = rawList
+		.map((item, index) => ({ item, index }))
+		.filter(
+			({ item }) =>
+				item &&
+				typeof item === 'object' &&
+				item.draft !== true &&
+				typeof item.tag_name === 'string' &&
+				item.tag_name.trim() !== ''
+		);
+	if (!candidates.length) return null;
+	/** @param {{ item: any, index: number }} entry */
+	const timeOf = (entry) => parseTime(entry.item.published_at ?? entry.item.created_at) ?? 0;
+	const sorted = [...candidates].sort((a, b) => timeOf(b) - timeOf(a) || a.index - b.index);
+	const chosen = sorted.find(({ item }) => item.prerelease !== true)?.item ?? sorted[0].item;
+	const tag = cleanText(chosen.tag_name, 60);
+	if (!tag) return null;
+	return {
+		tag,
+		publishedAt: parseTime(chosen.published_at ?? chosen.created_at),
+		href: githubRepoHref(owner, name, `/releases/tag/${encodeURIComponent(tag)}`),
+		prerelease: Boolean(chosen.prerelease)
+	};
+}
+
+/**
  * Assemble la fiche neutre d'un dépôt à partir des réponses brutes de ses blocs.
  * Fail-closed sur la visibilité : `isPublic` n'est `true` que si `meta.private === false`.
  * @param {{
@@ -579,9 +623,22 @@ export function mapGitHubRepo({
 		mappedMainRuns.length ? mappedMainRuns : allRuns
 	).filter((r) => r.status === 'fail');
 	const displayIds = new Set(latestMainFails.map((r) => r.id));
-	const runs = [...latestMainFails, ...allRuns.filter((r) => !displayIds.has(r.id))].slice(0, 10);
+	const rawDisplayRuns = [
+		...latestMainFails,
+		...allRuns.filter((r) => !displayIds.has(r.id))
+	].slice(0, 15);
 	const { prs, prCount } = mapGitHubPrs(pullsPayload, owner, name, prDetails);
 	const commits = mapGitHubCommits(commitsPayload, owner, name, allRuns);
+	// Enrichit chaque action avec le message du commit connu si `display_title` manque ou répète le workflow.
+	const commitMsgBySha = new Map(
+		commits.filter((c) => c.sha && c.message).map((c) => [c.sha, c.message])
+	);
+	const runs = rawDisplayRuns.map((run) => {
+		const hasDistinctTitle = Boolean(run.title && run.title !== run.name);
+		if (hasDistinctTitle) return run;
+		const fallback = run.sha ? commitMsgBySha.get(run.sha) : '';
+		return fallback ? { ...run, title: fallback } : run;
+	});
 	const latestAt = commits[0]?.at ?? null;
 	const quiet =
 		latestAt !== null && now - latestAt > QUIET_MS && mainCi !== 'fail' && prs.length === 0;
@@ -595,14 +652,7 @@ export function mapGitHubRepo({
 		typeof meta?.stargazers_count === 'number' && Number.isFinite(meta.stargazers_count)
 			? Math.max(0, Math.round(meta.stargazers_count))
 			: null;
-	const releaseTag = release?.tag_name ? cleanText(release.tag_name, 60) : '';
-	const mappedRelease = releaseTag
-		? {
-				tag: releaseTag,
-				publishedAt: parseTime(release?.published_at ?? release?.created_at),
-				href: githubRepoHref(owner, name, `/releases/tag/${encodeURIComponent(releaseTag)}`)
-			}
-		: null;
+	const mappedRelease = pickGitHubRelease(release, owner, name);
 
 	return {
 		id: slug,

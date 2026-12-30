@@ -2562,6 +2562,10 @@ function buildDemoGit(pick) {
 				{
 					id: '9101',
 					name: 'CI // Build & Tests',
+					title: pick(
+						'fix(relay): corriger le dépassement de tampon sur trame tronquée',
+						'fix(relay): fix buffer overrun on truncated frame'
+					),
 					branch: 'main',
 					isMain: true,
 					status: 'fail',
@@ -2573,6 +2577,10 @@ function buildDemoGit(pick) {
 				{
 					id: '9102',
 					name: 'CI // Build & Tests',
+					title: pick(
+						'Pool de connexions WebSocket persistant',
+						'Persistent WebSocket connection pool'
+					),
 					branch: 'feat/ws-pool',
 					isMain: false,
 					status: 'ok',
@@ -2584,6 +2592,10 @@ function buildDemoGit(pick) {
 				{
 					id: '9103',
 					name: 'Lint & Audit',
+					title: pick(
+						'Chiffrement ChaCha20 pour les flux UDP',
+						'ChaCha20 encryption for UDP streams'
+					),
 					branch: 'feat/chacha20',
 					isMain: false,
 					status: 'fail',
@@ -2595,6 +2607,7 @@ function buildDemoGit(pick) {
 				{
 					id: '9104',
 					name: 'Release Docker',
+					title: pick('chore(release): v2.4.1', 'chore(release): v2.4.1'),
 					branch: 'main',
 					isMain: true,
 					status: 'ok',

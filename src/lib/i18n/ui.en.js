@@ -3908,6 +3908,13 @@ export const UI_EN = {
 		'GitHub rate limit reached: automatic retry after quota reset.',
 	'Sans jeton : 60 req/h sur api.github.com, rythme ralenti.':
 		'No token: 60 req/h on api.github.com, slower polling.',
+	'Sans jeton : relevé toutes les {n} min': 'No token: polled every {n} min',
+	'Sans jeton : relevé toutes les heures': 'No token: polled every hour',
+	'Sans jeton : relevé toutes les {n} h': 'No token: polled every {n} h',
+	'Sans jeton : relevé toutes les {h} h {m}': 'No token: polled every {h} h {m}',
+	'pré-version': 'pre-release',
+	'ACTIONS EN COURS': 'ACTIONS RUNNING',
+	ANNULÉ: 'CANCELLED',
 	'Données en cache (GitHub temporairement injoignable).':
 		'Cached data (GitHub temporarily unreachable).',
 	'Sans jeton : budget local atteint (< 50 req/h), reprise au prochain créneau.':

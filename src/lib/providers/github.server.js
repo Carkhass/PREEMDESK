@@ -20,12 +20,32 @@ const ANON_MAX_PER_HOUR = 48;
 
 const TTL_AUTH = {
 	dynamic: 5 * 60_000, // commits, actions/runs (main + récents), pulls : 5 min (ETag 304 gratuit)
-	meta: 15 * 60_000, // repo, releases/latest : 15 min
+	meta: 15 * 60_000, // repo, releases?per_page=10 : 15 min
 	prDetail: 15 * 60_000, // pulls/{n}, actions/runs?head_sha= (dépôt regardé seul) : 15 min
 	traffic: 15 * 60_000, // views, clones, referrers, paths (dépôt regardé seul) : 15 min
 	activity: 60 * 60_000, // stats/commit_activity (dépôt regardé seul) : 1 h
 	pending: 2 * 60_000 // HTTP 202 (calcul des stats en cours) : réessai doux après 2 min
 };
+
+/**
+ * Libellé du pied de carte sans jeton : rythme réel calculé depuis `anonTtlsFor` (jamais la limite GitHub).
+ * @param {number} dynamicMs
+ */
+export function anonNoteFor(dynamicMs) {
+	const mins = Math.max(1, Math.round(dynamicMs / 60_000));
+	if (mins < 60) {
+		return t('Sans jeton : relevé toutes les {n} min', { n: mins });
+	}
+	if (mins % 60 === 0) {
+		const hours = mins / 60;
+		return hours === 1
+			? t('Sans jeton : relevé toutes les heures')
+			: t('Sans jeton : relevé toutes les {n} h', { n: hours });
+	}
+	const h = Math.floor(mins / 60);
+	const m = String(mins % 60).padStart(2, '0');
+	return t('Sans jeton : relevé toutes les {h} h {m}', { h, m });
+}
 
 /**
  * Calcule des TTL adaptés au nombre de dépôts sans jeton pour rester strictement sous 50 req/h,
@@ -680,7 +700,9 @@ export function createGitHub(config, options = {}) {
 			cachedGet(`${prefix}/pulls?state=open&per_page=30`, ttls.dynamic, {
 				cacheErrors: new Set(['not_found', 'forbidden'])
 			}),
-			cachedGet(`${prefix}/releases/latest`, ttls.meta, { cacheErrors: new Set(['not_found']) })
+			cachedGet(`${prefix}/releases?per_page=10`, ttls.meta, {
+				cacheErrors: new Set(['not_found'])
+			})
 		]);
 		const anyStale = Boolean(
 			metaRes.stale ||
@@ -1009,7 +1031,7 @@ export function createGitHub(config, options = {}) {
 					: !hasToken && anonBudgetHit
 						? t('Sans jeton : budget local atteint (< 50 req/h), reprise au prochain créneau.')
 						: !hasToken
-							? t('Sans jeton : 60 req/h sur api.github.com, rythme ralenti.')
+							? anonNoteFor(ttls.dynamic)
 							: null;
 
 		return {

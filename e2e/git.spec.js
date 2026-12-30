@@ -549,12 +549,12 @@ test.beforeAll(async () => {
 		}
 		res.setHeader('content-type', 'application/json');
 		if (rest === '') return res.end(JSON.stringify(entry.meta));
-		if (rest === '/releases/latest') {
+		if (rest.startsWith('/releases')) {
 			if (!entry.release) {
-				res.writeHead(404);
-				return res.end(JSON.stringify({ message: 'Not Found' }));
+				return res.end('[]');
 			}
-			return res.end(JSON.stringify(entry.release));
+			const list = Array.isArray(entry.release) ? entry.release : [entry.release];
+			return res.end(JSON.stringify(list));
 		}
 		if (rest.startsWith('/actions/runs?head_sha=')) {
 			const isFail = rest.includes('9b20d11');

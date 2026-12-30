@@ -261,3 +261,22 @@ test('point 15 : cible tactile >= 44 px pour .small-more-btn et planSmallRows en
 		`au doigt, la hauteur réelle (${minTouchHeight} px) ne doit pas dépasser 340 px`
 	);
 });
+
+test('lot 4 — point 4 : action en cours = point cyan animé seulement si animations permises, jamais vert', () => {
+	const src = readFileSync('src/lib/widgets/git/Component.svelte', 'utf8');
+	assert.match(
+		src,
+		/:global\(\.cw-dot\[data-state='running'\]\)\s*\{\s*--dot:\s*var\(--sec\);/,
+		'le point en cours doit utiliser la couleur cyan var(--sec)'
+	);
+	assert.match(
+		src,
+		/@media\s*\(prefers-reduced-motion:\s*no-preference\)[\s\S]*?\.cw-dot\[data-state='running'\][\s\S]*?animation:\s*cw-pulse/,
+		'le battement du point en cours ne doit tourner que si prefers-reduced-motion: no-preference'
+	);
+	// Aucun endroit ne doit associer running à data-state='ok'
+	assert.match(src, /repo\.mainCi === 'running'\s*\?\s*'running'/);
+	assert.match(src, /isRunning\s*\?\s*'running'/);
+	assert.match(src, /c\.ci === 'running'\s*\?\s*'running'/);
+	assert.match(src, /pr\.checks === 'pending'/);
+});

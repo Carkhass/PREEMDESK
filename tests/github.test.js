@@ -8,12 +8,15 @@ import {
 	gitAlerts,
 	mainBranchCi,
 	mapGitHubActivity,
+	mapGitHubRepo,
 	mapGitHubRuns,
 	normalizeRepos,
+	pickGitHubRelease,
 	safeGitHubHref,
 	screenGitData
 } from '#lib/providers/git.js';
-import { createGitHub } from '#lib/providers/github.server.js';
+import { anonNoteFor, anonTtlsFor, createGitHub } from '#lib/providers/github.server.js';
+import { setLocale } from '#lib/i18n/t.js';
 import { screenWidget } from '#lib/zones.server.js';
 import { emptyLog, logAlerts } from '#lib/history/alert-log.js';
 import { buildAlerts } from '#lib/providers/alerts.js';
@@ -155,15 +158,22 @@ test('github : lecture complète, ETag 304, détail sur dépôt regardé seul, s
 				JSON.stringify({ default_branch: 'main', stargazers_count: 5, open_issues_count: 1 })
 			);
 		}
-		if (url.endsWith('/releases/latest')) {
+		if (url.includes('/releases?')) {
 			if (url.includes('nova/holo-relay')) {
 				res.writeHead(200, { 'content-type': 'application/json' });
 				return res.end(
-					JSON.stringify({ tag_name: 'v2.4.1', published_at: '2026-12-20T10:00:00Z' })
+					JSON.stringify([
+						{
+							tag_name: 'v2.4.1',
+							draft: false,
+							prerelease: false,
+							published_at: '2026-12-20T10:00:00Z'
+						}
+					])
 				);
 			}
-			res.writeHead(404, { 'content-type': 'application/json' });
-			return res.end(JSON.stringify({ message: 'Not Found' }));
+			res.writeHead(200, { 'content-type': 'application/json' });
+			return res.end('[]');
 		}
 		if (url.includes('/commits?sha=main')) {
 			res.writeHead(200, { 'content-type': 'application/json' });
@@ -462,7 +472,7 @@ test('github : redirection refusée, limites Retry-After / x-ratelimit-reset, 20
 				})
 			);
 		}
-		if (url === '/repos/partial/repo/releases/latest') {
+		if (url.startsWith('/repos/partial/repo/releases')) {
 			res.writeHead(404);
 			return res.end('{}');
 		}
@@ -569,7 +579,7 @@ test('github : sans jeton, trafic ignoré sans appel réseau et rythme ralenti',
 		const anon = createGitHub({ repos: ['nova/holo-relay'] }, { baseUrl: srv.url, now: () => now });
 		const data = await anon.read();
 		assert.equal(data.authenticated, false);
-		assert.ok(data.note && data.note.includes('60'));
+		assert.equal(data.note, 'Sans jeton : relevé toutes les 15 min');
 		assert.equal(data.repos[0].traffic?.status, 'forbidden');
 		assert.equal(data.repos[0].traffic?.noToken, true);
 		assert.ok(!hits.some((u) => u.includes('/traffic/')));
@@ -801,7 +811,7 @@ test('point 1 : erreur passagère conserve la dernière bonne valeur (stale) san
 			);
 		}
 		res.writeHead(200, { 'content-type': 'application/json' });
-		res.end(url.includes('/releases/latest') ? '{}' : '[]');
+		res.end(url.includes('/actions/runs') ? '{"workflow_runs":[]}' : '[]');
 	});
 
 	try {
@@ -1549,4 +1559,235 @@ test('point 14 : workflow encore en cours sur le commit B garde son échec du co
 		'ok',
 		'un workflow supprimé absent du commit récent B ne compte pas'
 	);
+});
+
+test('lot 4 — point 1 : /releases?per_page=10 (stable + pré-version, pré-versions seules, brouillon seul, liste vide)', async () => {
+	// 1. Stable + pré-version plus récente -> retient la stable (prerelease: false)
+	const stableAndPre = pickGitHubRelease(
+		[
+			{
+				tag_name: 'v2.5.0-rc.1',
+				draft: false,
+				prerelease: true,
+				published_at: '2026-12-28T10:00:00Z'
+			},
+			{
+				tag_name: 'v2.4.1',
+				draft: false,
+				prerelease: false,
+				published_at: '2026-12-20T10:00:00Z'
+			}
+		],
+		'nova',
+		'holo-relay'
+	);
+	assert.equal(stableAndPre?.tag, 'v2.4.1');
+	assert.equal(stableAndPre?.prerelease, false);
+
+	// 2. Pré-versions seules -> retient la plus récente avec prerelease: true
+	const preOnly = pickGitHubRelease(
+		[
+			{
+				tag_name: 'v0.9.0-beta.1',
+				draft: false,
+				prerelease: true,
+				published_at: '2026-12-10T10:00:00Z'
+			},
+			{
+				tag_name: 'v0.9.0-beta.2',
+				draft: false,
+				prerelease: true,
+				published_at: '2026-12-25T10:00:00Z'
+			},
+			{
+				tag_name: 'v0.9.0-draft',
+				draft: true,
+				prerelease: false,
+				published_at: '2026-12-29T10:00:00Z'
+			}
+		],
+		'nova',
+		'holo-relay'
+	);
+	assert.equal(preOnly?.tag, 'v0.9.0-beta.2');
+	assert.equal(preOnly?.prerelease, true);
+
+	// 3. Brouillon seul -> null (jamais montré, ni dedans ni dehors)
+	const draftOnly = pickGitHubRelease(
+		[
+			{
+				tag_name: 'v3.0.0-secret',
+				draft: true,
+				prerelease: false,
+				published_at: '2026-12-29T10:00:00Z'
+			}
+		],
+		'nova',
+		'holo-relay'
+	);
+	assert.equal(draftOnly, null);
+
+	// 4. Liste vide -> null
+	assert.equal(pickGitHubRelease([], 'nova', 'holo-relay'), null);
+
+	// 5. Intégration serveur : un seul appel /releases?per_page=10 (jamais /releases/latest), brouillon jamais exposé dehors
+	/** @type {string[]} */
+	const paths = [];
+	const srv = await startFakeGitHub((req, res) => {
+		const url = req.url ?? '/';
+		paths.push(url);
+		res.setHeader('content-type', 'application/json');
+		if (url === '/repos/nova/pre-app') {
+			return res.end(
+				JSON.stringify({
+					private: false,
+					default_branch: 'main',
+					stargazers_count: 14,
+					open_issues_count: 0
+				})
+			);
+		}
+		if (url === '/repos/nova/pre-app/releases?per_page=10') {
+			return res.end(
+				JSON.stringify([
+					{
+						tag_name: 'v1.0.0-draft-internal',
+						draft: true,
+						prerelease: false,
+						published_at: '2026-12-30T10:00:00Z'
+					},
+					{
+						tag_name: 'v0.4.0-rc.2',
+						draft: false,
+						prerelease: true,
+						published_at: '2026-12-27T10:00:00Z'
+					}
+				])
+			);
+		}
+		res.end(url.includes('/actions/runs') ? '{"workflow_runs":[]}' : '[]');
+	});
+	try {
+		const client = createGitHub({ repos: ['nova/pre-app'] }, { baseUrl: srv.url });
+		const data = await client.read();
+		assert.equal(paths.filter((u) => u.includes('/releases')).length, 1);
+		assert.ok(paths.includes('/repos/nova/pre-app/releases?per_page=10'));
+		assert.ok(!paths.some((u) => u.includes('/releases/latest')));
+		assert.equal(data.repos[0].release?.tag, 'v0.4.0-rc.2');
+		assert.equal(data.repos[0].release?.prerelease, true);
+		const outside = screenGitData(data);
+		assert.ok(!JSON.stringify(outside).includes('draft-internal'));
+		assert.equal(outside?.repos[0].release?.tag, 'v0.4.0-rc.2');
+		assert.equal(outside?.repos[0].release?.prerelease, true);
+	} finally {
+		await srv.close();
+	}
+});
+
+test('lot 4 — point 2 : actions identiques montrent display_title nettoyé ou repli sur le commit connu par sha', () => {
+	const repo = mapGitHubRepo({
+		slug: 'nova/img-app',
+		meta: { private: false, default_branch: 'main', stargazers_count: 5, open_issues_count: 0 },
+		mainRuns: {
+			workflow_runs: [
+				{
+					id: 101,
+					workflow_id: 7,
+					name: 'Image Docker',
+					display_title: 'feat(img):\u0007 ajouter support arm64\navec détails',
+					event: 'push',
+					head_branch: 'main',
+					head_repository: { full_name: 'nova/img-app' },
+					head_sha: '1111111000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					updated_at: '2026-12-30T10:00:00Z'
+				},
+				{
+					id: 102,
+					workflow_id: 7,
+					name: 'Image Docker',
+					// display_title absent -> doit reprendre le message du commit connu par sha
+					event: 'push',
+					head_branch: 'main',
+					head_repository: { full_name: 'nova/img-app' },
+					head_sha: '2222222000000000000000000000000000000000',
+					status: 'in_progress',
+					conclusion: null,
+					updated_at: '2026-12-30T09:50:00Z'
+				},
+				{
+					id: 103,
+					workflow_id: 7,
+					name: 'Image Docker',
+					// display_title répète exactement le nom du workflow -> repli sur le commit connu par sha
+					display_title: 'Image Docker',
+					event: 'push',
+					head_branch: 'main',
+					head_repository: { full_name: 'nova/img-app' },
+					head_sha: '3333333000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					updated_at: '2026-12-30T09:40:00Z'
+				}
+			]
+		},
+		commits: [
+			{
+				sha: '2222222000000000000000000000000000000000',
+				commit: {
+					message: 'fix(cache): nettoyer les couches périmées\ncorps',
+					author: { date: '2026-12-30T09:50:00Z' }
+				},
+				author: { login: 'dev' }
+			},
+			{
+				sha: '3333333000000000000000000000000000000000',
+				commit: {
+					message: 'chore(base): passer sur node 22 alpine',
+					author: { date: '2026-12-30T09:40:00Z' }
+				},
+				author: { login: 'dev' }
+			}
+		]
+	});
+
+	assert.equal(repo.runs.length, 3);
+	assert.equal(repo.runs[0].name, 'Image Docker');
+	assert.ok(
+		!/[\u0000-\u001f\u007f]/.test(repo.runs[0].title ?? ''),
+		'caractères de contrôle retirés'
+	);
+	assert.match(repo.runs[0].title ?? '', /^feat\(img\):\s+ajouter support arm64 avec détails$/);
+	assert.equal(repo.runs[0].sha, '1111111');
+	assert.equal(repo.runs[1].title, 'fix(cache): nettoyer les couches périmées');
+	assert.equal(repo.runs[1].status, 'running');
+	assert.equal(repo.runs[2].title, 'chore(base): passer sur node 22 alpine');
+});
+
+test('lot 4 — point 3 : pied de carte sans jeton dit le rythme réel (FR + EN) et reste nul hors LAN', () => {
+	try {
+		setLocale('fr-FR');
+		assert.equal(anonNoteFor(anonTtlsFor(1).dynamic), 'Sans jeton : relevé toutes les 15 min');
+		assert.equal(anonNoteFor(anonTtlsFor(4).dynamic), 'Sans jeton : relevé toutes les 30 min');
+		assert.equal(anonNoteFor(anonTtlsFor(8).dynamic), 'Sans jeton : relevé toutes les 1 h 05');
+		assert.equal(anonNoteFor(anonTtlsFor(20).dynamic), 'Sans jeton : relevé toutes les 3 h 15');
+
+		setLocale('en-GB');
+		assert.equal(anonNoteFor(anonTtlsFor(1).dynamic), 'No token: polled every 15 min');
+		assert.equal(anonNoteFor(anonTtlsFor(4).dynamic), 'No token: polled every 30 min');
+		assert.equal(anonNoteFor(anonTtlsFor(8).dynamic), 'No token: polled every 1 h 05');
+		assert.equal(anonNoteFor(anonTtlsFor(20).dynamic), 'No token: polled every 3 h 15');
+	} finally {
+		setLocale('fr-FR');
+	}
+	const out = screenGitData({
+		source: 'github',
+		provider: 'github',
+		authenticated: false,
+		note: 'Sans jeton : relevé toutes les 15 min',
+		repos: [],
+		summary: { total: 0, failCount: 0, reviewCount: 0, conflictCount: 0 }
+	});
+	assert.equal(out?.note, null);
 });

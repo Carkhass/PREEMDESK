@@ -290,7 +290,13 @@
 
 	/** @param {import('#lib/providers/git.js').GitRepo} repo */
 	const dotState = (repo) =>
-		repo.mainCi === 'fail' ? 'off' : repo.mainCi === 'none' || repo.quiet ? 'quiet' : 'ok';
+		repo.mainCi === 'fail'
+			? 'off'
+			: repo.mainCi === 'running'
+				? 'running'
+				: repo.mainCi === 'none' || repo.quiet
+					? 'quiet'
+					: 'ok';
 
 	/** @param {import('#lib/providers/git.js').GitRepo} repo */
 	const tabMark = (repo) =>
@@ -300,9 +306,11 @@
 				? { cls: 'warn', ch: '▲' }
 				: repo.reviewCount > 0
 					? { cls: 'review', ch: '◆' }
-					: repo.mainCi === 'none' || repo.quiet
-						? { cls: 'quiet', ch: '○' }
-						: { cls: 'ok', ch: '●' };
+					: repo.mainCi === 'running'
+						? { cls: 'review', ch: '●' }
+						: repo.mainCi === 'none' || repo.quiet
+							? { cls: 'quiet', ch: '○' }
+							: { cls: 'ok', ch: '●' };
 
 	/** @param {string | null | undefined} href */
 	const safeLink = (href) => safeGitHubHref(href ?? '');
@@ -378,7 +386,11 @@
 					{#if activeRepo.mainCi === 'fail'}
 						<span class="bad">× {t('MAIN EN ÉCHEC')}</span>
 					{:else if activeRepo.mainCi === 'running'}
-						<span class="act">● {t('MAIN EN COURS')}</span>
+						<span class="act aside-running">
+							<span class="cw-dot" data-state="running" style="--dot-size:8px" aria-hidden="true"
+							></span>
+							{t('MAIN EN COURS')}
+						</span>
 					{:else if activeRepo.mainCi === 'none'}
 						<span class="muted">○ {t('SANS ACTIONS')}</span>
 					{:else if activeRepo.quiet}
@@ -438,6 +450,16 @@
 								<span class="small-pills">
 									{#if r.mainCi === 'fail'}
 										<span class="st-badge fail">× {t('ÉCHEC')}</span>
+									{:else if r.mainCi === 'running'}
+										<span class="st-badge review"
+											><span
+												class="cw-dot"
+												data-state="running"
+												style="--dot-size:7px"
+												aria-hidden="true"
+											></span>
+											{t('EN COURS')}</span
+										>
 									{:else if r.conflictCount > 0}
 										<span class="st-badge warn">▲ {r.conflictCount}</span>
 									{:else if r.reviewCount > 0}
@@ -479,7 +501,15 @@
 										{:else if r.mainCi === 'fail'}
 											<span class="st-badge fail">× {t('MAIN ÉCHEC')}</span>
 										{:else if r.mainCi === 'running'}
-											<span class="st-badge review">● {t('EN COURS')}</span>
+											<span class="st-badge review"
+												><span
+													class="cw-dot"
+													data-state="running"
+													style="--dot-size:7px"
+													aria-hidden="true"
+												></span>
+												{t('EN COURS')}</span
+											>
 										{:else if r.mainCi === 'none'}
 											<span class="st-badge muted">○ {t('SANS CI')}</span>
 										{:else if r.quiet}
@@ -577,6 +607,16 @@
 											{/if}
 											{#if hr.mainCi === 'fail'}
 												<span class="st-badge fail">× {t('ÉCHEC')}</span>
+											{:else if hr.mainCi === 'running'}
+												<span class="st-badge review"
+													><span
+														class="cw-dot"
+														data-state="running"
+														style="--dot-size:7px"
+														aria-hidden="true"
+													></span>
+													{t('EN COURS')}</span
+												>
 											{/if}
 											{#if hr.conflictCount > 0}
 												<span class="st-badge warn">▲ {hr.conflictCount}</span>
@@ -625,9 +665,9 @@
 					</div>
 					<span class="narrow-facts font-mono">
 						{#if activeRepo.release}
-							<strong class="rel-val">{activeRepo.release.tag}</strong><span aria-hidden="true"
-								>·</span
-							>
+							<strong class="rel-val">{activeRepo.release.tag}</strong
+							>{#if activeRepo.release.prerelease}<span class="pre-badge">{t('pré-version')}</span
+								>{/if}<span aria-hidden="true">·</span>
 						{/if}
 						{#if activeRepo.openIssues !== null}
 							<span>{t('{n} issues', { n: fmtInt(activeRepo.openIssues) })}</span><span
@@ -661,17 +701,30 @@
 									<span
 										class="commit-status"
 										class:st-fail={c.ci === 'fail'}
+										class:st-running={c.ci === 'running'}
 										class:st-ok={c.ci === 'ok'}
-										class:st-muted={c.ci !== 'fail' && c.ci !== 'ok'}
+										class:st-muted={c.ci !== 'fail' && c.ci !== 'running' && c.ci !== 'ok'}
 									>
 										<span
 											class="cw-dot"
-											data-state={c.ci === 'fail' ? 'off' : c.ci === 'ok' ? 'ok' : 'quiet'}
+											data-state={c.ci === 'fail'
+												? 'off'
+												: c.ci === 'running'
+													? 'running'
+													: c.ci === 'ok'
+														? 'ok'
+														: 'quiet'}
 											style="--dot-size:8px"
 											aria-hidden="true"
 										></span>
 										<span
-											>{c.ci === 'fail' ? t('ÉCHEC') : c.ci === 'ok' ? t('OK') : t('SANS CI')}</span
+											>{c.ci === 'fail'
+												? t('ÉCHEC')
+												: c.ci === 'running'
+													? t('EN COURS')
+													: c.ci === 'ok'
+														? t('OK')
+														: t('SANS CI')}</span
 										>
 									</span>
 									{#if cLink}
@@ -727,18 +780,26 @@
 									{#each sortedRuns as run (run.id)}
 										{@const isMainFail = run.isMain && run.status === 'fail'}
 										{@const isBranchFail = !run.isMain && run.status === 'fail'}
+										{@const isRunning = run.status === 'running'}
 										{@const rLink = safeLink(run.href)}
+										{@const runDot = isMainFail
+											? 'off'
+											: isBranchFail
+												? 'warn'
+												: isRunning
+													? 'running'
+													: run.status === 'ok'
+														? 'ok'
+														: 'quiet'}
+										{@const showTitle = Boolean(run.title && run.title !== run.name)}
 										<li
 											class="run-row"
 											class:main-fail={isMainFail}
 											class:branch-fail={isBranchFail}
+											class:is-running={isRunning}
 											data-search
 										>
-											<span
-												class="cw-dot"
-												data-state={isMainFail ? 'off' : isBranchFail ? 'warn' : 'ok'}
-												aria-hidden="true"
-											></span>
+											<span class="cw-dot" data-state={runDot} aria-hidden="true"></span>
 											<div class="run-info">
 												<div class="run-top">
 													{#if rLink}
@@ -756,14 +817,35 @@
 														<span class="st-badge fail">× {t('ÉCHEC')}</span>
 													{:else if isBranchFail}
 														<span class="st-badge warn">▲ {t('ÉCHEC')}</span>
-													{:else if run.status === 'running'}
-														<span class="st-badge review">● {t('EN COURS')}</span>
-													{:else}
+													{:else if isRunning}
+														<span class="st-badge review"
+															><span
+																class="cw-dot"
+																data-state="running"
+																style="--dot-size:7px"
+																aria-hidden="true"
+															></span>
+															{t('EN COURS')}</span
+														>
+													{:else if run.status === 'ok'}
 														<span class="st-badge ok">● {t('OK')}</span>
+													{:else if run.status === 'cancelled'}
+														<span class="st-badge muted">○ {t('ANNULÉ')}</span>
+													{:else}
+														<span class="st-badge muted">○ —</span>
 													{/if}
 												</div>
-												{#if run.sha}
-													<span class="run-sub">{t('commit {sha}', { sha: run.sha })}</span>
+												{#if showTitle || run.sha}
+													<div class="run-sub-line">
+														{#if showTitle}
+															<span class="run-title">{run.title}</span>
+														{/if}
+														{#if run.sha}
+															<span class="run-sub"
+																>{showTitle ? run.sha : t('commit {sha}', { sha: run.sha })}</span
+															>
+														{/if}
+													</div>
 												{/if}
 											</div>
 											<div class="run-right">
@@ -834,6 +916,17 @@
 													{/if}
 													{#if pr.checks === 'fail'}
 														<span class="st-badge fail">× {t('ACTIONS ÉCHOUÉES')}</span>
+													{/if}
+													{#if pr.checks === 'pending' && !pr.draft}
+														<span class="st-badge review"
+															><span
+																class="cw-dot"
+																data-state="running"
+																style="--dot-size:7px"
+																aria-hidden="true"
+															></span>
+															{t('ACTIONS EN COURS')}</span
+														>
 													{/if}
 													{#if pr.reviewRequested}
 														<span class="st-badge review">◆ {t('À RELIRE')}</span>
@@ -908,6 +1001,9 @@
 												>
 											{:else}
 												<strong class="rel-val">{activeRepo.release.tag}</strong>
+											{/if}
+											{#if activeRepo.release.prerelease}
+												<span class="pre-badge">{t('pré-version')}</span>
 											{/if}
 											{#if activeRepo.release.publishedAt}
 												<span
@@ -987,6 +1083,14 @@
 	.git-host :global(.cw-dot[data-state='ok']) {
 		--dot: var(--color-green);
 	}
+	.git-host :global(.cw-dot[data-state='running']) {
+		--dot: var(--sec);
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.git-host :global(.cw-dot[data-state='running']) {
+			animation: cw-pulse 1.8s ease-in-out infinite;
+		}
+	}
 	.git-host :global(.cw-dot[data-state='quiet']) {
 		--dot: var(--color-label);
 		background: transparent;
@@ -1021,6 +1125,24 @@
 	.git-aside .act {
 		color: var(--sec);
 		font-weight: 700;
+	}
+	.aside-running {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+	}
+	.pre-badge {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.04rem 0.32rem;
+		border: 1px solid color-mix(in srgb, var(--acc) 55%, transparent);
+		background: color-mix(in srgb, var(--acc) 10%, #000);
+		color: var(--acc);
+		font-family: var(--font-mono);
+		font-size: 0.64rem;
+		font-weight: 600;
+		letter-spacing: 0.03em;
+		white-space: nowrap;
 	}
 	.git-aside .good {
 		color: var(--color-green);
@@ -1493,6 +1615,10 @@
 		border-left: 2px solid var(--color-warn);
 		background: color-mix(in srgb, var(--color-warn) 5%, #000);
 	}
+	.run-row.is-running {
+		border-left: 2px solid var(--sec);
+		background: color-mix(in srgb, var(--sec) 5%, #000);
+	}
 	.run-info {
 		display: flex;
 		flex-direction: column;
@@ -1531,9 +1657,28 @@
 		background: color-mix(in srgb, var(--color-red) 25%, #000);
 		font-weight: 700;
 	}
+	.run-sub-line {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.15rem 0.45rem;
+		min-width: 0;
+	}
+	.run-title {
+		color: var(--color-ink);
+		font-family: var(--font-display);
+		font-size: 0.84rem;
+		font-weight: 500;
+		line-height: 1.25;
+		white-space: normal;
+		overflow-wrap: anywhere;
+		min-width: 0;
+	}
 	.run-sub {
 		color: var(--color-label);
 		font-size: 0.68rem;
+		white-space: nowrap;
+		flex: none;
 	}
 	.run-right {
 		display: flex;
@@ -1673,6 +1818,10 @@
 	}
 	.commit-status.st-fail {
 		color: var(--git-red-text);
+		font-weight: 700;
+	}
+	.commit-status.st-running {
+		color: var(--sec);
 		font-weight: 700;
 	}
 	.commit-status.st-ok {
