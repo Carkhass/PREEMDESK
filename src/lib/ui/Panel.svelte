@@ -57,6 +57,7 @@
 		 *   picker: import('./panel-context.js').SourcePicker | null,
 		 *   link: { href: string, name: string } | null,
 		 *   name?: string | null,
+		 *   severity?: import('#lib/sources/common.js').Severity | null,
 		 *   rhythm?: import('./panel-context.js').CardRhythm | null
 		 * } | undefined} */ (getContext(CARD_SOURCE));
 	/** Le rythme de la carte, dit au survol du titre : l'âge du relevé se lit au moment du survol. */
@@ -75,6 +76,7 @@
 	const link = $derived(sourcing?.link ?? null);
 	const ready = $derived(status !== 'down' && status !== 'loading' && hasData);
 	const down = $derived(status === 'down' || (status !== 'loading' && !hasData));
+	const mutedDown = $derived(down && sourcing?.severity === 'info');
 	/** La source du titre : celle des données, sinon, hors ligne, celle que la carte lit. */
 	const named = $derived(source ?? (down ? (sourcing?.name ?? undefined) : undefined));
 	/** Plusieurs sources réunies : leur nombre, le titre s'allongerait à chacune ; leurs noms au survol. */
@@ -194,7 +196,9 @@
 						class:linked={!!link}
 						class:views-wide-sr={ready && !!tagMenu}
 						style={down
-							? '--tag-bg:var(--color-red);--tag-ink:var(--color-red)'
+							? mutedDown
+								? '--tag-bg:var(--color-label);--tag-ink:var(--color-label)'
+								: '--tag-bg:var(--color-red);--tag-ink:var(--color-red)'
 							: tagColor
 								? `--tag-bg:${tagColor};--tag-ink:${tagColor}`
 								: undefined}
@@ -263,8 +267,13 @@
 		<p class="cw-label m-0 py-2">{t('Synchronisation…')}</p>
 	{:else}
 		<div class="flex items-center gap-2 py-2">
-			<span class="cw-dot" style="--dot:var(--color-red)"></span>
-			<p class="m-0 font-mono text-data text-bright">
+			<span class="cw-dot" style={mutedDown ? '--dot:var(--color-label)' : '--dot:var(--color-red)'}
+			></span>
+			<p
+				class="m-0 font-mono text-data"
+				class:text-bright={!mutedDown}
+				class:text-label={mutedDown}
+			>
 				{t('HORS LIGNE')} <span class="text-label">· {t('source indisponible')}</span>
 			</p>
 		</div>

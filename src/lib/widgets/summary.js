@@ -7,7 +7,7 @@
  * (`bars`). `idle` : une carte d'activité (lecture, demandes) sans rien en cours, que le dock ne montre pas.
  * @typedef {'ok' | 'warn' | 'down' | 'loading'} Level
  * @typedef {'use' | 'neutral' | 'good'} Tone
- * @typedef {{ ratio?: number, tone?: Tone, bars?: [string, number][], idle?: boolean }} Extra
+ * @typedef {{ ratio?: number, tone?: Tone, bars?: [string, number][], idle?: boolean, muted?: boolean }} Extra
  * @typedef {{ level: Level, text: string, short: string } & Extra} Summary
  */
 
@@ -149,8 +149,12 @@ const SAYS = {
 			...(d.services ?? []),
 			...(d.managers ?? []).flatMap((/** @type {any} */ m) => m.dots ?? [])
 		];
-		const down = services.filter((/** @type {any} */ s) => s.state === 'off').length;
-		const warn = services.filter((/** @type {any} */ s) => s.state === 'warn').length;
+		const down = services.filter(
+			(/** @type {any} */ s) => s.state === 'off' && s.severity !== 'info'
+		).length;
+		const warn = services.filter(
+			(/** @type {any} */ s) => s.state === 'warn' && s.severity !== 'info'
+		).length;
 		const up = services.filter((/** @type {any} */ s) => s.state === 'up').length;
 		return {
 			text: join(
@@ -614,13 +618,19 @@ const SAYS = {
 
 /**
  * @param {string} type
- * @param {{ data?: any, status?: string } | null | undefined} widget Ce que la carte reçoit.
+ * @param {{ data?: any, status?: string, severity?: import('#lib/sources/common.js').Severity } | null | undefined} widget Ce que la carte reçoit.
+ * @param {import('#lib/sources/common.js').Severity | null} [severity] Gravité de la source (`info` ne remonte pas en alerte dans le POULS).
  * @returns {Summary}
  */
-export function summaryOf(type, widget) {
+export function summaryOf(type, widget, severity) {
 	const status = widget?.status ?? 'loading';
+	const sev = severity ?? widget?.severity;
 	if (status === 'loading') return { level: 'loading', text: '', short: '' };
-	if (!widget?.data) return { level: 'down', text: t('hors ligne'), short: '—' };
+	if (!widget?.data) {
+		return sev === 'info'
+			? { level: 'ok', text: t('hors ligne'), short: '—', muted: true }
+			: { level: 'down', text: t('hors ligne'), short: '—' };
+	}
 	/** @type {{ text: string, short: string, level?: Level } & Extra} */
 	let said = { text: '', short: '' };
 	try {
@@ -630,10 +640,12 @@ export function summaryOf(type, widget) {
 	}
 	const rank = { ok: 0, loading: 0, warn: 1, down: 2 };
 	const from = /** @type {Level} */ (status === 'warn' || status === 'down' ? status : 'ok');
-	const level = said.level && rank[said.level] > rank[from] ? said.level : from;
+	const rawLevel = said.level && rank[said.level] > rank[from] ? said.level : from;
+	const level = sev === 'info' && (rawLevel === 'down' || rawLevel === 'warn') ? 'ok' : rawLevel;
 	const { ratio, tone, bars, idle } = said;
 	/** @type {Summary} */
 	const summary = { level, text: said.text ?? '', short: said.short ?? '' };
+	if (sev === 'info' && (rawLevel === 'down' || rawLevel === 'warn')) summary.muted = true;
 	// Les extras seulement s'ils disent quelque chose : un résumé sans jauge reste égal à lui-même.
 	if (ratio !== undefined) Object.assign(summary, { ratio, tone: tone ?? 'use' });
 	if (bars) summary.bars = bars;

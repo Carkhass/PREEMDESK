@@ -1329,4 +1329,43 @@ energy:
 		);
 		expect(cut).toEqual([]);
 	});
+
+	test('POULS : une galerie (gravité info) injoignable laisse le POULS NOMINAL, puis critical passe DÉGRADÉ', async ({
+		page
+	}) => {
+		// 1. Galerie Immich injoignable, gravité par défaut (`info`) -> POULS reste NOMINAL, carte Galerie grise
+		await configure(
+			page,
+			original
+				.replace(
+					'providers:\n',
+					'providers:\n  gallery: { from: immich, url: "http://127.0.0.1:36729", key: "fake-key" }\n'
+				)
+				.replace('widgets: []', 'widgets: [{ type: gallery, col: 1 }]')
+		);
+		await page.goto('/');
+		const poulsTab = page.getByRole('tab', { name: /POULS/i });
+		if (await poulsTab.count()) await poulsTab.first().click();
+		await expect(page.locator('.bio')).toBeVisible();
+		await expect(page.locator('.bio')).not.toHaveClass(/\bdown\b/);
+		await expect(page.locator('.bio')).not.toContainText(/Galerie/i);
+		await expect(page.locator('.bio')).toContainText(/NOMINAL/i);
+
+		// 2. Même galerie configurée explicitement en `severity: critical` -> POULS passe en DÉGRADÉ
+		await configure(
+			page,
+			original
+				.replace(
+					'providers:\n',
+					'providers:\n  gallery: { from: immich, url: "http://127.0.0.1:36729", key: "fake-key", severity: critical }\n'
+				)
+				.replace('widgets: []', 'widgets: [{ type: gallery, col: 1 }]')
+		);
+		await page.goto('/');
+		if (await poulsTab.count()) await poulsTab.first().click();
+		await expect(page.locator('.bio')).toBeVisible();
+		await expect(page.locator('.bio')).toHaveClass(/\bdown\b/);
+		await expect(page.locator('.bio')).toContainText(/DÉGRADÉ/i);
+		await expect(page.locator('.bio')).toContainText(/Galerie/i);
+	});
 });

@@ -154,7 +154,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'providers.*.href':
 		"Adresse qu'ouvre le titre de la carte de cette source, si elle diffère de celle qu'appelle le serveur (nom public, port de l'interface). Absente : url.",
 	'providers.*.severity':
-		'Gravité des alertes de cette source : critical (onglet ALERTE), warning (carte Alertes) ou info (journal). critique et alerte, les mots d’avant, restent acceptés.',
+		'Gravité des alertes de cette source : critical (onglet ALERTE), warning (carte Alertes) ou info (journal seul, sans faire passer le POULS ni les panneaux LCD en alerte ; défaut de gallery, facts et weather). critique et alerte, les mots d’avant, restent acceptés.',
 
 
 	zones:

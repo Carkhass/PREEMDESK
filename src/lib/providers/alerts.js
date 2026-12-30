@@ -102,9 +102,10 @@ export function severityChoices(providers) {
  * @returns {Severity}
  */
 export function severityOf(source, providers = {}) {
+	const kind = providers[source]?.kind ?? source;
 	return (
 		providers[source]?.severity ??
-		/** @type {Record<string, Severity>} */ (DEFAULT_SEVERITY)[source] ??
+		/** @type {Record<string, Severity>} */ (DEFAULT_SEVERITY)[kind] ??
 		'warning'
 	);
 }

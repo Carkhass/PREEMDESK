@@ -4,7 +4,7 @@
  * Une panne dont aucun parent n'est tombé est une racine : un incident, avec le chemin qui la porte et
  * tout ce qui dépend d'elle. Une panne sous une autre n'en fait pas un second : « une panne, une alerte ».
  * @typedef {'host' | 'guest' | 'container' | 'service' | 'mount'} LinkKind
- * @typedef {{ id: string, name: string, kind: LinkKind, parent?: string, parents?: string[], down?: boolean, reason?: string }} Link
+ * @typedef {{ id: string, name: string, kind: LinkKind, parent?: string, parents?: string[], down?: boolean, reason?: string, severity?: import('#lib/sources/common.js').Severity }} Link
  * @typedef {{ name: string, kind: LinkKind, down: boolean, container?: string }} Touched `container` : pour une tuile, le conteneur touché qui la porte, compté avec elle.
  * @typedef {{ root: { name: string, kind: LinkKind, reason?: string }, path: { name: string, kind: LinkKind }[], touched: Touched[] }} Incident
  */
@@ -103,7 +103,15 @@ export function impactChain(links) {
 	};
 	return (
 		links
-			.filter((link) => link.down && !hasDownAncestor(link))
+			.filter((link) => {
+				if (!link.down || hasDownAncestor(link)) return false;
+				// Une racine de gravité `info` seule ne crée pas d'incident ; elle reste affichée
+				// si elle entraîne la panne d'un maillon plus grave (`warning` ou `critical`).
+				if (link.severity === 'info') {
+					return descendants(link).some((child) => child.down && child.severity !== 'info');
+				}
+				return true;
+			})
 			.map((root) => ({
 				root: { name: root.name, kind: root.kind, ...(root.reason ? { reason: root.reason } : {}) },
 				path: primaryPath(root).map(({ name, kind }) => ({ name, kind })),

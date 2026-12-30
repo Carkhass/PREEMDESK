@@ -197,6 +197,7 @@
 	/** @param {any} tile @param {any} w */
 	function tileTone(tile, w) {
 		if (tile.type === 'clock') return criticalAlert ? 'down' : activeAlerts.length ? 'warn' : 'ok';
+		if (w?.severity === 'info') return 'ok';
 		if (w.status === 'down') return 'down';
 		if (w.status === 'warn') return 'warn';
 		const sum = summaryOf(tile.type, w);
@@ -331,7 +332,10 @@
 							<span class="inst-tag-txt">{tag}</span>
 						</span>
 						{#if w.status === 'down'}
-							<span class="inst-status down font-mono">{t('HORS LIGNE')}</span>
+							{@const mutedDown = /** @type {any} */ (w).severity === 'info'}
+							<span class="inst-status font-mono" class:down={!mutedDown} class:muted={mutedDown}
+								>{t('HORS LIGNE')}</span
+							>
 						{:else if w.status === 'loading'}
 							<span class="inst-status font-mono">…</span>
 						{/if}

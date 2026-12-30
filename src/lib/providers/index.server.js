@@ -8,6 +8,7 @@ import {
 	openAddress,
 	parseDataKey,
 	cardInstances,
+	cardSource,
 	providerInstances,
 	providersView,
 	typeOfKey,
@@ -33,6 +34,7 @@ import {
 	buildAlerts,
 	containersAlert,
 	createAlertTracker,
+	severityOf,
 	stuckTorrentsAlert,
 	tileOf
 } from './alerts.js';
@@ -3127,16 +3129,36 @@ export async function fetchGitWidget(
 }
 
 /**
+ * Gravité effective d'une carte : `'info'` uniquement si toutes les sources réelles qu'elle lit
+ * sont de gravité `info` (ex. `gallery`, `facts`, `weather` par défaut, ou réglées à `info`).
+ * @param {string} key
+ * @returns {import('#lib/sources/common.js').Severity | undefined}
+ */
+function widgetSeverity(key) {
+	const { type, sources: names } = parseDataKey(key);
+	const { config } = getConfig();
+	const providers = config.providers ?? {};
+	const instances = sources().instances;
+	const chosen = names.length ? names : [cardSource({ type }, instances)].filter(Boolean);
+	if (!chosen.length) return undefined;
+	return chosen.every((name) => name && severityOf(name, providers) === 'info')
+		? 'info'
+		: undefined;
+}
+
+/**
  * Données prêtes à afficher d'un widget, sans jamais de clé d'API. Une source en panne donne
  * un état `down` ; un widget sans source réelle reste sur les données factices.
  * @param {string} key Le type de la carte, suivi de ses sources si elle en choisit (`node@pve-garage`).
  * @param {Set<string>} [offline] Sources simulées en panne (`?offline=`).
  * @param {string} [range] Durée du graphique de trafic, ou dépôt GitHub validé.
  * @param {string} [zone] Zone de la visite (`lan` ou `outside`).
- * @returns {Promise<{ data: any, status: 'ok' | 'down', source: 'live' | 'mock', age?: number }>}
+ * @returns {Promise<{ data: any, status: 'ok' | 'down', source: 'live' | 'mock', age?: number, severity?: import('#lib/sources/common.js').Severity }>}
  */
 export async function fetchWidget(key, offline = new Set(), range, zone = 'lan') {
-	const result = await readWidget(key, offline, range, zone);
+	const raw = await readWidget(key, offline, range, zone);
+	const sev = widgetSeverity(key);
+	const result = sev ? { ...raw, severity: sev } : raw;
 	// La sourdine se lit à chaque fois, après le cache : posée ou expirée, elle compte tout de suite.
 	if (parseDataKey(key).type !== 'alerts' || !Array.isArray(result?.data?.alerts)) return result;
 	const mutes = currentMutes();

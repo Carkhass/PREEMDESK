@@ -2565,6 +2565,19 @@
 		);
 	}
 
+	/** Gravité effective d'une carte (pour ne pas passer en rouge une source `info` hors ligne). @param {import('#lib/widgets/layout.js').Slot} slot */
+	function severityOfSlot(slot) {
+		const w = widgetProps(slot.dataKey);
+		if (w?.severity) return w.severity;
+		const { sources } = parseDataKey(slot.dataKey);
+		const names = sources.length
+			? sources
+			: [cardSource({ type: slot.type }, data.edit.sources ?? [])].filter(Boolean);
+		if (!names.length) return null;
+		const byId = new Map((data.edit.providers ?? []).map((p) => [p.id, p.severity]));
+		return names.every((name) => name && byId.get(name) === 'info') ? 'info' : null;
+	}
+
 	/**
 	 * Le menu de source d'une carte du desk affiché : seulement hors du mode édition, dont le brouillon
 	 * s'écrit d'un bloc, et quand la carte a vraiment le choix.
@@ -2961,6 +2974,7 @@
 					picker={active ? pickerFor(slot) : null}
 					link={editing ? null : data.links[slot.dataKey]}
 					name={sourceNameOf(slot)}
+					severity={severityOfSlot(slot)}
 					rhythm={rhythmFor(slot, active)}
 					talk={assistantPanel.available && !editing && TALKABLE_CARDS.includes(slot.type)
 						? () => askAboutCard(slot)
@@ -3387,6 +3401,7 @@
 											onsee={seeIncidents}
 											{now}
 											instances={data.edit.sources ?? []}
+											providers={data.edit.providers ?? []}
 										/>
 									</div>
 								{:else if visited.includes(i)}

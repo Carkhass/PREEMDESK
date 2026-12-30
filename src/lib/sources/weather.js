@@ -1,6 +1,7 @@
 import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
 import { forecastUrl, geocodingUrl } from '#lib/providers/weather.js';
+import { Severity } from './common.js';
 
 const Coordinate = (/** @type {number} */ limit) =>
 	v.pipe(v.number(), v.minValue(-limit), v.maxValue(limit));
@@ -27,7 +28,8 @@ export default {
 			city: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(80))),
 			lat: v.optional(Coordinate(90)),
 			lon: v.optional(Coordinate(180)),
-			name: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(40)))
+			name: v.optional(v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(40))),
+			severity: Severity
 		}),
 		v.check(
 			(value) => !!value.city || (value.lat !== undefined && value.lon !== undefined),
@@ -47,5 +49,6 @@ export default {
 				? forecastUrl(Number(values.lat), Number(values.lon))
 				: geocodingUrl(String(values.city ?? ''))
 	}),
-	cards: ['weather']
+	cards: ['weather'],
+	severity: 'info'
 };

@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { summaryOf, SUMMARY_TYPES } from '#lib/widgets/summary.js';
 import { WIDGET_TYPES } from '#lib/widgets/types.js';
 import { fetchMockWidgets } from '#lib/providers/mock.js';
+import { SOURCES } from '#lib/sources/index.js';
+import { buildAlerts, severityOf } from '#lib/providers/alerts.js';
+import { impactChain } from '#lib/providers/impact.js';
+import * as v from 'valibot';
 
 test('résumé : chaque carte sait se résumer, sur les données de démo, sans NaN', () => {
 	// Les onglets ne sont pas une carte : leurs cartes se résument chacune.
@@ -62,4 +66,85 @@ test('résumé : l’état suit la source, et les données le relèvent', () => 
 		text: '',
 		short: ''
 	});
+});
+
+test('POULS : une source de confort (info) hors ligne reste silencieuse, critical/warning gardent leur effet', () => {
+	// 1. gallery, facts et weather ont `severity: 'info'` par défaut et acceptent `severity` dans leur schéma
+	for (const id of ['gallery', 'facts', 'weather']) {
+		const src = SOURCES.find((s) => s.id === id);
+		assert.equal(src?.severity, 'info', `${id} doit avoir severity: 'info' par défaut`);
+		assert.equal(severityOf(id, {}), 'info', `severityOf('${id}') === 'info'`);
+		assert.equal(
+			severityOf('custom', { custom: { kind: id } }),
+			'info',
+			`instance nommée de ${id} hérite de info`
+		);
+		const base = id === 'weather' ? { city: 'Lyon' } : {};
+		for (const sev of ['info', 'warning', 'critical']) {
+			assert.doesNotThrow(() => v.parse(src.schema, { ...base, severity: sev }), `${id} ${sev}`);
+		}
+	}
+
+	// 2. Galerie tombée en gravité `info` -> summaryOf reste 'ok' (NOMINAL), texte 'hors ligne', muted: true
+	const infoOff = summaryOf('gallery', { status: 'down', data: null }, 'info');
+	assert.equal(infoOff.level, 'ok');
+	assert.equal(infoOff.text, 'hors ligne');
+	assert.equal(infoOff.muted, true);
+	// Via widget.severity directement (ex. LcdPanel / API)
+	assert.equal(summaryOf('gallery', { status: 'down', data: null, severity: 'info' }).level, 'ok');
+
+	// 3. Galerie en `critical` -> DÉGRADÉ (`level: 'down'`) et alerte critique émise
+	assert.equal(summaryOf('gallery', { status: 'down', data: null }, 'critical').level, 'down');
+	assert.equal(summaryOf('gallery', { status: 'down', data: null }, 'warning').level, 'down');
+	const critAlerts = buildAlerts(
+		{ down: [{ id: 'gallery', name: 'Galerie d’images' }] },
+		{ providers: { gallery: { severity: 'critical' } } }
+	);
+	assert.equal(critAlerts.length, 1);
+	assert.equal(critAlerts[0].severity, 'critical');
+
+	// 4. Galerie (info) + service critique tombés -> seul le service critique est nommé dans alerts & services
+	const mixedAlerts = buildAlerts(
+		{
+			down: [{ id: 'gallery', name: 'Galerie d’images' }],
+			services: [{ name: 'Plex', state: 'off', meta: 'HTTP 502', severity: 'critical' }]
+		},
+		{ providers: { gallery: {} } }
+	);
+	assert.deepEqual(
+		mixedAlerts.map((a) => a.id),
+		['service:Plex']
+	);
+	const mixedServicesSummary = summaryOf('services', {
+		status: 'ok',
+		data: {
+			services: [
+				{ name: 'Galerie', state: 'off', severity: 'info' },
+				{ name: 'Plex', state: 'off', severity: 'critical' }
+			]
+		}
+	});
+	assert.equal(mixedServicesSummary.level, 'down');
+	assert.match(mixedServicesSummary.text, /1 en panne/);
+
+	// 5. impactChain : racine info seule ignorée, mais racine info qui entraîne un enfant critique reste affichée
+	const infoAlone = impactChain([
+		{ id: 'service:Galerie', name: 'Galerie', kind: 'service', down: true, severity: 'info' }
+	]);
+	assert.deepEqual(infoAlone, []);
+
+	const infoWithCriticalChild = impactChain([
+		{ id: 'container:proxy', name: 'proxy', kind: 'container', down: true, severity: 'info' },
+		{
+			id: 'service:Plex',
+			name: 'Plex',
+			kind: 'service',
+			parent: 'container:proxy',
+			down: true,
+			severity: 'critical'
+		}
+	]);
+	assert.equal(infoWithCriticalChild.length, 1);
+	assert.equal(infoWithCriticalChild[0].root.name, 'proxy');
+	assert.equal(infoWithCriticalChild[0].touched[0].name, 'Plex');
 });

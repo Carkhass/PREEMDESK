@@ -9,12 +9,21 @@
 	 *   picker: import('./panel-context.js').SourcePicker | null,
 	 *   link?: { href: string, name: string } | null,
 	 *   name?: string | null,
+	 *   severity?: import('#lib/sources/common.js').Severity | null,
 	 *   rhythm?: import('./panel-context.js').CardRhythm | null,
 	 *   talk?: (() => void) | null,
 	 *   children: import('svelte').Snippet
 	 * }}
 	 */
-	let { picker, link = null, name = null, rhythm = null, talk = null, children } = $props();
+	let {
+		picker,
+		link = null,
+		name = null,
+		severity = null,
+		rhythm = null,
+		talk = null,
+		children
+	} = $props();
 	setContext(CARD_SOURCE, {
 		get picker() {
 			return picker;
@@ -25,6 +34,9 @@
 		// La source que lit une carte à source unique : son titre la garde quand les données manquent.
 		get name() {
 			return name;
+		},
+		get severity() {
+			return severity;
 		},
 		get rhythm() {
 			return rhythm;

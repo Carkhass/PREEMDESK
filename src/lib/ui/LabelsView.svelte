@@ -56,7 +56,8 @@
 	 *   critical?: { id: string, title: string, meta?: string, href?: string, service?: string, seen?: boolean, since: number, fixed?: boolean }[],
 	 *   onsee?: (ids: string[]) => void,
 	 *   now?: number,
-	 *   instances?: { name: string, kind: string }[]
+	 *   instances?: { name: string, kind: string }[],
+	 *   providers?: { id: string, severity: import('#lib/sources/common.js').Severity }[]
 	 * }}
 	 * `critical` : les incidents critiques de la page (ceux de l'onglet ALERTE, absent de ce desk) ; `onsee` les
 	 * dit vus, ce qui arrête les effets de l'alerte. `instances` : les sources déclarées, pour nommer celle d'une
@@ -85,7 +86,8 @@
 		critical = [],
 		onsee,
 		now = Date.now(),
-		instances = []
+		instances = [],
+		providers = []
 	} = $props();
 	const uid = $props.id();
 
@@ -152,6 +154,31 @@
 			: summary;
 	}
 
+	/**
+	 * Gravité d'une carte : `'info'` si le widget la porte déjà ou si toutes ses sources ont la gravité `info`.
+	 * @param {import('#lib/widgets/layout.js').Slot} slot
+	 * @returns {import('#lib/sources/common.js').Severity | undefined}
+	 */
+	function severityOfSlot(slot) {
+		const w = propsOf(slot.dataKey);
+		if (w?.severity) return w.severity;
+		const { sources } = parseDataKey(slot.dataKey);
+		const names = sources.length
+			? sources
+			: [cardSource({ type: slot.type }, instances)].filter(Boolean);
+		if (!names.length) return undefined;
+		const byId = new Map(providers.map((p) => [p.id, p.severity]));
+		return names.every((name) => {
+			if (!name) return false;
+			if (byId.has(name)) return byId.get(name) === 'info';
+			const inst = instances.find((i) => i.name === name);
+			const src = SOURCES.find((s) => s.id === (inst?.kind ?? name));
+			return src?.severity === 'info';
+		})
+			? 'info'
+			: undefined;
+	}
+
 	const labels = $derived(
 		slots
 			.filter((slot) => WIDGETS[slot.type])
@@ -163,7 +190,7 @@
 					family: familyOf(slot),
 					category,
 					host: hostOfCard(slot, { instances, hosts, machines, category }),
-					summary: quiet(slot, summaryOf(slot.type, propsOf(slot.dataKey)))
+					summary: quiet(slot, summaryOf(slot.type, propsOf(slot.dataKey), severityOfSlot(slot)))
 				};
 			})
 			// Deux cartes du même titre (deux hyperviseurs) : chacune dit sa source.

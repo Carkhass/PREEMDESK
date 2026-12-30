@@ -155,7 +155,7 @@ export const DOCS_EN = {
 	'providers.*.href':
 		'URL opened when clicking the card title, if different from the server-side url (public hostname, UI port). Defaults to url.',
 	'providers.*.severity':
-		'Alert severity for this source: critical (ALERT tab), warning (Alerts card) or info (log). Legacy French values critique and alerte are still accepted.',
+		'Alert severity for this source: critical (ALERT tab), warning (Alerts card) or info (log only, does not turn PULSE or LCD panels into alerts; default for gallery, facts and weather). Legacy French values critique and alerte are still accepted.',
 
 	zones:
 		'Controls where a visit comes from. On the local network everything is allowed; from outside (Cloudflare or non-LAN IP), Preemdesk is display-only (no terminal, settings or writes). Unknown visits default to outside. Use ?zone=outside to preview and ?zone=lan to return.',

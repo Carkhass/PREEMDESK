@@ -5,6 +5,13 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **POULS : sources de confort (`info`) hors ligne sans fausse alerte rouge.**
+  - `gallery`, `facts` et `weather` ont désormais la gravité par défaut `info` (réglable dans l'onglet GRAVITÉ et
+    acceptée dans leur schéma YAML via `severity: info | warning | critical`).
+  - Une carte ou un service de gravité `info` hors ligne ne passe plus le POULS en `DÉGRADÉ` ni `FONCTIONNEL`, n'émet
+    ni ligne d'alerte, ni tiroir d'incident, ni tracé plat ni rouge sur les panneaux LCD ; sa propre carte continue
+    d'afficher « HORS LIGNE » en gris et le journal garde la trace. Une racine `info` qui entraîne un maillon plus grave
+    (`warning` ou `critical`) reste affichée, et `severity: critical | warning` garde son effet complet.
 - **Vue à plusieurs dépôts et mesure DOM réelle de la carte Git (lot 5 & correctif `rem`).**
   - Dès 2 dépôts visibles (en carte grande ou étroite), affichage d’une vue d’ensemble avant le détail : `AUTO` choisit
     **Tuiles** (2 à 6 dépôts) ou **Tableau** avec bandeau « À traiter » (7 dépôts et plus, comptage strictement limité
