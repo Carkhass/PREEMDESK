@@ -581,12 +581,18 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **GitHub (carte GIT).** Source `github` sur `api.github.com` avec la liste de tes dépôts (`propriétaire/nom`) et un
   jeton fin en lecture seule facultatif dans `.env` (`GITHUB_TOKEN`) : droits `Metadata`, `Contents`, `Actions` et
   `Pull requests` (plus `Administration : read` facultatif pour le trafic 14 jours ; sans lui, le trafic se masque
-  discrètement). La carte place le dépôt et son activité en haut à gauche, remplit chaque colonne selon la hauteur
-  disponible, affiche la dernière version stable (ou la dernière pré-version signalée « pré-version », jamais les
-  brouillons) ainsi que le titre du commit ou de la PR sur chaque action. Sans jeton (60 req/h), le relevé s'adapte
-  automatiquement pour rester sous 50 req/h et son rythme réel est indiqué en pied de carte (ex. toutes les 15 min pour
-  un dépôt). Depuis l'extérieur (`zone=outside`), les dépôts privés (ou de visibilité inconnue) n'existent pas et le
-  trafic ne part jamais.
+  discrètement). Dès 2 dépôts affichés, la carte grande ou étroite s'ouvre en vue d'ensemble (`AUTO` : **Tuiles** de 2
+  à 6 dépôts, **Tableau** avec bandeau « À traiter » à partir de 7 ; choix `AUTO / TUILES / TABLEAU / DÉTAIL` dans la
+  roue crantée, écrit dans `options.view`, avec blocs masquables propres à chaque vue). Cliquer ou valider au clavier sur
+  un dépôt ouvre son détail dans la même carte, avec le retour « ← TOUS LES DÉPÔTS » à l'endroit du clic (`Échap` ferme
+  et rend le focus au dépôt quitté). En détail, la carte place le dépôt et son activité en haut à gauche, mesure les
+  vraies hauteurs des lignes en `rem`, affiche la dernière version stable (ou la dernière pré-version signalée
+  « pré-version », jamais les brouillons) ainsi que le titre du commit ou de la PR sur chaque action. L'activité 12
+  semaines est étalée 1×/h sans rafale ; trafic, détail des PR (5 plus récentes) et actions par PR ne sont lus que pour
+  le dépôt ouvert. Sans jeton (60 req/h), le budget reste plafonné à 48 req/h activité comprise (l'activité cède la
+  place si le budget manque, jamais les commits ni l'état de `main`). Depuis l'extérieur (`zone=outside`), les dépôts
+  privés (ou de visibilité inconnue) n'existent pas, ne déclenchent aucune lecture supplémentaire et le trafic ne part
+  jamais.
 
 ### Sécurité et accès
 

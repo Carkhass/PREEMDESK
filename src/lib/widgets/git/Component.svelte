@@ -2,7 +2,7 @@
 	import { flushSync, getContext } from 'svelte';
 	import { marquee } from '#lib/fx/marquee.js';
 	import { t } from '#lib/i18n/t.js';
-	import { repoNeedsAction, safeGitHubHref } from '#lib/providers/git.js';
+	import { computeGitSummary, repoNeedsAction, safeGitHubHref } from '#lib/providers/git.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
@@ -72,37 +72,39 @@
 	const activeData = $derived.by(() => {
 		if (!data) return null;
 		if (!Object.keys(fetchedDetails).length) return data;
+		const mergedRepos = (data.repos ?? []).map((repo) => {
+			const extra = fetchedDetails[repo.id];
+			if (!extra) return repo;
+			const activity =
+				repo.activity?.status === 'unloaded' && extra.activity?.status !== 'unloaded'
+					? extra.activity
+					: repo.activity;
+			// Hors LAN, le trafic reste toujours null.
+			const traffic = data.outside
+				? null
+				: repo.traffic?.status === 'unloaded' && extra.traffic?.status !== 'unloaded'
+					? extra.traffic
+					: repo.traffic;
+			return {
+				...repo,
+				activity,
+				traffic,
+				runs: extra.runs.length > repo.runs.length ? extra.runs : repo.runs,
+				prs:
+					repo.prs.length === extra.prs.length &&
+					repo.prs.every((p) => !p.conflict && p.checks === 'none')
+						? extra.prs
+						: repo.prs,
+				conflictCount:
+					repo.conflictCount === 0 && extra.conflictCount > 0
+						? extra.conflictCount
+						: repo.conflictCount
+			};
+		});
 		return {
 			...data,
-			repos: (data.repos ?? []).map((repo) => {
-				const extra = fetchedDetails[repo.id];
-				if (!extra) return repo;
-				const activity =
-					repo.activity?.status === 'unloaded' && extra.activity?.status !== 'unloaded'
-						? extra.activity
-						: repo.activity;
-				// Hors LAN, le trafic reste toujours null.
-				const traffic = data.outside
-					? null
-					: repo.traffic?.status === 'unloaded' && extra.traffic?.status !== 'unloaded'
-						? extra.traffic
-						: repo.traffic;
-				return {
-					...repo,
-					activity,
-					traffic,
-					runs: extra.runs.length > repo.runs.length ? extra.runs : repo.runs,
-					prs:
-						repo.prs.length === extra.prs.length &&
-						repo.prs.every((p) => !p.conflict && p.checks === 'none')
-							? extra.prs
-							: repo.prs,
-					conflictCount:
-						repo.conflictCount === 0 && extra.conflictCount > 0
-							? extra.conflictCount
-							: repo.conflictCount
-				};
-			})
+			repos: mergedRepos,
+			summary: computeGitSummary(mergedRepos)
 		};
 	});
 
@@ -1501,11 +1503,11 @@
 				<p class="traffic-quiet-note m-0 font-mono">
 					{#if activeRepo.traffic?.noToken}
 						{t(
-							'Trafic 14 j masqué · exige un jeton avec le droit facultatif «\u00a0Administration\u00a0: read\u00a0».'
+							'Trafic 14 j masqué · exige un jeton avec le droit facultatif « Administration : read ».'
 						)}
 					{:else}
 						{t(
-							'Trafic 14 j masqué · droit facultatif «\u00a0Administration\u00a0: read\u00a0» absent sur ce dépôt.'
+							'Trafic 14 j masqué · droit facultatif « Administration : read » absent sur ce dépôt.'
 						)}
 					{/if}
 				</p>

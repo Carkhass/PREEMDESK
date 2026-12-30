@@ -274,11 +274,17 @@ Things Preemdesk does out of the box—or that are worth knowing about.
 - **GitHub (`GIT` card).** Add a `github` source (`api.github.com`) with your `owner/name` repository list and an
   optional read-only fine-grained PAT in `.env` (`GITHUB_TOKEN`): `Metadata`, `Contents`, `Actions`, and
   `Pull requests` permissions (plus optional “Administration: read” for 14-day traffic; without it, traffic hides
-  cleanly). The card puts the repository identity and commit activity first at the top-left, sizes lists dynamically to
-  the available column height, shows the latest stable release (or latest pre-release labelled “pre-release”, never
-  drafts) along with each workflow run’s commit/PR title. Without a token (60 req/h), polling scales automatically to
-  stay under 50 req/h and the actual cadence is shown in the footer (e.g. every 15 min for 1 repo). On outside visits
-  (`zone=outside`), private or unknown-visibility repositories never leave the server and traffic is always omitted.
+  cleanly). With 2 or more visible repositories, wide and narrow cards open on an overview first (`AUTO`: **Tiles** for
+  2–6 repos, **Table** with a “Needs attention” banner for 7+; switchable via `AUTO / TILES / TABLE / DETAIL` in the
+  card gear, saved to `options.view`, with view-specific toggleable blocks). Clicking or pressing Enter on a repo opens
+  its detail inside the same card with a click-anchored “← ALL REPOS” return button (`Esc` returns and restores focus).
+  Detail view puts repository identity and commit activity top-left, measures real DOM line heights in `rem`, shows the
+  latest stable release (or latest pre-release labelled “pre-release”, never drafts) and each workflow run’s commit/PR
+  title. 12-week overview activity is staggered 1×/h with no startup burst; traffic, PR details (5 most recent) and
+  per-PR runs are fetched only for the opened repo. Without a token (60 req/h), polling stays at or under 48 req/h
+  including activity (pausing activity before commits or `main` CI if budget is tight). On outside visits
+  (`zone=outside`), private or unknown-visibility repositories never leave the server, trigger zero extra reads, and
+  traffic is always omitted.
 
 ### Security & Access
 

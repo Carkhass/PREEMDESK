@@ -525,6 +525,102 @@ function buildCatalog(state) {
 		traffic: makeTrafficDays(95)
 	};
 
+	// Dépôts supplémentaires (jusqu'à 20 publics + 5 privés) pour les parcours multi-dépôts du lot 5
+	for (let i = 1; i <= 14; i += 1) {
+		const slug = `atlas/svc-${String(i).padStart(2, '0')}`;
+		const sha = `ab${String(i).padStart(2, '0')}cd1000000000000000000000000000000000`;
+		const isQuiet = i >= 6;
+		const isRunning = i === 1;
+		catalog[slug] = {
+			meta: {
+				private: false,
+				default_branch: 'main',
+				stargazers_count: 10 + i * 3,
+				open_issues_count: i % 5
+			},
+			release:
+				i % 3 === 0
+					? [
+							{
+								tag_name: `v1.${i}.0-rc.1`,
+								draft: false,
+								prerelease: true,
+								published_at: iso(i * day)
+							}
+						]
+					: i % 2 === 0
+						? [
+								{
+									tag_name: `v2.${i}.0`,
+									draft: false,
+									prerelease: false,
+									published_at: iso(i * day)
+								}
+							]
+						: null,
+			runs: [
+				{
+					id: 3000 + i,
+					workflow_id: 30 + i,
+					name: 'CI // Build',
+					display_title: `chore(svc-${i}): mise à jour régulière`,
+					head_branch: 'main',
+					head_sha: sha,
+					status: isRunning ? 'in_progress' : 'completed',
+					conclusion: isRunning ? null : 'success',
+					run_started_at: iso((isQuiet ? 70 * day : i * hr) + 2 * min),
+					updated_at: iso(isQuiet ? 70 * day : i * hr)
+				}
+			],
+			pulls: [],
+			prDetails: {},
+			commits: [
+				{
+					sha,
+					commit: {
+						message:
+							i === 1
+								? 'feat(atlas): très long titre de commit sur plusieurs lignes pour vérifier le retour sur deux lignes puis le défilement doux dans la tuile sans jamais déborder'
+								: `chore(svc-${i}): maintenance et mise à jour des dépendances`,
+						author: { date: iso(isQuiet ? 70 * day : i * hr) }
+					},
+					author: { login: 'atlas-bot' }
+				}
+			],
+			traffic: makeTrafficDays(15 + i)
+		};
+	}
+	for (let i = 1; i <= 5; i += 1) {
+		const slug = `nova/priv-lot5-${i}`;
+		const sha = `9999${i}00000000000000000000000000000000000`;
+		catalog[slug] = {
+			meta: { private: true, default_branch: 'main', stargazers_count: 1, open_issues_count: 1 },
+			release: null,
+			runs: [
+				{
+					id: 9800 + i,
+					name: 'Private CI',
+					head_branch: 'main',
+					head_sha: sha,
+					status: 'completed',
+					conclusion: 'failure',
+					run_started_at: iso(15 * min),
+					updated_at: iso(10 * min)
+				}
+			],
+			pulls: [],
+			prDetails: {},
+			commits: [
+				{
+					sha,
+					commit: { message: `secret private commit ${i}`, author: { date: iso(10 * min) } },
+					author: { login: 'internal' }
+				}
+			],
+			traffic: makeTrafficDays(5)
+		};
+	}
+
 	return catalog;
 }
 
@@ -546,7 +642,9 @@ async function auditGitCard(page) {
 		let colOverflowY = 0;
 		/** @type {string[]} */
 		const wastedPlusN = [];
-		for (const col of panel.querySelectorAll('.col-left, .col-right, .col-narrow')) {
+		for (const col of panel.querySelectorAll(
+			'.col-left, .col-right, .col-narrow, .m1-body, .m2-body, .m2-rows'
+		)) {
 			const cOver = col.scrollHeight - col.clientHeight;
 			colOverflowY = Math.max(colOverflowY, cOver);
 
@@ -601,7 +699,12 @@ async function auditGitCard(page) {
 			if (!txt) continue;
 			const el = node.parentElement;
 			if (!el) continue;
-			if (el.closest('[popover]:not(:popover-open), .sr-only, [aria-hidden="true"]')) continue;
+			if (
+				el.closest(
+					'[popover]:not(:popover-open), .sr-only, [aria-hidden="true"], .click-return-btn'
+				)
+			)
+				continue;
 			const cs = getComputedStyle(el);
 			if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
 			const range = document.createRange();
@@ -668,20 +771,23 @@ let baseUrl = '';
 let configFile = '';
 const state = { mainFail: true };
 
-/** Écrit une config YAML et attend que le serveur incrémente sa révision de config. */
+/** Écrit une config YAML et attend que le serveur incrémente sa révision de config (sans double écriture). */
 async function setConfig(/** @type {Record<string, any>} */ cfg) {
 	const before = await (await fetch(`${baseUrl}/api/health`)).json().catch(() => null);
 	const prevRev = before?.config?.revision ?? -1;
 	const text = stringify(cfg);
+	writeFileSync(configFile, text);
+	let tries = 0;
 	await expect
 		.poll(
 			async () => {
-				// Juste après une écriture via l'interface, le serveur ignore brièvement fs.watch.
-				writeFileSync(configFile, text);
+				tries += 1;
+				// Juste après une écriture via l'interface, le serveur ignore brièvement fs.watch (~400 ms).
+				if (tries === 3 || tries === 6) writeFileSync(configFile, text);
 				const cur = await (await fetch(`${baseUrl}/api/health`)).json().catch(() => null);
 				return cur?.config?.revision ?? -1;
 			},
-			{ timeout: 10_000, intervals: [250, 500, 800] }
+			{ timeout: 10_000, intervals: [250, 250, 350, 500, 800] }
 		)
 		.toBeGreaterThan(prevRev);
 }
@@ -932,7 +1038,7 @@ test('carte Git : tailles 342 à 1500 px, hauteurs fixes, 1 / 4 / 8 dépôts et 
 		}
 	}
 
-	// 2) Carte étroite 850 px (tient en 1080p, Dépôt + Activité en haut de l'APERÇU, Actions & PR visibles sans défiler)
+	// 2) Carte étroite 850 px en vue détail (tient en 1080p, Dépôt + Activité en haut de l'APERÇU, Actions & PR visibles sans défiler)
 	await setConfig({
 		title: 'GIT//E2E',
 		locale: 'fr-FR',
@@ -943,7 +1049,7 @@ test('carte Git : tailles 342 à 1500 px, hauteurs fixes, 1 / 4 / 8 dépôts et 
 		layouts: {
 			desktop: {
 				columns: ['1fr'],
-				widgets: [{ type: 'git', col: 1 }]
+				widgets: [{ type: 'git', col: 1, options: { view: 'detail' } }]
 			},
 			desks: []
 		}
@@ -1010,7 +1116,7 @@ test('carte Git : menu roue crantée (4 combinaisons + YAML), clavier Échap et 
 		layouts: {
 			desktop: {
 				columns: ['1fr'],
-				widgets: [{ type: 'git', col: 1 }]
+				widgets: [{ type: 'git', col: 1, options: { view: 'detail' } }]
 			},
 			desks: []
 		}
@@ -1442,5 +1548,302 @@ test('lot 4 : cas réel (1 dépôt, sans jeton, 10 actions identiques, 0 PR, pr�
 			expect(audit.activityInnerVoid, `${tag} vide interne ACTIVITÉ`).toBeLessThanOrEqual(24);
 			expect(audit.overlaps, `${tag} overlaps`).toEqual([]);
 		}
+	}
+});
+
+test('lot 5 : vue multi-dépôts (AUTO 2/6/7/20, choix forcé persisté, clic/clavier + retour, popovers, extérieur, tactile 44 px, mouvement réduit)', async ({
+	browser,
+	page,
+	request
+}) => {
+	test.setTimeout(180_000);
+	state.mainFail = true;
+
+	const repos2 = ['nova/holo-relay', 'nova/pulse-agent'];
+	const repos6 = [
+		'nova/holo-relay',
+		'nova/edge-proxy',
+		'nova/pulse-agent',
+		'kestrel/log-sink',
+		'kestrel/net-probe',
+		'atlas/svc-01'
+	];
+	const repos7 = [...repos6, 'orbital/synth-themes'];
+	const repos20 = [
+		'nova/holo-relay',
+		'nova/edge-proxy',
+		'nova/mesh-dns',
+		'orbital/cron-guard',
+		'kestrel/log-sink',
+		'kestrel/cert-watch',
+		'nova/pulse-agent',
+		'orbital/frame-ui',
+		'kestrel/net-probe',
+		'orbital/synth-themes',
+		'atlas/svc-01',
+		'atlas/svc-02',
+		'atlas/svc-03',
+		'atlas/svc-04',
+		'atlas/svc-05',
+		'atlas/svc-06',
+		'atlas/svc-07',
+		'atlas/svc-08',
+		'atlas/svc-09',
+		'atlas/svc-10'
+	];
+
+	// Ouvre une session admin pour tester la persistance YAML de `options.view`
+	await page.setViewportSize({ width: 1430, height: 750 });
+	await page.goto(`${baseUrl}/settings`);
+	await page.locator('input[type="password"]').fill('git-e2e-admin');
+	await page.getByRole('button', { name: /ENTRER|SIGN IN|ENTER/i }).click();
+	await expect(page.getByRole('button', { name: /^API ·/ })).toBeVisible();
+
+	// 1. AUTO à 2 et 6 dépôts -> Tuiles (M1), zéro « req/h » dans l'en-tête
+	for (const [label, list] of /** @type {const} */ ([
+		['2 dépôts', repos2],
+		['6 dépôts', repos6]
+	])) {
+		await setConfig({
+			title: 'GIT//LOT5',
+			locale: 'fr-FR',
+			appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+			providers: { github: { repos: list, key: '${GITHUB_TOKEN}', severity: 'warning' } },
+			layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+		});
+		await page.setViewportSize({ width: 1430, height: 750 });
+		await page.goto(`${baseUrl}/`);
+		await expect(page.locator('.git-panel .m1-body'), label).toBeVisible();
+		await expect(page.locator('.git-panel .git-tile'), label).toHaveCount(list.length);
+		await expect(page.locator('.git-panel .git-aside')).not.toContainText(/req\/h/i);
+		const audit = await auditGitCard(page);
+		expect(audit.panelOverflowX, `${label} overflowX`).toBeLessThanOrEqual(2);
+		expect(audit.panelOverflowY, `${label} overflowY`).toBeLessThanOrEqual(2);
+		expect(audit.overlaps, `${label} overlaps`).toEqual([]);
+	}
+
+	// 2. Choix forcé dans la roue crantée (VUE -> TABLEAU sur 6 dépôts) survit au rechargement + blocs masquables adaptés
+	await page.locator('.git-panel').hover();
+	const gear = page.locator('.git-panel .gear');
+	await expect(gear).toBeVisible();
+	await gear.focus();
+	await gear.click();
+	await expect(page.locator('.gear-panel')).toBeVisible();
+	// En Tuiles, les cases masquables sont propres aux Tuiles (4 cases)
+	await expect(page.locator('.gear-panel input[type="checkbox"]')).toHaveCount(4);
+	// Force TABLEAU en cliquant le segment visible
+	await page.locator('.gear-panel label.segment', { hasText: 'TABLEAU' }).click();
+	await expect(page.locator('.git-panel .m2-body')).toBeVisible();
+	// En Tableau, les cases masquables changent (6 cases)
+	await expect(page.locator('.gear-panel input[type="checkbox"]')).toHaveCount(6);
+	await expect
+		.poll(() => readFileSync(configFile, 'utf8'), { timeout: 5000 })
+		.toMatch(/view:\s*table/);
+	// Survit au rechargement complet
+	await page.reload();
+	await expect(page.locator('.git-panel .m2-body')).toBeVisible();
+
+	// 3. Clic sur une ligne du tableau -> détail dans la même carte + bouton retour « ← TOUS LES DÉPÔTS » ancré au clic + Échap + focus restitué
+	const secondRow = page.locator('.git-panel .m2-row').nth(1);
+	const secondId = await secondRow.getAttribute('data-open-repo');
+	expect(secondId).toBeTruthy();
+	const rowBox = await secondRow.boundingBox();
+	await secondRow.click();
+	await expect(page.locator('.git-panel .large-grid')).toBeVisible();
+	await expect(page.locator('.git-panel .repo-tabs')).toBeVisible();
+	const returnBtn = page.locator('.git-host .click-return-btn');
+	await expect(returnBtn).toBeVisible();
+	await expect(returnBtn).toContainText('TOUS LES DÉPÔTS');
+	const retBox = await returnBtn.boundingBox();
+	if (rowBox && retBox) {
+		expect(Math.abs(retBox.y + retBox.height / 2 - (rowBox.y + rowBox.height / 2))).toBeLessThan(
+			90
+		);
+	}
+	// Échap revient au tableau et rend le focus au dépôt quitté
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.git-panel .m2-body')).toBeVisible();
+	await expect(page.locator(`.git-panel [data-open-repo="${secondId}"]`)).toBeFocused();
+
+	// Clavier Entrée sur le dépôt focalisé ouvre le détail, puis clic sur « ← TOUS LES DÉPÔTS » revient
+	await page.keyboard.press('Enter');
+	await expect(page.locator('.git-panel .large-grid')).toBeVisible();
+	await returnBtn.click();
+	await expect(page.locator('.git-panel .m2-body')).toBeVisible();
+	await expect(page.locator(`.git-panel [data-open-repo="${secondId}"]`)).toBeFocused();
+
+	// 4. AUTO à 7 et 20 dépôts -> Tableau (M2) + popovers « +N autres » (bandeau) et « +N calmes » (bas) + pluriels
+	await setConfig({
+		title: 'GIT//LOT5-7',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: { github: { repos: repos7, key: '${GITHUB_TOKEN}', severity: 'warning' } },
+		layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+	});
+	await page.setViewportSize({ width: 1430, height: 750 });
+	await page.goto(`${baseUrl}/`);
+	await expect(page.locator('.git-panel .m2-body')).toBeVisible();
+	await expect(page.locator('.git-panel .m2-row')).toHaveCount(7);
+	await expect(page.locator('.git-panel .git-aside')).toContainText('2 ÉCHECS');
+	await expect(page.locator('.git-panel .git-aside')).not.toContainText(/req\/h/i);
+	// Point 7 : les conflits PR ne sont connus qu'après ouverture du dépôt ; une fois holo-relay et log-sink ouverts,
+	// l'accord « 2 CONFLITS » apparaît au retour dans l'en-tête.
+	await page.locator('.git-panel .m2-row[data-open-repo="nova/holo-relay"]').click();
+	await expect(page.locator('.git-panel .pr-row.pr-conflict')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await page.locator('.git-panel .m2-row[data-open-repo="kestrel/log-sink"]').click();
+	await expect(page.locator('.git-panel .pr-row.pr-conflict')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.git-panel .git-aside')).toContainText('2 CONFLITS');
+
+	// 20 dépôts : popovers « +N autres » et « +N calmes » + 4 tailles (850×700, 1040×940, 1430×750, 2560×1300)
+	await setConfig({
+		title: 'GIT//LOT5-20',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: { github: { repos: repos20, key: '${GITHUB_TOKEN}', severity: 'warning' } },
+		layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+	});
+	for (const [w, h] of /** @type {const} */ ([
+		[850, 700],
+		[1040, 940],
+		[1430, 750],
+		[2560, 1300]
+	])) {
+		await page.setViewportSize({ width: w, height: h });
+		await page.goto(`${baseUrl}/`);
+		await expect(page.locator('.git-panel .m2-body')).toBeVisible();
+		await page.waitForTimeout(180);
+		const audit = await auditGitCard(page);
+		expect(audit.docOverflowX, `20 dépôts ${w}×${h} docOverflowX`).toBeLessThanOrEqual(2);
+		expect(audit.panelOverflowX, `20 dépôts ${w}×${h} overflowX`).toBeLessThanOrEqual(2);
+		expect(audit.panelOverflowY, `20 dépôts ${w}×${h} overflowY`).toBeLessThanOrEqual(2);
+		expect(audit.overlaps, `20 dépôts ${w}×${h} overlaps`).toEqual([]);
+	}
+
+	// Teste les deux popovers à 1430×750 (20 dépôts)
+	await page.setViewportSize({ width: 1430, height: 750 });
+	await page.goto(`${baseUrl}/`);
+	const bannerMore = page.locator('.git-panel .banner-more-btn');
+	await expect(bannerMore).toBeVisible();
+	await expect(bannerMore).toContainText(/\+\d+\s+autre/);
+	await bannerMore.click();
+	const bannerPop = page.locator('.m2-banner .ov-popover:popover-open');
+	await expect(bannerPop).toBeVisible();
+	expect(await bannerPop.locator('.ov-pop-row').count()).toBeGreaterThanOrEqual(7);
+	await page.keyboard.press('Escape');
+	await expect(bannerPop).toHaveCount(0);
+
+	const tableMore = page.locator('.git-panel .ov-more-btn');
+	await expect(tableMore).toBeVisible();
+	await tableMore.click();
+	const tablePop = page.locator('.ov-more-wrap .ov-popover:popover-open');
+	await expect(tablePop).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(tablePop).toHaveCount(0);
+
+	// 5. Tailles 850×700, 1040×940, 1430×750, 2560×1300 sur Tuiles (6 dépôts) aussi
+	await setConfig({
+		title: 'GIT//LOT5-TILES',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: { github: { repos: repos6, key: '${GITHUB_TOKEN}', severity: 'warning' } },
+		layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+	});
+	for (const [w, h] of /** @type {const} */ ([
+		[850, 700],
+		[1040, 940],
+		[1430, 750],
+		[2560, 1300]
+	])) {
+		await page.setViewportSize({ width: w, height: h });
+		await page.goto(`${baseUrl}/`);
+		await expect(page.locator('.git-panel .m1-body')).toBeVisible();
+		await page.waitForTimeout(180);
+		const audit = await auditGitCard(page);
+		expect(audit.docOverflowX, `6 dépôts ${w}×${h} docOverflowX`).toBeLessThanOrEqual(2);
+		expect(audit.panelOverflowX, `6 dépôts ${w}×${h} overflowX`).toBeLessThanOrEqual(2);
+		expect(audit.panelOverflowY, `6 dépôts ${w}×${h} overflowY`).toBeLessThanOrEqual(2);
+		expect(audit.overlaps, `6 dépôts ${w}×${h} overlaps`).toEqual([]);
+	}
+
+	// 6. Visite extérieure avec 2 publics + 5 privés : AUTO compte les publics seuls -> Tuiles de 2 dépôts, 0 fuite
+	await setConfig({
+		title: 'GIT//LOT5-OUT',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: {
+			github: {
+				repos: [
+					'nova/priv-lot5-1',
+					'nova/holo-relay',
+					'nova/priv-lot5-2',
+					'nova/pulse-agent',
+					'nova/priv-lot5-3',
+					'nova/priv-lot5-4',
+					'nova/priv-lot5-5'
+				],
+				key: '${GITHUB_TOKEN}',
+				severity: 'warning'
+			}
+		},
+		layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+	});
+	const outApi = await (
+		await request.get(`${baseUrl}/api/widgets/git`, {
+			headers: { 'x-forwarded-for': '203.0.113.7' }
+		})
+	).json();
+	expect(outApi.data.repos.map((/** @type {any} */ r) => r.id)).toEqual([
+		'nova/holo-relay',
+		'nova/pulse-agent'
+	]);
+	expect(JSON.stringify(outApi)).not.toContain('priv-lot5');
+	expect(JSON.stringify(outApi)).not.toContain(TOKEN_MARKER);
+
+	await page.setViewportSize({ width: 1430, height: 750 });
+	await page.goto(`${baseUrl}/?zone=outside`);
+	await expect(page.locator('.git-panel .m1-body')).toBeVisible();
+	await expect(page.locator('.git-panel .git-tile')).toHaveCount(2);
+	await expect(page.locator('.git-panel .ov-more-btn')).toHaveCount(0);
+	await expect(page.locator('.git-panel .gear')).toHaveCount(0);
+	expect(await page.locator('body').textContent()).not.toContain('priv-lot5');
+
+	// 7. Tactile (pointer: coarse -> cibles >= 44 px) et mouvement réduit sur 20 dépôts
+	await setConfig({
+		title: 'GIT//LOT5-TOUCH',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: { github: { repos: repos20, key: '${GITHUB_TOKEN}', severity: 'warning' } },
+		layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+	});
+	const touchCtx = await browser.newContext({
+		hasTouch: true,
+		isMobile: true,
+		viewport: { width: 1040, height: 940 },
+		reducedMotion: 'reduce'
+	});
+	try {
+		const tp = await touchCtx.newPage();
+		await tp.goto(`${baseUrl}/`);
+		await expect(tp.locator('.git-panel .m2-body')).toBeVisible();
+		await tp.waitForTimeout(200);
+		const rowBoxT = await tp.locator('.git-panel .m2-row').first().boundingBox();
+		expect(rowBoxT?.height ?? 0, 'ligne tableau tactile >= 44 px').toBeGreaterThanOrEqual(44);
+		const bmBox = await tp.locator('.git-panel .banner-more-btn').boundingBox();
+		expect(bmBox?.height ?? 0, 'bouton +N autres tactile >= 44 px').toBeGreaterThanOrEqual(44);
+		const moreBox = await tp.locator('.git-panel .ov-more-btn').boundingBox();
+		expect(moreBox?.height ?? 0, 'bouton +N calmes tactile >= 44 px').toBeGreaterThanOrEqual(44);
+		// Au doigt (hover: none), le 1er tap active la carte et le 2e ouvre le dépôt -> bouton retour >= 44 px
+		await tp.locator('.git-panel .m2-row').first().click();
+		await tp.locator('.git-panel .m2-row').first().click();
+		await expect(tp.locator('.git-host .click-return-btn')).toBeVisible();
+		const retBoxT = await tp.locator('.git-host .click-return-btn').boundingBox();
+		expect(retBoxT?.height ?? 0, 'bouton retour tactile >= 44 px').toBeGreaterThanOrEqual(44);
+		const auditT = await auditGitCard(tp);
+		expect(auditT.panelOverflowX).toBeLessThanOrEqual(2);
+		expect(auditT.panelOverflowY).toBeLessThanOrEqual(2);
+	} finally {
+		await touchCtx.close();
 	}
 });

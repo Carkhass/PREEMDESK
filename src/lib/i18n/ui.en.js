@@ -3968,7 +3968,7 @@ export const UI_EN = {
 	'TRAFIC · 14 J': 'TRAFFIC · 14D',
 	'Vues de la carte': 'Card views',
 	APERÇU: 'OVERVIEW',
-	'{n} issues': '{n} issues',
+	'{n} issues': { one: '{n} issue', other: '{n} issues' },
 	'Derniers commits': 'Latest commits',
 	'branche {branch}': 'branch {branch}',
 	'Aucun commit récent.': 'No recent commits.',
@@ -3990,9 +3990,9 @@ export const UI_EN = {
 	VERSION: 'RELEASE',
 	ISSUES: 'ISSUES',
 	ÉTOILES: 'STARS',
-	'Trafic 14 j masqué · exige un jeton avec le droit facultatif «\u00a0Administration\u00a0: read\u00a0».':
+	'Trafic 14 j masqué · exige un jeton avec le droit facultatif « Administration : read ».':
 		'14-day traffic hidden · requires a token with optional "Administration: read" permission.',
-	'Trafic 14 j masqué · droit facultatif «\u00a0Administration\u00a0: read\u00a0» absent sur ce dépôt.':
+	'Trafic 14 j masqué · droit facultatif « Administration : read » absent sur ce dépôt.':
 		'14-day traffic hidden · optional "Administration: read" permission missing on this repository.',
 	'Activité commits · {n} sem.': 'Commit activity · {n} wks',
 	'calcul…': 'computing…',
@@ -4067,5 +4067,7 @@ export const UI_EN = {
 	'Activité mise de côté (<= 48 req/h sans jeton)': 'Activity paused (<= 48 req/h without token)',
 	'Activité mise de côté (<= 48 req/h sans jeton) pour préserver commits et état de main.':
 		'Activity paused (<= 48 req/h without token) to preserve commits and main status.',
-	'{n} PR': { one: '{n} PR', other: '{n} PRs' }
+	'{n} PR': { one: '{n} PR', other: '{n} PRs' },
+	'vue Git invalide : attendu auto, tiles, table ou detail':
+		'invalid Git view: expected auto, tiles, table or detail'
 };

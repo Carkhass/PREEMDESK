@@ -258,9 +258,10 @@ providers:
   # traefik: { url: http://192.0.2.10:8080 }
   # GitHub (carte GIT, api.github.com fixe) : liste de dépôts propriétaire/nom (20 au plus).
   # Jeton fin (Fine-grained PAT) facultatif en lecture seule dans .env (${GITHUB_TOKEN}) : Metadata, Contents,
-  # Actions, Pull requests (5 000 req/h ; sans jeton : 60 req/h, rythme adapté < 50 req/h).
+  # Actions, Pull requests (5 000 req/h ; sans jeton : 60 req/h, budget local <= 48 req/h).
   # Droit « Administration : read » facultatif pour le trafic 14 jours. Hors LAN, seuls les dépôts publics
-  # s'affichent, sans trafic.
+  # s'affichent, sans trafic. Option de carte `options: { view: auto | tiles | table | detail }` (défaut auto :
+  # tuiles de 2 à 6 dépôts affichés, tableau dès 7, détail pour 1 ; réglable dans la roue crantée).
   # github: { repos: [owner/repo, org/other], key: "${GITHUB_TOKEN}" }
   # Plusieurs sources du même service : un nom libre (minuscules, chiffres, tirets) et `kind`.
   # Une carte choisit la sienne avec `sources: [pve-garage]` ; sans `sources`, elle prend la première.

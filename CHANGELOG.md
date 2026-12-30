@@ -5,6 +5,26 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Vue à plusieurs dépôts et mesure DOM réelle de la carte Git (lot 5 & correctif `rem`).**
+  - Dès 2 dépôts visibles (en carte grande ou étroite), affichage d’une vue d’ensemble avant le détail : `AUTO` choisit
+    **Tuiles** (2 à 6 dépôts) ou **Tableau** avec bandeau « À traiter » (7 dépôts et plus, comptage strictement limité
+    aux dépôts publics hors LAN) ; 1 dépôt reste en détail, petite carte inchangée.
+  - Compartiment **VUE** (`AUTO / TUILES / TABLEAU / DÉTAIL`) dans la roue crantée, persisté dans `options.view`
+    (`cardGit`, validé par le schéma YAML, documenté dans `key-docs` FR+EN), avec blocs masquables propres à chaque vue.
+  - Clic ou `Entrée` sur un dépôt ouvre son détail dans la même carte (avec les onglets actuels) et ancre le bouton
+    « ← TOUS LES DÉPÔTS » à l’endroit du clic ; `Échap` ferme le détail et rend le focus au dépôt quitté (sélection
+    strictement locale au navigateur).
+  - Tuiles resserrées avec matrice 12 semaines extensible et titre de commit sur 2 lignes (défilement doux au-delà) ;
+    tableau avec vrai bouton « +1 autre / +N autres » sur le bandeau (popover clavier + `Échap` + `FERMER`), mini-courbe
+    SVG 12 semaines, agrandissement raisonnable des lignes s’il reste du vide, et aucun « req/h » dans l’en-tête.
+  - Suppression complète des estimations en px fixes au profit de la mesure DOM synchrone en `rem` (racines 14 / 16 /
+    19,2 / 28,8 px), cadre Activité toujours collé à sa matrice, rééquilibrage de `Derniers commits` entre colonnes et
+    espaces insécables autour de « Administration : read ».
+  - Activité 12 semaines en vue d’ensemble lue 1×/h de façon étalée (sans rafale au démarrage, uniquement si une carte
+    active l’affiche) ; trafic, actions toutes branches et détail des 5 PR ouvertes les plus récentes (`updated_at`
+    décroissant) lus uniquement pour le dépôt ouvert (`< 2 000 req/h` pour 20 dépôts avec jeton, `<= 48 req/h` sans
+    jeton avec réserve pour commits et `main`) ; réponses hors LAN strictement identiques avec/sans dépôts privés et
+    zéro lecture supplémentaire sur un dépôt privé.
 - **Retours d’essai réel de la carte Git (lot 4).**
   - Versions lues via `/releases?per_page=10` (même rythme, un seul appel) : brouillons toujours ignorés (dedans comme
     dehors), dernière stable retenue sinon dernière pré-version signalée `pré-version`.

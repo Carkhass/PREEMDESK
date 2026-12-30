@@ -320,7 +320,7 @@ test('point 10 & 11 : commits sous activité quand trafic masqué/absent et espa
 	// Point 11 : espace après le point médian dans .pr-meta (jamais « ·\n{/if} » collé)
 	assert.doesNotMatch(src, /@\{pr\.author\}\s*·\s*\r?\n\s*\{\/if\}/);
 	// Détail typographique : espaces insécables autour des guillemets « Administration : read »
-	assert.match(src, /«\\u00a0Administration\\u00a0: read\\u00a0»/);
+	assert.match(src, /«(?:\u00a0|\\u00a0)Administration(?:\u00a0|\\u00a0): read(?:\u00a0|\\u00a0)»/);
 });
 
 test('point 15 : cible tactile >= 44 px pour .small-more-btn et planSmallRows en mode coarse', () => {

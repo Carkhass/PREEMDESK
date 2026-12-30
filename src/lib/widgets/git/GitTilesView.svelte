@@ -320,7 +320,12 @@
 						{/if}
 						<span class="tile-counts">
 							{#if repo.openIssues !== null}
-								<span>{t('{n} issues', { n: fmtInt(repo.openIssues) })}</span>
+								<span
+									>{t(
+										{ one: '{n} issue', other: '{n} issues' },
+										{ n: fmtInt(repo.openIssues) }
+									)}</span
+								>
 							{/if}
 							{#if repo.stars !== null}
 								<span>★ {fmtInt(repo.stars)}</span>
@@ -645,7 +650,7 @@
 	.tile-matrix {
 		flex: 1 1 auto;
 		min-height: 2.3rem;
-		max-height: 6.5rem;
+		max-height: 12rem;
 		display: grid;
 		grid-template-columns: repeat(12, minmax(0, 1fr));
 		grid-template-rows: repeat(7, minmax(0, 1fr));
