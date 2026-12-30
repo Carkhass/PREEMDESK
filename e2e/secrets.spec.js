@@ -174,6 +174,7 @@ function build(locale, ways) {
 			} else if (kind === 'url') {
 				out[key] = way === 'adresse' ? signed(id, name, scheme) : `${scheme}${FAKE}/${way}/${name}`;
 			} else if (kind === 'text' && (required || key === 'dir')) out[key] = TEXT[key] ?? 'exemple';
+			else if (kind === 'list' && required) out[key] = ['nova/holo-relay'];
 		}
 		return out;
 	};

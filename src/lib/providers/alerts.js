@@ -15,6 +15,7 @@ import { printerAlerts } from './printer3d.js';
 import { kvmAlerts } from './kvm.js';
 import { syncAlerts } from './sync.js';
 import { automationsAlerts } from './automations.js';
+import { gitAlerts } from './git.js';
 import { providerInstances } from '#lib/config/instances.js';
 import { SOURCES } from '#lib/sources/index.js';
 
@@ -222,6 +223,7 @@ export function foldIncidents(alerts, incidents) {
  *   kvm?: any,
  *   sync?: any,
  *   automations?: any,
+ *   git?: { data: any, severity: Severity }[],
  *   switches?: { source: string, data: any, severity: Severity }[],
  *   zabbix?: { source: string, data: any, severity: Severity }[],
  *   down?: { id: string, name: string }[],
@@ -254,6 +256,7 @@ export function buildAlerts(
 		kvm,
 		sync,
 		automations,
+		git,
 		switches,
 		zabbix,
 		down,
@@ -374,6 +377,7 @@ export function buildAlerts(
 	alerts.push(...kvmAlerts(kvm?.kvms));
 	alerts.push(...syncAlerts(sync));
 	alerts.push(...automationsAlerts(automations));
+	for (const entry of git ?? []) alerts.push(...gitAlerts(entry.data, entry.severity));
 
 	/**
 	 * Une panne, une alerte : la tuile tombée d'une source garde seule sa ligne, à la plus haute gravité.

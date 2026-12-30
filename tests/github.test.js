@@ -13,6 +13,8 @@ import {
 import { createGitHub } from '#lib/providers/github.server.js';
 import { screenWidget } from '#lib/zones.server.js';
 import { emptyLog, logAlerts } from '#lib/history/alert-log.js';
+import { buildAlerts } from '#lib/providers/alerts.js';
+import { fetchMockWidgets } from '#lib/providers/mock.js';
 import { parseConfigText } from '#lib/config/parse.js';
 
 /**
@@ -578,4 +580,130 @@ test('github : activité 26 semaines et 12 semaines calculées correctement', ()
 	assert.equal(act.weeks26.length, 182);
 	assert.equal(act.total12, 12 * 4);
 	assert.equal(act.total26, 26 * 4);
+});
+
+test('github : buildAlerts branche principale seule, gravité réglable, retour au vert et zéro doublon avec Automatisations', () => {
+	const makeRepo = (
+		/** @type {string} */ id,
+		/** @type {'fail' | 'ok'} */ mainStatus,
+		/** @type {boolean} */ isPublic = true
+	) => ({
+		id,
+		owner: id.split('/')[0],
+		name: id.split('/')[1],
+		href: `https://github.com/${id}`,
+		branch: 'main',
+		isPublic,
+		error: null,
+		stars: 10,
+		openIssues: 1,
+		release: null,
+		mainCi: mainStatus,
+		quiet: false,
+		reviewCount: 0,
+		conflictCount: 0,
+		prCount: 0,
+		runs: [
+			{
+				id: '10',
+				name: 'CI // Build',
+				branch: 'main',
+				isMain: true,
+				status: mainStatus,
+				durationSec: 60,
+				at: 2_000_000,
+				sha: '8f3c2a1',
+				href: `https://github.com/${id}/actions/runs/10`
+			},
+			{
+				id: '11',
+				name: 'Feature CI',
+				branch: 'feat/wip',
+				isMain: false,
+				status: 'fail',
+				durationSec: 30,
+				at: 2_100_000,
+				sha: '1111111',
+				href: `https://github.com/${id}/actions/runs/11`
+			}
+		],
+		prs: [],
+		commits: [],
+		activity: { status: 'ok', weeks26: [], total12: 0, total26: 0 },
+		traffic: null
+	});
+
+	const failingData = {
+		source: 'github',
+		provider: 'github',
+		repos: [
+			makeRepo('nova/holo-relay', 'fail', true),
+			makeRepo('nova/secret-lab', 'fail', false),
+			makeRepo('nova/pulse-agent', 'ok', true) // feat/wip en échec ne doit PAS alerter
+		],
+		summary: { total: 3, failCount: 2, reviewCount: 0, conflictCount: 0 }
+	};
+
+	const alertsWarn = buildAlerts({ git: [{ data: failingData, severity: 'warning' }] });
+	assert.equal(alertsWarn.length, 2);
+	assert.deepEqual(
+		alertsWarn.map((a) => a.id),
+		['git:nova/holo-relay', 'git:nova/secret-lab']
+	);
+	assert.equal(alertsWarn[0].severity, 'warning');
+	assert.equal(alertsWarn[0].warn, true);
+
+	// Gravité réglable : critical et info (info ne remonte pas en alerte)
+	const alertsCrit = buildAlerts({ git: [{ data: failingData, severity: 'critical' }] });
+	assert.equal(alertsCrit.length, 2);
+	assert.equal(alertsCrit[0].severity, 'critical');
+	assert.equal(alertsCrit[0].warn, false);
+
+	const alertsInfo = buildAlerts({ git: [{ data: failingData, severity: 'info' }] });
+	assert.equal(alertsInfo.length, 0);
+
+	// Aucun doublon avec Automatisations (GitLab/n8n)
+	const withAuto = buildAlerts({
+		git: [{ data: failingData, severity: 'warning' }],
+		automations: {
+			runs: [
+				{
+					id: 'g1',
+					kind: 'ci',
+					engine: 'GITLAB',
+					name: 'homelab/infra',
+					ref: 'main',
+					status: 'failed',
+					ageMs: 1000,
+					durationSec: 20,
+					href: null
+				}
+			]
+		}
+	});
+	assert.equal(withAuto.filter((a) => a.id.startsWith('git:')).length, 2);
+	assert.equal(withAuto.filter((a) => a.id.startsWith('automations:')).length, 1);
+
+	// Retour au vert : l'alerte disparaît
+	const greenData = {
+		...failingData,
+		repos: [makeRepo('nova/holo-relay', 'ok', true), makeRepo('nova/pulse-agent', 'ok', true)]
+	};
+	assert.equal(buildAlerts({ git: [{ data: greenData, severity: 'critical' }] }).length, 0);
+});
+
+test('github : données de démo dans mock.js et filtrage extérieur sur la démo', () => {
+	const mocked = fetchMockWidgets(['git']).git;
+	assert.equal(mocked.status, 'ok');
+	assert.equal(mocked.data.repos.length, 4);
+	assert.equal(mocked.data.repos[0].id, 'nova/holo-relay');
+	assert.equal(mocked.data.repos[0].activity.weeks26.length, 182);
+	assert.equal(mocked.data.repos[0].traffic.status, 'ok');
+	assert.equal(mocked.data.repos[2].id, 'kestrel/net-probe');
+	assert.equal(mocked.data.repos[2].traffic.status, 'forbidden');
+
+	const outside = screenGitData(mocked.data);
+	assert.equal(outside?.outside, true);
+	assert.equal(outside?.repos.length, 4);
+	assert.ok(outside?.repos.every((r) => r.traffic === null));
 });

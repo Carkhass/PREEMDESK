@@ -40,17 +40,51 @@
 	const sourcing = /** @type {{ name?: string | null } | undefined} */ (getContext(CARD_SOURCE));
 	const uid = $props.id();
 
-	// Surcharge locale quand l'utilisateur clique sur un autre dépôt en mode live (détail chargé à la demande).
-	let fetchedData = $state(/** @type {import('#lib/providers/git.js').GitData | null} */ (null));
-	let fetchedForSource = $state(/** @type {string | null} */ (null));
+	// Détails chargés à la demande (activité, trafic, PR détaillées) quand l'utilisateur change d'onglet en live.
+	// Les champs de base (CI, commits, drapeau outside) viennent toujours du relevé parent frais `data`.
+	let fetchedDetails = $state(
+		/** @type {Record<string, import('#lib/providers/git.js').GitRepo>} */ ({})
+	);
+	let fetchedSource = $state(/** @type {string | null} */ (null));
 	$effect(() => {
-		// Un nouveau relevé du parent remplace la surcharge s'il vient d'une autre source.
-		if (data?.source && fetchedForSource && data.source !== fetchedForSource) {
-			fetchedData = null;
-			fetchedForSource = null;
+		if (!data || data.outside || (fetchedSource && data.source !== fetchedSource)) {
+			fetchedDetails = {};
+			fetchedSource = data?.source ?? null;
 		}
 	});
-	const activeData = $derived(fetchedData ?? data);
+	const activeData = $derived.by(() => {
+		if (!data) return null;
+		if (data.outside || !Object.keys(fetchedDetails).length) return data;
+		return {
+			...data,
+			repos: (data.repos ?? []).map((repo) => {
+				const extra = fetchedDetails[repo.id];
+				if (!extra) return repo;
+				const activity =
+					repo.activity?.status === 'unloaded' && extra.activity?.status !== 'unloaded'
+						? extra.activity
+						: repo.activity;
+				const traffic =
+					repo.traffic?.status === 'unloaded' && extra.traffic?.status !== 'unloaded'
+						? extra.traffic
+						: repo.traffic;
+				return {
+					...repo,
+					activity,
+					traffic,
+					prs:
+						repo.prs.length === extra.prs.length &&
+						repo.prs.every((p) => !p.conflict && p.checks === 'none')
+							? extra.prs
+							: repo.prs,
+					conflictCount:
+						repo.conflictCount === 0 && extra.conflictCount > 0
+							? extra.conflictCount
+							: repo.conflictCount
+				};
+			})
+		};
+	});
 
 	// Masquage des blocs : écrit dans le YAML si `onhide` existe, sinon état local (démo / lecture seule).
 	let localHide = $state(/** @type {string[] | null} */ (null));
@@ -140,7 +174,7 @@
 	const visibleCommits = $derived((activeRepo?.commits ?? []).slice(0, largeCounts.maxCommits));
 
 	// Chargement à la demande du détail (PR, activité, trafic) au changement d'onglet de dépôt en mode live
-	let loadingDetail = $state(false);
+	const inFlight = new Set();
 	/** @param {string} repoId */
 	async function selectRepo(repoId) {
 		chosenRepoId = repoId;
@@ -149,8 +183,8 @@
 		const needsFetch =
 			target.activity?.status === 'unloaded' ||
 			(!isOutside && target.traffic?.status === 'unloaded');
-		if (!needsFetch || loadingDetail) return;
-		loadingDetail = true;
+		if (!needsFetch || inFlight.has(repoId)) return;
+		inFlight.add(repoId);
 		try {
 			const widgetKey = sourcing?.name ? `git@${sourcing.name}` : 'git';
 			const res = await fetch(
@@ -158,15 +192,18 @@
 			);
 			if (res.ok) {
 				const body = await res.json();
-				if (body?.data && Array.isArray(body.data.repos)) {
-					fetchedData = body.data;
-					fetchedForSource = body.data.source ?? activeData?.source ?? null;
+				const loaded = body?.data?.repos?.find(
+					(/** @type {import('#lib/providers/git.js').GitRepo} */ r) => r.id === repoId
+				);
+				if (loaded && !body?.data?.outside) {
+					fetchedSource = body.data.source ?? activeData?.source ?? null;
+					fetchedDetails = { ...fetchedDetails, [repoId]: loaded };
 				}
 			}
 		} catch {
 			// Le dépôt reste lisible avec ses données de base.
 		} finally {
-			loadingDetail = false;
+			inFlight.delete(repoId);
 		}
 	}
 
@@ -335,8 +372,12 @@
 											: ''}
 						{@const link = safeLink(r.href)}
 						{#if item.density === 'compact'}
+							{@const extraBadges =
+								(r.mainCi === 'fail' && r.conflictCount > 0 ? 1 : 0) +
+								((r.mainCi === 'fail' || r.conflictCount > 0) && r.reviewCount > 0 ? 1 : 0)}
 							<li
 								class="small-row is-condensed {rowCls}"
+								class:has-multi-badges={extraBadges > 0}
 								data-search
 								use:marquee={`${r.owner}/${r.name}${latest ? ` : ${latest.message}` : ''}`}
 							>
@@ -881,6 +922,20 @@
 		min-height: 0;
 		height: 100%;
 	}
+	.git-host :global(.cw-dot[data-state='off']) {
+		--dot: var(--color-red);
+	}
+	.git-host :global(.cw-dot[data-state='warn']) {
+		--dot: var(--color-warn);
+	}
+	.git-host :global(.cw-dot[data-state='ok']) {
+		--dot: var(--color-green);
+	}
+	.git-host :global(.cw-dot[data-state='quiet']) {
+		--dot: var(--color-label);
+		background: transparent;
+		box-shadow: inset 0 0 0 1.5px var(--color-label);
+	}
 	:global(.git-panel) {
 		gap: 0.65rem;
 		overflow: hidden;
@@ -996,6 +1051,8 @@
 		display: flex;
 		flex-direction: column;
 		overflow: hidden;
+		container-type: inline-size;
+		container-name: git-small;
 	}
 	.small-list {
 		list-style: none;
@@ -1049,10 +1106,11 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
 		min-width: 0;
 	}
 	.small-repo {
+		flex: 1 1 0;
 		font-family: var(--font-display);
 		font-size: 0.94rem;
 		font-weight: 700;
@@ -1137,7 +1195,7 @@
 		align-items: center;
 		gap: 6px;
 		padding: 4px 9px 4px 10px;
-		min-height: 40px;
+		min-height: 36px;
 	}
 	@media (pointer: coarse) {
 		.small-row.is-condensed {
@@ -1146,6 +1204,18 @@
 	}
 	.small-row.is-condensed .small-repo {
 		flex: 1 1 0;
+	}
+	@container git-small (max-width: 360px) {
+		.small-repo .owner {
+			display: none;
+		}
+		.small-row .st-badge {
+			padding: 0.05rem 0.28rem;
+			font-size: 0.64rem;
+		}
+		.small-row.is-condensed.has-multi-badges .small-age {
+			display: none;
+		}
 	}
 	.small-more-btn {
 		display: flex;

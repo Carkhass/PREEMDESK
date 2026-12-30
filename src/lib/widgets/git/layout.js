@@ -67,17 +67,17 @@ export function sortGitRepos(repos) {
  * @param {number} width
  */
 export function estimateSmallRowHeight(repo, density, width) {
-	const narrow = width > 0 && width < 410;
+	const narrow = width > 0 && width < 380;
 	if (density === 'compact') {
-		return narrow ? 46 : 44;
+		return narrow ? 40 : 38;
 	}
 	const hasPrRow = repo.conflictCount > 0 || repo.reviewCount > 0;
 	const hasCommit = Boolean(repo.commits?.length) && !repo.error;
-	const topH = narrow ? 46 : 26;
-	const prH = hasPrRow ? (narrow && repo.conflictCount > 0 && repo.reviewCount > 0 ? 48 : 26) : 0;
+	const topH = narrow ? 28 : 25;
+	const prH = hasPrRow ? 24 : 0;
 	const commitH = hasCommit ? 22 : 0;
-	const padAndGaps = 18 + (prH ? 4 : 0) + (commitH ? 4 : 0);
-	return Math.max(48, topH + prH + commitH + padAndGaps);
+	const padAndGaps = 16 + (prH ? 4 : 0) + (commitH ? 4 : 0);
+	return Math.max(46, topH + prH + commitH + padAndGaps);
 }
 
 const SMALL_GAP = 5;

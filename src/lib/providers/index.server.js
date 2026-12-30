@@ -2012,6 +2012,16 @@ function build(config, revision, providers, named, onlyNames = []) {
 				data: await optional(zabbixReader(revision, instance.name, instance.config, json))
 			}))
 		);
+	const githubSources = providerInstances(config.providers).filter(
+		(instance) => instance.kind === 'github'
+	);
+	const readAllGit = async () =>
+		Promise.all(
+			githubSources.map(async (instance) => ({
+				instance,
+				data: await optional(() => githubReader(revision, instance.name, instance.config).read())
+			}))
+		);
 
 	/** Les derniers débits du graphe, que le zoom reprend : un compteur ne se lit qu'à un endroit. */
 	/** @type {Record<string, number | null>} */
@@ -2286,6 +2296,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 		xcpng ||
 		snmpSources.length ||
 		zabbixSources.length ||
+		githubSources.length ||
 		watchedApi.length ||
 		!!readEventsHash() ||
 		hasWebhookAlerts()
@@ -2324,7 +2335,8 @@ function build(config, revision, providers, named, onlyNames = []) {
 				printer3d,
 				kvm,
 				sync,
-				automations
+				automations,
+				allGit
 			] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.storage),
@@ -2359,7 +2371,8 @@ function build(config, revision, providers, named, onlyNames = []) {
 				optional(found.printer3d),
 				optional(found.kvm),
 				optional(found.sync),
-				optional(found.automations)
+				optional(found.automations),
+				githubSources.length ? readAllGit() : null
 			]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
@@ -2504,6 +2517,12 @@ function build(config, revision, providers, named, onlyNames = []) {
 							kvm,
 							sync,
 							automations,
+							git: (allGit ?? [])
+								.filter((entry) => entry.data)
+								.map(({ instance, data }) => ({
+									data,
+									severity: instance.config.severity ?? 'warning'
+								})),
 							switches: (allSwitches ?? [])
 								.filter((entry) => entry.data)
 								.map(({ instance, data }) => ({

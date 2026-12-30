@@ -1,0 +1,1013 @@
+import { expect, test } from '@playwright/test';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { stringify } from 'yaml';
+
+/**
+ * Parcours E2E complets de la carte Git (GitHub seul) sur un faux serveur GitHub local
+ * (ports strictement dans 36500-36900, zéro appel réseau externe).
+ */
+test.skip(!!process.env.E2E_BASE_URL, 'demande son propre serveur isolé avec faux GitHub local');
+
+const TOKEN_MARKER = 'github_pat_E2E_SECRET_NEVER_LEAK_773311';
+
+/**
+ * Réserve un port libre dans la plage 36600-36850 sur 127.0.0.1.
+ * @param {number} start
+ * @returns {Promise<number>}
+ */
+async function freePort(start) {
+	for (let port = start; port <= 36880; port += 1) {
+		const ok = await new Promise((resolve) => {
+			const probe = createServer();
+			probe.once('error', () => resolve(false));
+			probe.listen(port, '127.0.0.1', () => probe.close(() => resolve(true)));
+		});
+		if (ok) return port;
+	}
+	throw new Error('Aucun port libre dans 36600-36880');
+}
+
+/** Construit 52 semaines de stats GitHub déterministes. */
+function makeWeeks52(seed = 1) {
+	return Array.from({ length: 52 }, (_, w) => ({
+		week: 1700000000 + w * 604800,
+		total: 10,
+		days: Array.from({ length: 7 }, (_, d) => (w + d + seed) % 5)
+	}));
+}
+
+/** Construit 14 jours de trafic vues/clones. */
+function makeTrafficDays(baseViews = 120) {
+	const now = Date.now();
+	const views = Array.from({ length: 14 }, (_, i) => {
+		const d = new Date(now - (13 - i) * 86_400_000).toISOString().slice(0, 10) + 'T00:00:00Z';
+		const count = baseViews + ((i * 23) % 90);
+		return { timestamp: d, count, uniques: Math.round(count * 0.35) };
+	});
+	const clones = views.map((v, i) => ({
+		timestamp: v.timestamp,
+		count: 8 + (i % 7),
+		uniques: 4 + (i % 4)
+	}));
+	return {
+		views: {
+			count: views.reduce((s, d) => s + d.count, 0),
+			uniques: views.reduce((s, d) => s + d.uniques, 0),
+			views
+		},
+		clones: {
+			count: clones.reduce((s, d) => s + d.count, 0),
+			uniques: clones.reduce((s, d) => s + d.uniques, 0),
+			clones
+		},
+		referrers: [
+			{ referrer: 'github.com', count: 510, uniques: 204 },
+			{ referrer: 'news.ycombinator.com', count: 312, uniques: 142 },
+			{ referrer: 'reddit.com', count: 148, uniques: 72 }
+		],
+		paths: [
+			{ path: '/nova/holo-relay', count: 720, uniques: 310 },
+			{ path: '/nova/holo-relay/releases', count: 245, uniques: 112 }
+		]
+	};
+}
+
+/**
+ * Définition d'un jeu complet de dépôts factices servi par le faux GitHub local.
+ * @param {{ mainFail?: boolean }} state
+ */
+function buildCatalog(state) {
+	const now = Date.now();
+	const iso = (/** @type {number} */ msAgo) => new Date(now - msAgo).toISOString();
+	const min = 60_000;
+	const hr = 3_600_000;
+	const day = 86_400_000;
+
+	/** @type {Record<string, any>} */
+	const catalog = {
+		'nova/holo-relay': {
+			meta: {
+				private: false,
+				default_branch: 'main',
+				stargazers_count: 418,
+				open_issues_count: 17
+			},
+			release: { tag_name: 'v2.4.1', published_at: iso(9 * day) },
+			runs: [
+				{
+					id: 9101,
+					name: 'CI // Build & Tests',
+					head_branch: 'main',
+					head_sha: '8f3c2a1000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: state.mainFail ? 'failure' : 'success',
+					run_started_at: iso(18 * min),
+					updated_at: iso(14 * min)
+				},
+				{
+					id: 9102,
+					name: 'Lint & Audit',
+					head_branch: 'feat/chacha20',
+					head_sha: '9b20d11000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'failure',
+					run_started_at: iso(2 * hr + 2 * min),
+					updated_at: iso(2 * hr)
+				},
+				{
+					id: 9103,
+					name: 'Release Docker',
+					head_branch: 'main',
+					head_sha: '3a7e410000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					run_started_at: iso(1 * day + 4 * min),
+					updated_at: iso(1 * day)
+				}
+			],
+			pulls: [
+				{
+					number: 139,
+					title: 'Chiffrement ChaCha20 pour les flux UDP',
+					draft: false,
+					user: { login: 'm.sora' },
+					created_at: iso(1 * day),
+					head: { sha: '9b20d11000000000000000000000000000000000' },
+					requested_reviewers: []
+				},
+				{
+					number: 142,
+					title: 'Pool de connexions WebSocket persistant',
+					draft: false,
+					user: { login: 'k.valen' },
+					created_at: iso(4 * hr),
+					head: { sha: '4d91e0b000000000000000000000000000000000' },
+					requested_reviewers: [{ login: 'reviewer' }]
+				},
+				{
+					number: 136,
+					title: 'Exporter les métriques en OpenTelemetry',
+					draft: true,
+					user: { login: 'r.chen' },
+					created_at: iso(3 * day),
+					head: { sha: '5c81f22000000000000000000000000000000000' },
+					requested_reviewers: []
+				}
+			],
+			prDetails: {
+				139: { mergeable: false, mergeable_state: 'dirty', checkConclusion: 'failure' },
+				142: { mergeable: true, mergeable_state: 'clean', checkConclusion: 'success' },
+				136: { mergeable: true, mergeable_state: 'clean', checkConclusion: 'success' }
+			},
+			commits: [
+				{
+					sha: '8f3c2a1000000000000000000000000000000000',
+					commit: {
+						message: 'fix(relay): corriger le dépassement de tampon sur trame tronquée',
+						author: { date: iso(14 * min) }
+					},
+					author: { login: 'k.valen' }
+				},
+				{
+					sha: '3a7e410000000000000000000000000000000000',
+					commit: {
+						message: 'perf(ring): préallouer les blocs de 64 Ko au démarrage',
+						author: { date: iso(1 * day) }
+					},
+					author: { login: 'm.sora' }
+				},
+				{
+					sha: '7c21f9e000000000000000000000000000000000',
+					commit: {
+						message: 'docs(install): exemple systemd avec redémarrage doux',
+						author: { date: iso(2 * day) }
+					},
+					author: { login: 'r.chen' }
+				},
+				{
+					sha: '1d08b55000000000000000000000000000000000',
+					commit: {
+						message: 'chore(deps): monter libtls en 1.8.4',
+						author: { date: iso(4 * day) }
+					},
+					author: { login: 'k.valen' }
+				}
+			],
+			traffic: makeTrafficDays(130)
+		},
+		'nova/pulse-agent': {
+			meta: { private: false, default_branch: 'main', stargazers_count: 184, open_issues_count: 7 },
+			release: { tag_name: 'v1.9.0', published_at: iso(16 * day) },
+			runs: [
+				{
+					id: 8201,
+					name: 'CI // Go Test',
+					head_branch: 'main',
+					head_sha: '5e12b8c000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					run_started_at: iso(3 * hr + 2 * min),
+					updated_at: iso(3 * hr)
+				}
+			],
+			pulls: [
+				{
+					number: 44,
+					title: 'Lecture SMART NVMe sans privilège root',
+					draft: false,
+					user: { login: 'm.sora' },
+					created_at: iso(5 * hr),
+					head: { sha: 'a904f22000000000000000000000000000000000' },
+					requested_reviewers: [{ login: 'reviewer' }]
+				}
+			],
+			prDetails: {
+				44: { mergeable: true, mergeable_state: 'clean', checkConclusion: 'success' }
+			},
+			commits: [
+				{
+					sha: '5e12b8c000000000000000000000000000000000',
+					commit: {
+						message: 'feat(sensors): lecture température GPU Intel Arc',
+						author: { date: iso(3 * hr) }
+					},
+					author: { login: 'k.valen' }
+				}
+			],
+			traffic: makeTrafficDays(55)
+		},
+		'kestrel/net-probe': {
+			meta: { private: false, default_branch: 'main', stargazers_count: 62, open_issues_count: 3 },
+			release: { tag_name: 'v0.8.2', published_at: iso(24 * day) },
+			runs: [
+				{
+					id: 7301,
+					name: 'CI // Rust Check',
+					head_branch: 'main',
+					head_sha: 'b44c910000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					run_started_at: iso(2 * day + 2 * min),
+					updated_at: iso(2 * day)
+				}
+			],
+			pulls: [],
+			prDetails: {},
+			commits: [
+				{
+					sha: 'b44c910000000000000000000000000000000000',
+					commit: {
+						message: 'perf(icmp): réduire la gigue de mesure sur IPv6',
+						author: { date: iso(2 * day) }
+					},
+					author: { login: 'a.kestrel' }
+				}
+			],
+			trafficForbidden: true
+		},
+		'orbital/synth-themes': {
+			meta: { private: false, default_branch: 'main', stargazers_count: 95, open_issues_count: 2 },
+			release: { tag_name: 'v1.3.0', published_at: iso(74 * day) },
+			runs: [
+				{
+					id: 6401,
+					name: 'CSS Lint',
+					head_branch: 'main',
+					head_sha: '91de3f0000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					run_started_at: iso(74 * day + 1 * min),
+					updated_at: iso(74 * day)
+				}
+			],
+			pulls: [],
+			prDetails: {},
+			commits: [
+				{
+					sha: '91de3f0000000000000000000000000000000000',
+					commit: {
+						message: 'style(palette): ajuster le contraste ambre OLED',
+						author: { date: iso(74 * day) }
+					},
+					author: { login: 'l.orb' }
+				}
+			],
+			traffic: makeTrafficDays(18)
+		},
+		// Dépôt privé (doit disparaître hors LAN sur TOUS les chemins)
+		'nova/secret-vault': {
+			meta: { private: true, default_branch: 'main', stargazers_count: 2, open_issues_count: 1 },
+			release: null,
+			runs: [
+				{
+					id: 9901,
+					name: 'Secret Build',
+					head_branch: 'main',
+					head_sha: 'aaaaaaa000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'failure',
+					run_started_at: iso(10 * min),
+					updated_at: iso(8 * min)
+				}
+			],
+			pulls: [],
+			prDetails: {},
+			commits: [
+				{
+					sha: 'aaaaaaa000000000000000000000000000000000',
+					commit: { message: 'secret internal change', author: { date: iso(8 * min) } },
+					author: { login: 'internal' }
+				}
+			],
+			traffic: makeTrafficDays(10)
+		},
+		// Dépôt à visibilité inconnue (`private` absent → fail-closed : traité comme privé)
+		'nova/unknown-vis': {
+			meta: { default_branch: 'main', stargazers_count: 1, open_issues_count: 0 },
+			release: null,
+			runs: [],
+			pulls: [],
+			prDetails: {},
+			commits: [
+				{
+					sha: 'bbbbbbb000000000000000000000000000000000',
+					commit: { message: 'unknown visibility commit', author: { date: iso(1 * hr) } },
+					author: { login: 'internal' }
+				}
+			],
+			traffic: makeTrafficDays(5)
+		}
+	};
+
+	// Dépôts supplémentaires pour les essais 8 dépôts (mixte + 8 dépôts TOUS à traiter)
+	const extraActions = [
+		['nova/edge-proxy', 'fail', false, false],
+		['nova/mesh-dns', 'fail', false, true],
+		['kestrel/log-sink', 'ok', true, false],
+		['kestrel/cert-watch', 'ok', true, true],
+		['orbital/frame-ui', 'ok', false, true],
+		['orbital/cron-guard', 'fail', true, true],
+		['nova/backup-kit', 'ok', false, false],
+		['kestrel/wake-lan', 'ok', false, false]
+	];
+	extraActions.forEach(([slug, ci, hasConflict, hasReview], idx) => {
+		const id = /** @type {string} */ (slug);
+		const sha = `c0ffee${idx}000000000000000000000000000000000`;
+		catalog[id] = {
+			meta: {
+				private: false,
+				default_branch: 'main',
+				stargazers_count: 20 + idx * 5,
+				open_issues_count: 2
+			},
+			release: null,
+			runs: [
+				{
+					id: 5000 + idx,
+					name: 'CI // Check',
+					head_branch: 'main',
+					head_sha: sha,
+					status: 'completed',
+					conclusion: ci === 'fail' ? 'failure' : 'success',
+					run_started_at: iso((idx + 2) * hr),
+					updated_at: iso((idx + 1) * hr)
+				}
+			],
+			pulls:
+				hasConflict || hasReview
+					? [
+							{
+								number: 10 + idx,
+								title: `Modification importante #${idx + 1}`,
+								draft: false,
+								user: { login: 'dev' },
+								created_at: iso(3 * hr),
+								head: { sha },
+								requested_reviewers: hasReview ? [{ login: 'reviewer' }] : []
+							}
+						]
+					: [],
+			prDetails:
+				hasConflict || hasReview
+					? {
+							[10 + idx]: {
+								mergeable: !hasConflict,
+								mergeable_state: hasConflict ? 'dirty' : 'clean',
+								checkConclusion: hasConflict ? 'failure' : 'success'
+							}
+						}
+					: {},
+			commits: [
+				{
+					sha,
+					commit: {
+						message: `fix(mod-${idx}): ajustement critique sur le chemin principal`,
+						author: { date: iso((idx + 1) * hr) }
+					},
+					author: { login: 'dev' }
+				}
+			],
+			traffic: makeTrafficDays(25)
+		};
+	});
+
+	return catalog;
+}
+
+/**
+ * Audit géométrique de la carte Git dans le navigateur :
+ * - aucun débordement interne de la carte (vertical/horizontal) ni de la page ;
+ * - aucun texte rogné ou qui se chevauche dans la carte ;
+ * - absence de la mention retirée « Vue compacte (< 1000 px) ».
+ * @param {import('@playwright/test').Page} page
+ */
+async function auditGitCard(page) {
+	return page.evaluate(() => {
+		const panel = /** @type {HTMLElement | null} */ (document.querySelector('.git-panel'));
+		if (!panel) return { missing: true };
+		const pRect = panel.getBoundingClientRect();
+		const docOverflowX = document.documentElement.scrollWidth - window.innerWidth;
+		const panelOverflowX = panel.scrollWidth - panel.clientWidth;
+		const panelOverflowY = panel.scrollHeight - panel.clientHeight;
+		const hasCompactMention = (panel.textContent ?? '').includes('Vue compacte');
+
+		// Collecte les boîtes VISIBLES des nœuds textes (rognées par tout ancêtre overflow:hidden)
+		const walker = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+		/** @type {{ text: string, top: number, bottom: number, left: number, right: number }[]} */
+		const boxes = [];
+		let node;
+		while ((node = walker.nextNode())) {
+			const txt = (node.textContent ?? '').trim();
+			if (!txt) continue;
+			const el = node.parentElement;
+			if (!el) continue;
+			if (el.closest('[popover]:not(:popover-open), .sr-only, [aria-hidden="true"]')) continue;
+			const cs = getComputedStyle(el);
+			if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
+			const range = document.createRange();
+			range.selectNodeContents(node);
+			const r = range.getBoundingClientRect();
+			let { top, bottom, left, right } = r;
+			for (let cur = el; cur && cur !== panel; cur = cur.parentElement) {
+				const st = getComputedStyle(cur);
+				if (st.overflowX === 'hidden' || st.overflowX === 'clip') {
+					const cr = cur.getBoundingClientRect();
+					left = Math.max(left, cr.left);
+					right = Math.min(right, cr.right);
+				}
+				if (st.overflowY === 'hidden' || st.overflowY === 'clip') {
+					const cr = cur.getBoundingClientRect();
+					top = Math.max(top, cr.top);
+					bottom = Math.min(bottom, cr.bottom);
+				}
+			}
+			if (right - left < 1 || bottom - top < 1) continue;
+			boxes.push({
+				text: txt.slice(0, 32),
+				top,
+				bottom,
+				left,
+				right
+			});
+		}
+
+		/** @type {string[]} */
+		const overlaps = [];
+		for (let i = 0; i < boxes.length; i += 1) {
+			for (let j = i + 1; j < boxes.length; j += 1) {
+				const a = boxes[i];
+				const b = boxes[j];
+				const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+				const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+				// Tolérance de 2 px sur l'interlignage et les bordures subpixel
+				if (ox > 3 && oy > 3) {
+					overlaps.push(`"${a.text}" ∩ "${b.text}" (${Math.round(ox)}×${Math.round(oy)})`);
+				}
+			}
+		}
+
+		return {
+			missing: false,
+			width: Math.round(pRect.width),
+			height: Math.round(pRect.height),
+			docOverflowX,
+			panelOverflowX,
+			panelOverflowY,
+			hasCompactMention,
+			overlaps
+		};
+	});
+}
+
+/** @type {(() => Promise<void>)[]} */
+const cleanups = [];
+let baseUrl = '';
+let configFile = '';
+const state = { mainFail: true };
+
+/** Écrit une config YAML et attend que le serveur incrémente sa révision de config. */
+async function setConfig(/** @type {Record<string, any>} */ cfg) {
+	const before = await (await fetch(`${baseUrl}/api/health`)).json().catch(() => null);
+	const prevRev = before?.config?.revision ?? -1;
+	const text = stringify(cfg);
+	await expect
+		.poll(
+			async () => {
+				// Juste après une écriture via l'interface, le serveur ignore brièvement fs.watch.
+				writeFileSync(configFile, text);
+				const cur = await (await fetch(`${baseUrl}/api/health`)).json().catch(() => null);
+				return cur?.config?.revision ?? -1;
+			},
+			{ timeout: 10_000, intervals: [250, 500, 800] }
+		)
+		.toBeGreaterThan(prevRev);
+}
+
+test.beforeAll(async () => {
+	const fakePort = await freePort(36610);
+	const appPort = await freePort(fakePort + 1);
+	baseUrl = `http://127.0.0.1:${appPort}`;
+
+	const fakeGithub = createServer((req, res) => {
+		const url = req.url ?? '/';
+		const catalog = buildCatalog(state);
+		const match = url.match(/^\/repos\/([^/]+\/[^/?]+)(.*)$/);
+		if (!match) {
+			res.writeHead(404);
+			return res.end('{}');
+		}
+		const slug = match[1];
+		const rest = match[2];
+		const entry = catalog[slug];
+		if (!entry) {
+			res.writeHead(404, { 'content-type': 'application/json' });
+			return res.end(JSON.stringify({ message: 'Not Found' }));
+		}
+		res.setHeader('content-type', 'application/json');
+		if (rest === '') return res.end(JSON.stringify(entry.meta));
+		if (rest === '/releases/latest') {
+			if (!entry.release) {
+				res.writeHead(404);
+				return res.end(JSON.stringify({ message: 'Not Found' }));
+			}
+			return res.end(JSON.stringify(entry.release));
+		}
+		if (rest.startsWith('/actions/runs'))
+			return res.end(JSON.stringify({ workflow_runs: entry.runs }));
+		if (rest.startsWith('/pulls?')) return res.end(JSON.stringify(entry.pulls));
+		const prMatch = rest.match(/^\/pulls\/(\d+)$/);
+		if (prMatch) {
+			const detail = entry.prDetails[Number(prMatch[1])] ?? {
+				mergeable: true,
+				mergeable_state: 'clean'
+			};
+			return res.end(JSON.stringify(detail));
+		}
+		if (rest.includes('/check-runs')) {
+			const found = Object.values(entry.prDetails).find(
+				(/** @type {any} */ d) => d.checkConclusion === 'failure'
+			);
+			const isFail = found && rest.includes('9b20d11');
+			return res.end(
+				JSON.stringify({
+					check_runs: [{ status: 'completed', conclusion: isFail ? 'failure' : 'success' }]
+				})
+			);
+		}
+		if (rest.startsWith('/commits')) return res.end(JSON.stringify(entry.commits));
+		if (rest === '/stats/commit_activity') return res.end(JSON.stringify(makeWeeks52(slug.length)));
+		if (rest.startsWith('/traffic/')) {
+			if (entry.trafficForbidden) {
+				res.writeHead(403);
+				return res.end(JSON.stringify({ message: 'Must have push access' }));
+			}
+			if (rest.startsWith('/traffic/views')) return res.end(JSON.stringify(entry.traffic.views));
+			if (rest.startsWith('/traffic/clones')) return res.end(JSON.stringify(entry.traffic.clones));
+			if (rest.startsWith('/traffic/popular/referrers'))
+				return res.end(JSON.stringify(entry.traffic.referrers));
+			if (rest.startsWith('/traffic/popular/paths'))
+				return res.end(JSON.stringify(entry.traffic.paths));
+		}
+		res.writeHead(404);
+		res.end('{}');
+	});
+
+	await new Promise((resolve) => fakeGithub.listen(fakePort, '127.0.0.1', () => resolve(null)));
+	cleanups.push(() => new Promise((resolve) => fakeGithub.close(() => resolve(undefined))));
+
+	const dir = mkdtempSync(join(tmpdir(), 'preemdesk-git-e2e-'));
+	configFile = join(dir, 'preemdesk.yaml');
+	const envFile = join(dir, '.env');
+	writeFileSync(envFile, `PREEMDESK_PASSWORD=git-e2e-admin\nGITHUB_TOKEN=${TOKEN_MARKER}\n`);
+	writeFileSync(
+		configFile,
+		stringify({
+			title: 'GIT//E2E',
+			locale: 'fr-FR',
+			appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+			providers: {
+				github: {
+					repos: [
+						'nova/holo-relay',
+						'nova/pulse-agent',
+						'kestrel/net-probe',
+						'orbital/synth-themes'
+					],
+					key: '${GITHUB_TOKEN}',
+					severity: 'critical'
+				}
+			},
+			layouts: {
+				desktop: {
+					columns: ['1fr'],
+					widgets: [{ type: 'git', col: 1 }]
+				},
+				desks: []
+			}
+		})
+	);
+
+	// Relais local strict : seul `https://api.github.com/...` est redirigé vers le faux GitHub local ; tout autre hôte externe est bloqué.
+	const preload = `
+import dns from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
+const { lookup } = dns;
+dns.lookup = (host, ...rest) =>
+  /^(localhost|127\\.|0\\.0\\.0\\.0$)/.test(host) ? lookup(host, ...rest) : rest.at(-1)(new Error('hors réseau'));
+const origReq = https.request.bind(https);
+https.request = (url, options, cb) => {
+  if (typeof url === 'string' && url.startsWith('https://api.github.com/')) {
+    const localUrl = 'http://127.0.0.1:${fakePort}' + url.slice('https://api.github.com'.length);
+    return http.request(localUrl, options, cb);
+  }
+  return origReq(url, options, cb);
+};
+`;
+
+	const inherited = Object.fromEntries(
+		Object.entries(process.env).filter(([key]) => !key.startsWith('PREEMDESK_'))
+	);
+	const child = spawn(
+		process.execPath,
+		['--import', `data:text/javascript,${encodeURIComponent(preload)}`, 'server.js'],
+		{
+			stdio: ['ignore', 'pipe', 'pipe'],
+			env: {
+				...inherited,
+				HOST: '127.0.0.1',
+				PORT: String(appPort),
+				ORIGIN: baseUrl,
+				PREEMDESK_CONFIG: configFile,
+				PREEMDESK_ENV: envFile
+			}
+		}
+	);
+	let stderr = '';
+	child.stderr?.on('data', (c) => (stderr += c.toString('utf8')));
+	cleanups.push(async () => {
+		const done = new Promise((r) => child.once('exit', r));
+		child.kill('SIGKILL');
+		if (child.exitCode === null) await done;
+		rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
+	});
+
+	await expect
+		.poll(async () => (await fetch(`${baseUrl}/api/health`).catch(() => null))?.ok, {
+			timeout: 25_000,
+			message: `Serveur E2E Git non prêt : ${stderr}`
+		})
+		.toBe(true);
+});
+
+test.afterAll(async () => {
+	for (const clean of cleanups.reverse()) await clean();
+});
+
+test('carte Git : tailles 342 à 1500 px, hauteurs fixes, 1 / 4 / 8 dépôts et zéro chevauchement', async ({
+	page
+}) => {
+	test.setTimeout(90_000);
+	const repos1 = ['nova/holo-relay'];
+	const repos4 = [
+		'nova/holo-relay',
+		'nova/pulse-agent',
+		'kestrel/net-probe',
+		'orbital/synth-themes'
+	];
+	const repos8AllAction = [
+		'nova/holo-relay',
+		'nova/edge-proxy',
+		'nova/mesh-dns',
+		'orbital/cron-guard',
+		'kestrel/log-sink',
+		'kestrel/cert-watch',
+		'nova/pulse-agent',
+		'orbital/frame-ui'
+	];
+
+	// 1) Petite carte (342 px et 360 px × 470 px) avec 1, 4 et 8 dépôts TOUS à traiter
+	for (const [label, repos] of /** @type {const} */ ([
+		['1 dépôt', repos1],
+		['4 dépôts', repos4],
+		['8 dépôts tous à traiter', repos8AllAction]
+	])) {
+		await setConfig({
+			title: 'GIT//E2E',
+			locale: 'fr-FR',
+			appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+			providers: {
+				github: { repos, key: '${GITHUB_TOKEN}', severity: 'critical' }
+			},
+			layouts: {
+				desktop: {
+					columns: ['1fr'],
+					widgets: [{ type: 'git', col: 1 }]
+				},
+				desks: []
+			}
+		});
+
+		for (const vpWidth of [360, 390]) {
+			await page.setViewportSize({ width: vpWidth, height: 560 });
+			await page.goto(`${baseUrl}/`);
+			await expect(page.locator('.git-panel')).toBeVisible();
+			// Fixe la hauteur de la carte à 470 px (hauteur de grille réelle) et vérifie 342 px utiles sur 360 px
+			await page.locator('.git-panel').evaluate((el) => {
+				/** @type {HTMLElement} */ (el).style.height = '470px';
+			});
+			await page.waitForTimeout(150);
+
+			const audit = await auditGitCard(page);
+			expect(audit.missing, `${label} @ ${vpWidth}px`).toBe(false);
+			expect(audit.hasCompactMention, `${label} @ ${vpWidth}px`).toBe(false);
+			expect(audit.docOverflowX, `${label} @ ${vpWidth}px docOverflowX`).toBeLessThanOrEqual(2);
+			expect(audit.panelOverflowX, `${label} @ ${vpWidth}px panelOverflowX`).toBeLessThanOrEqual(2);
+			expect(audit.panelOverflowY, `${label} @ ${vpWidth}px panelOverflowY`).toBeLessThanOrEqual(2);
+			expect(audit.overlaps, `${label} @ ${vpWidth}px overlaps`).toEqual([]);
+
+			if (repos.length === 8) {
+				// Aucun dépôt à traiter n'est perdu : visible en ligne OU compté dans "+N à voir"
+				const visibleRows = await page.locator('.small-row').count();
+				const moreBtn = page.locator('.small-more-btn');
+				const hasMore = (await moreBtn.count()) > 0;
+				if (hasMore) {
+					const text = (await moreBtn.textContent()) ?? '';
+					const m = text.match(/\+(\d+)\s+à voir/);
+					expect(m, `texte +N à voir attendu : "${text}"`).not.toBeNull();
+					expect(visibleRows + Number(m?.[1] ?? 0)).toBe(8);
+				} else {
+					expect(visibleRows).toBe(8);
+				}
+			}
+		}
+	}
+
+	// 2) Carte étroite 850 px (tient en 1080p, Actions & PR en premier, Activité dans 2e onglet, pas de « Vue compacte »)
+	await setConfig({
+		title: 'GIT//E2E',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: {
+			github: { repos: repos4, key: '${GITHUB_TOKEN}', severity: 'critical' }
+		},
+		layouts: {
+			desktop: {
+				columns: ['1fr'],
+				widgets: [{ type: 'git', col: 1 }]
+			},
+			desks: []
+		}
+	});
+
+	await page.setViewportSize({ width: 880, height: 1080 });
+	await page.goto(`${baseUrl}/`);
+	await expect(page.locator('.git-panel')).toBeVisible();
+	await page.waitForTimeout(200);
+	const narrowAudit = await auditGitCard(page);
+	expect(narrowAudit.width).toBeGreaterThanOrEqual(560);
+	expect(narrowAudit.width).toBeLessThan(1000);
+	expect(narrowAudit.hasCompactMention).toBe(false);
+	expect(narrowAudit.height).toBeLessThanOrEqual(980);
+	expect(narrowAudit.panelOverflowY).toBeLessThanOrEqual(2);
+	expect(narrowAudit.overlaps).toEqual([]);
+	// Actions et PR visibles d'emblée dans APERÇU ; Activité absente tant qu'on n'ouvre pas le 2e onglet
+	await expect(page.locator('.git-panel').getByText('Actions récentes')).toBeVisible();
+	await expect(page.locator('.git-panel').getByText('Pull Requests ouvertes')).toBeVisible();
+	await expect(page.locator('.git-panel .matrix-grid')).toHaveCount(0);
+	await page.locator('.narrow-bar [role="tab"]').nth(1).click();
+	await expect(page.locator('.git-panel .matrix-grid')).toBeVisible();
+
+	// 3) Grande carte à 1080 px, 1280 px et 1500 px (et 1920×1080)
+	for (const [w, h] of /** @type {const} */ ([
+		[1100, 900],
+		[1320, 960],
+		[1540, 1080]
+	])) {
+		await page.setViewportSize({ width: w, height: h });
+		await page.goto(`${baseUrl}/`);
+		await expect(page.locator('.git-panel .matrix-grid')).toBeVisible();
+		await page.waitForTimeout(150);
+		const audit = await auditGitCard(page);
+		expect(audit.hasCompactMention, `${w}×${h}`).toBe(false);
+		expect(audit.panelOverflowX, `${w}×${h} overflowX`).toBeLessThanOrEqual(2);
+		expect(audit.panelOverflowY, `${w}×${h} overflowY`).toBeLessThanOrEqual(2);
+		expect(audit.overlaps, `${w}×${h} overlaps`).toEqual([]);
+	}
+});
+
+test('carte Git : menu roue crantée (4 combinaisons + YAML), clavier Échap et 403 trafic discret', async ({
+	page
+}) => {
+	test.setTimeout(60_000);
+	await setConfig({
+		title: 'GIT//E2E',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: {
+			github: {
+				repos: ['nova/holo-relay', 'nova/pulse-agent', 'kestrel/net-probe', 'orbital/synth-themes'],
+				key: '${GITHUB_TOKEN}',
+				severity: 'critical'
+			}
+		},
+		layouts: {
+			desktop: {
+				columns: ['1fr'],
+				widgets: [{ type: 'git', col: 1 }]
+			},
+			desks: []
+		}
+	});
+
+	await page.setViewportSize({ width: 1440, height: 960 });
+	// Ouvre une session admin pour tester l'écriture réelle de `options.hide` dans preemdesk.yaml
+	await page.goto(`${baseUrl}/settings`);
+	await page.locator('input[type="password"]').fill('git-e2e-admin');
+	await page.getByRole('button', { name: /ENTRER|SIGN IN|ENTER/i }).click();
+	await expect(page.getByRole('button', { name: /^API ·/ })).toBeVisible();
+
+	await page.goto(`${baseUrl}/`);
+	await expect(page.locator('.git-panel .matrix-grid')).toBeVisible();
+
+	// 1. Les deux cochés : Activité = 12 semaines (84 cases) + Trafic présent
+	await expect(page.locator('.git-panel .matrix-grid .m-cell')).toHaveCount(84);
+	await expect(page.locator('.git-panel .traffic-svg')).toBeVisible();
+
+	// 2. Décocher Trafic au clavier + Échap rend le focus à la roue crantée (défaut d corrigé)
+	await page.locator('.git-panel').hover();
+	const gear = page.locator('.git-panel .gear');
+	await expect(gear).toBeVisible();
+	await gear.focus();
+	await gear.click();
+	const trafficBox = page.locator('.gear-panel input[type="checkbox"]').nth(1);
+	await expect(trafficBox).toBeVisible();
+	await trafficBox.focus();
+	await page.keyboard.press('Space');
+	await expect(page.locator('.git-panel .traffic-svg')).toHaveCount(0);
+	// Activité seule -> 26 semaines (182 cases) !
+	await expect(page.locator('.git-panel .matrix-grid .m-cell')).toHaveCount(182);
+
+	// Appui sur Échap -> ferme le menu et rend le focus à la roue crantée
+	await page.keyboard.press('Escape');
+	await expect(gear).toBeFocused();
+
+	// Vérifie l'écriture réelle dans preemdesk.yaml
+	await expect
+		.poll(() => readFileSync(configFile, 'utf8'), { timeout: 5000 })
+		.toMatch(/hide:\s*\[\s*traffic\s*\]|-\s+traffic/);
+
+	// 3. Décocher aussi Activité -> les deux masqués -> Commits passe en colonne droite
+	await gear.click();
+	await page.locator('.gear-panel input[type="checkbox"]').nth(0).uncheck();
+	await expect(page.locator('.git-panel .matrix-grid')).toHaveCount(0);
+	await expect(page.locator('.git-panel .col-right .commit-list')).toBeVisible();
+
+	// 4. Recocher Trafic seul -> Trafic seul visible
+	await page.locator('.gear-panel input[type="checkbox"]').nth(1).check();
+	await expect(page.locator('.git-panel .traffic-svg')).toBeVisible();
+	await expect(page.locator('.git-panel .matrix-grid')).toHaveCount(0);
+
+	// 5. Recocher Activité -> retour aux deux ; puis naviguer au clavier vers kestrel/net-probe (403 trafic)
+	await page.locator('.gear-panel input[type="checkbox"]').nth(0).check();
+	await page.keyboard.press('Escape');
+	await expect(gear).toBeFocused();
+
+	const firstTab = page.locator('.repo-tabs [role="tab"]').first();
+	await firstTab.focus();
+	await page.keyboard.press('ArrowRight');
+	await page.keyboard.press('ArrowRight');
+	// kestrel/net-probe est sélectionné : note courte discrète, pas d'alerte orange, Activité passe à 26 semaines
+	await expect(page.locator('.git-panel .traffic-quiet-note')).toBeVisible();
+	await expect(page.locator('.git-panel .matrix-grid .m-cell')).toHaveCount(182);
+});
+
+test('visite de l’extérieur : privé et inconnu absents de TOUS les chemins, trafic absent, jeton absent', async ({
+	page,
+	request
+}) => {
+	state.mainFail = true;
+	await setConfig({
+		title: 'GIT//E2E',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: {
+			github: {
+				repos: ['nova/holo-relay', 'nova/secret-vault', 'nova/unknown-vis'],
+				key: '${GITHUB_TOKEN}',
+				severity: 'critical'
+			}
+		},
+		layouts: {
+			desktop: {
+				columns: ['24rem', '1fr'],
+				widgets: [
+					{ type: 'alerts', col: 1 },
+					{ type: 'git', col: 2 }
+				]
+			},
+			desks: []
+		}
+	});
+
+	// En LAN : les 3 dépôts sont présents, et 2 alertes (holo-relay + secret-vault)
+	const lanGit = await (await request.get(`${baseUrl}/api/widgets/git`)).json();
+	expect(lanGit.data.repos.map((/** @type {any} */ r) => r.id)).toContain('nova/secret-vault');
+	expect(lanGit.data.repos.map((/** @type {any} */ r) => r.id)).toContain('nova/unknown-vis');
+	expect(JSON.stringify(lanGit)).not.toContain(TOKEN_MARKER);
+
+	const lanAlerts = await (await request.get(`${baseUrl}/api/widgets/alerts`)).json();
+	expect(lanAlerts.data.alerts.some((/** @type {any} */ a) => a.id === 'git:nova/holo-relay')).toBe(
+		true
+	);
+	expect(
+		lanAlerts.data.alerts.some((/** @type {any} */ a) => a.id === 'git:nova/secret-vault')
+	).toBe(true);
+
+	// De l'extérieur : privé, inconnu, trafic et jeton 100 % absents sur CHAQUE chemin
+	const outsideHeaders = { 'x-forwarded-for': '203.0.113.7' };
+	for (const path of [
+		'/api/widgets/git',
+		'/api/widgets/alerts',
+		'/api/history',
+		'/api/report',
+		'/'
+	]) {
+		const res = await request.get(`${baseUrl}${path}`, { headers: outsideHeaders });
+		const text = await res.text();
+		expect(text, `fuite privé sur ${path}`).not.toContain('secret-vault');
+		expect(text, `fuite inconnu sur ${path}`).not.toContain('unknown-vis');
+		expect(text, `fuite jeton sur ${path}`).not.toContain(TOKEN_MARKER);
+	}
+
+	const outGit = await (
+		await request.get(`${baseUrl}/api/widgets/git`, { headers: outsideHeaders })
+	).json();
+	expect(outGit.data.outside).toBe(true);
+	expect(outGit.data.repos.map((/** @type {any} */ r) => r.id)).toEqual(['nova/holo-relay']);
+	expect(outGit.data.repos[0].traffic).toBeNull();
+
+	// Rendu navigateur en visite extérieure (`?zone=outside`) : ni secret-vault, ni unknown-vis, ni trafic
+	await page.setViewportSize({ width: 1440, height: 960 });
+	await page.goto(`${baseUrl}/?zone=outside`);
+	await expect(page.locator('.git-panel')).toBeVisible();
+	const bodyText = await page.locator('body').textContent();
+	expect(bodyText).toContain('holo-relay');
+	expect(bodyText).not.toContain('secret-vault');
+	expect(bodyText).not.toContain('unknown-vis');
+	await expect(page.locator('.git-panel .traffic-svg')).toHaveCount(0);
+	await expect(page.locator('.git-panel .gear')).toHaveCount(0);
+
+	// Retour au vert sur main : l'alerte disparaît
+	state.mainFail = false;
+	await setConfig({
+		title: 'GIT//E2E-GREEN',
+		locale: 'fr-FR',
+		appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+		providers: {
+			github: {
+				repos: ['nova/holo-relay'],
+				key: '${GITHUB_TOKEN}',
+				severity: 'critical'
+			}
+		},
+		layouts: {
+			desktop: {
+				columns: ['24rem', '1fr'],
+				widgets: [
+					{ type: 'alerts', col: 1 },
+					{ type: 'git', col: 2 }
+				]
+			},
+			desks: []
+		}
+	});
+	const greenAlerts = await (await request.get(`${baseUrl}/api/widgets/alerts`)).json();
+	expect(
+		greenAlerts.data.alerts.some((/** @type {any} */ a) => a.id === 'git:nova/holo-relay')
+	).toBe(false);
+});

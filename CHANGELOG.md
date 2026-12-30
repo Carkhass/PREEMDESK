@@ -11,6 +11,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   `x-ratelimit-reset`, isolation des pannes par bloc (`403`, `202`, `404`, JSON invalide, taille bornée). Hors LAN,
   les dépôts privés ou de visibilité inconnue disparaissent de tous les chemins (carte, alertes, historique) et le
   trafic ne part jamais ; aucune donnée Git n’entre dans l’assistant, MCP, la boîte noire ni les bilans.
+- **Alertes et démo GitHub.** Échec de la dernière action de la branche principale remonté dans la carte Alertes
+  (gravité réglable, une seule alerte par dépôt, disparue au retour au vert, sans doublon avec Automatisations) ;
+  données de démo dans `mock.js` exposées dans `?demo=1` (sonde `POULS`, onglet `GIT` de `DESK` et mobile, sans
+  ajouter de desk ni modifier `NETWORK`).
 - **Carte `GIT` adaptative (petite, étroite 560–999 px, grande ≥ 1000 px).** S’adapte à sa largeur et sa hauteur
   réelles sans défilement ni texte rogné : en petite carte, les dépôts à traiter passent sur une ligne quand la hauteur
   manque puis dans `+N à voir` avec le compte exact par état ; en carte étroite, Actions et PR passent en premier et
