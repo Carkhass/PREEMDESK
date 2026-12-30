@@ -24,6 +24,7 @@ import { t } from '#lib/i18n/t.js';
  *   author: string,
  *   at: number | null,
  *   conflict: boolean,
+ *   conflictChecked?: boolean,
  *   checks: 'ok' | 'fail' | 'pending' | 'none',
  *   reviewRequested: boolean,
  *   draft: boolean,
@@ -69,6 +70,7 @@ import { t } from '#lib/i18n/t.js';
  *   quiet: boolean,
  *   reviewCount: number,
  *   conflictCount: number,
+ *   conflictsUnchecked: number,
  *   prCount: number,
  *   runs: GitRun[],
  *   prs: GitPr[],
@@ -88,7 +90,7 @@ import { t } from '#lib/i18n/t.js';
  *   rateResetAt?: number | null,
  *   note?: string | null,
  *   repos: GitRepo[],
- *   summary: { total: number, failCount: number, reviewCount: number, conflictCount: number }
+ *   summary: { total: number, failCount: number, reviewCount: number, conflictCount: number, conflictsUnchecked?: number }
  * }} GitData
  */
 
@@ -350,18 +352,27 @@ export function mapPrActionRuns(payload) {
 
 /**
  * Traduit la liste des PR ouvertes et leurs détails optionnels (conflits + état Actions).
+ * Indique également combien de PR ouvertes n'ont pas eu leur statut de conflit vérifié (`/pulls/{n}`).
  * @param {any} listPayload
  * @param {string} owner
  * @param {string} name
  * @param {Map<number, { detail?: any, runs?: any }>} [details]
- * @returns {{ prs: GitPr[], prCount: number }}
+ * @returns {{ prs: GitPr[], prCount: number, conflictsUnchecked: number }}
  */
 export function mapGitHubPrs(listPayload, owner, name, details = new Map()) {
 	const list = Array.isArray(listPayload) ? listPayload : [];
+	let checkedCount = 0;
+	for (const pr of list) {
+		const num = Number(pr?.number);
+		if (Number.isInteger(num) && num > 0 && details.get(num)?.detail !== undefined) {
+			checkedCount += 1;
+		}
+	}
 	const prs = list.slice(0, 10).map((/** @type {any} */ pr) => {
 		const num = Number(pr?.number);
 		const validNum = Number.isInteger(num) && num > 0 ? num : 0;
 		const extra = details.get(validNum);
+		const conflictChecked = extra?.detail !== undefined;
 		const mergeableState = String(extra?.detail?.mergeable_state ?? '').toLowerCase();
 		const conflict = mergeableState === 'dirty' || extra?.detail?.mergeable === false;
 		const checks = extra?.runs ? mapPrActionRuns(extra.runs) : 'none';
@@ -374,13 +385,18 @@ export function mapGitHubPrs(listPayload, owner, name, details = new Map()) {
 			author: cleanText(pr?.user?.login ?? '', 60),
 			at: parseTime(pr?.created_at ?? pr?.updated_at),
 			conflict,
+			conflictChecked,
 			checks,
 			reviewRequested: requested && !pr?.draft,
 			draft: Boolean(pr?.draft),
 			href: validNum ? githubRepoHref(owner, name, `/pull/${validNum}`) : null
 		};
 	});
-	return { prs, prCount: list.length };
+	return {
+		prs,
+		prCount: list.length,
+		conflictsUnchecked: Math.max(0, list.length - checkedCount)
+	};
 }
 
 /**
@@ -527,7 +543,8 @@ export function computeGitSummary(repos) {
 		total: repos.length,
 		failCount: repos.filter((r) => r.mainCi === 'fail').length,
 		reviewCount: repos.reduce((sum, r) => sum + (r.reviewCount || 0), 0),
-		conflictCount: repos.reduce((sum, r) => sum + (r.conflictCount || 0), 0)
+		conflictCount: repos.reduce((sum, r) => sum + (r.conflictCount || 0), 0),
+		conflictsUnchecked: repos.reduce((sum, r) => sum + (r.conflictsUnchecked || 0), 0)
 	};
 }
 
@@ -627,7 +644,7 @@ export function mapGitHubRepo({
 		...latestMainFails,
 		...allRuns.filter((r) => !displayIds.has(r.id))
 	].slice(0, 15);
-	const { prs, prCount } = mapGitHubPrs(pullsPayload, owner, name, prDetails);
+	const { prs, prCount, conflictsUnchecked } = mapGitHubPrs(pullsPayload, owner, name, prDetails);
 	const commits = mapGitHubCommits(commitsPayload, owner, name, allRuns);
 	// Enrichit chaque action avec le message du commit connu si `display_title` manque ou répète le workflow.
 	const commitMsgBySha = new Map(
@@ -669,6 +686,7 @@ export function mapGitHubRepo({
 		quiet,
 		reviewCount: prs.filter((pr) => pr.reviewRequested).length,
 		conflictCount: prs.filter((pr) => pr.conflict).length,
+		conflictsUnchecked,
 		prCount,
 		runs,
 		prs,
@@ -709,6 +727,54 @@ export function screenGitData(data) {
 		note: null,
 		repos: publicRepos,
 		summary: computeGitSummary(publicRepos)
+	};
+}
+
+/**
+ * Fusionne le relevé parent frais `data` avec :
+ * - `openDetail` : relevé frais du dépôt actuellement ouvert en détail (uniquement si issu du même relevé `data`) ;
+ * - `staggerSnapshot` : lot étalé d'activité/conflits issu du même relevé `data` (jamais conservé au relevé suivant) ;
+ * - `cachedActivity` / `cachedTraffic` : uniquement pour compléter un bloc encore `unloaded`.
+ * Hors détail ouvert, les données fraîches priment TOUJOURS (actions, PR, conflits, commits, état de main).
+ * @param {GitData | null} data
+ * @param {{ id: string, repo: GitRepo, dataRef: GitData } | null} openDetail
+ * @param {{ dataRef: GitData, reposById: Record<string, GitRepo> } | null} staggerSnapshot
+ * @param {Record<string, GitActivity>} cachedActivity
+ * @param {Record<string, GitTraffic | null>} cachedTraffic
+ * @returns {GitData | null}
+ */
+export function mergeGitWidgetData(
+	data,
+	openDetail,
+	staggerSnapshot,
+	cachedActivity,
+	cachedTraffic
+) {
+	if (!data) return null;
+	const hasStagger = Boolean(staggerSnapshot && staggerSnapshot.dataRef === data);
+	const mergedRepos = (data.repos ?? []).map((repo) => {
+		if (openDetail && openDetail.id === repo.id && openDetail.dataRef === data) {
+			return data.outside ? { ...openDetail.repo, traffic: null } : openDetail.repo;
+		}
+		const base = (hasStagger && staggerSnapshot?.reposById[repo.id]) || repo;
+		const extraAct = cachedActivity[repo.id];
+		const activity =
+			base.activity?.status === 'unloaded' && extraAct && extraAct.status !== 'unloaded'
+				? extraAct
+				: base.activity;
+		const extraTraffic = cachedTraffic[repo.id];
+		const traffic = data.outside
+			? null
+			: base.traffic?.status === 'unloaded' && extraTraffic && extraTraffic.status !== 'unloaded'
+				? extraTraffic
+				: base.traffic;
+		if (base === repo && activity === base.activity && traffic === base.traffic) return repo;
+		return { ...base, activity, traffic };
+	});
+	return {
+		...data,
+		repos: mergedRepos,
+		summary: computeGitSummary(mergedRepos)
 	};
 }
 

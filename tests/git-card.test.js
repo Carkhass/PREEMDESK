@@ -22,6 +22,7 @@ import * as v from 'valibot';
 import { fieldsForGitView, GIT_VIEWS, gitViewOf, resolveGitView } from '#lib/widgets/git/views.js';
 import { ConfigSchema } from '#lib/config/schema.js';
 import { applyEdits } from '#lib/config/write.js';
+import { mergeGitWidgetData } from '#lib/providers/git.js';
 
 /** @param {string} id @param {Partial<import('#lib/providers/git.js').GitRepo>} [extra] */
 function makeRepo(id, extra = {}) {
@@ -622,4 +623,77 @@ test('lot 5B : planTileGrid, planTableRowsMeasured (agrandissement + jamais éch
 			`aucun req/h dans l’en-tête de ${file}`
 		);
 	}
+});
+
+test('défaut 1 : mergeGitWidgetData fait primer les données fraîches et ne fige jamais runs ni conflits', () => {
+	const oldRepo = makeRepo('nova/alpha', {
+		mainCi: 'ok',
+		conflictCount: 1,
+		conflictsUnchecked: 0,
+		runs: [
+			{ id: '1', name: 'CI', branch: 'main', isMain: true, status: 'ok', durationSec: 10, at: 1, sha: 'a', href: null },
+			{ id: '2', name: 'PR', branch: 'feat', isMain: false, status: 'ok', durationSec: 10, at: 2, sha: 'b', href: null }
+		],
+		prs: [
+			{ number: 7, title: 'PR 7', author: 'a', at: 1, conflict: true, conflictChecked: true, checks: 'ok', reviewRequested: false, draft: false, href: null }
+		],
+		activity: { status: 'ok', weeks26: new Array(182).fill(1), total12: 84, total26: 182 },
+		traffic: { status: 'ok', viewsTotal: 10, viewsUniques: 5, clonesTotal: 1, clonesUniques: 1, days: [], referrers: [], paths: [] }
+	});
+
+	// Nouveau relevé parent : un nouvel échec main, 1 seule run, conflit résolu (conflictCount: 0), activité non encore incluse
+	const freshRepo = makeRepo('nova/alpha', {
+		mainCi: 'fail',
+		conflictCount: 0,
+		conflictsUnchecked: 0,
+		runs: [
+			{ id: '3', name: 'CI', branch: 'main', isMain: true, status: 'fail', durationSec: 12, at: 3, sha: 'c', href: null }
+		],
+		prs: [
+			{ number: 7, title: 'PR 7', author: 'a', at: 1, conflict: false, conflictChecked: true, checks: 'none', reviewRequested: false, draft: false, href: null }
+		],
+		activity: { status: 'unloaded', weeks26: [], total12: 0, total26: 0 },
+		traffic: { status: 'unloaded', viewsTotal: 0, viewsUniques: 0, clonesTotal: 0, clonesUniques: 0, days: [], referrers: [], paths: [] }
+	});
+	const data1 = { source: 'github', provider: 'github', repos: [oldRepo], summary: { total: 1, failCount: 0, reviewCount: 0, conflictCount: 1 } };
+	const data2 = { source: 'github', provider: 'github', repos: [freshRepo], summary: { total: 1, failCount: 1, reviewCount: 0, conflictCount: 0 } };
+
+	// 1. Hors détail ouvert (ou openDetail issu d'un relevé précédent `data1`) : les données fraîches `data2` priment,
+	//    seuls activité et trafic `unloaded` sont repris du cache.
+	const mergedClosed = mergeGitWidgetData(
+		data2,
+		{ id: 'nova/alpha', repo: oldRepo, dataRef: data1 },
+		{ dataRef: data1, reposById: { 'nova/alpha': oldRepo } },
+		{ 'nova/alpha': oldRepo.activity },
+		{ 'nova/alpha': oldRepo.traffic }
+	);
+	assert.equal(mergedClosed?.repos[0].mainCi, 'fail');
+	assert.equal(mergedClosed?.repos[0].runs.length, 1, 'ne garde pas une vieille liste de runs plus longue');
+	assert.equal(mergedClosed?.repos[0].runs[0].id, '3');
+	assert.equal(mergedClosed?.repos[0].conflictCount, 0, 'un conflit résolu disparaît aussitôt');
+	assert.equal(mergedClosed?.summary.conflictCount, 0);
+	assert.equal(mergedClosed?.repos[0].activity.status, 'ok', 'activité chargée conservée');
+	assert.equal(mergedClosed?.repos[0].traffic?.status, 'ok', 'trafic chargé conservé');
+
+	// 2. Dépôt ouvert avec relevé frais relié au même `data2` : toutes ses données fraîches sont affichées.
+	const freshDetailRepo = { ...freshRepo, runs: [...freshRepo.runs, { id: '4', name: 'PR CI', branch: 'feat', isMain: false, status: 'fail', durationSec: 5, at: 4, sha: 'd', href: null }] };
+	const mergedOpen = mergeGitWidgetData(
+		data2,
+		{ id: 'nova/alpha', repo: freshDetailRepo, dataRef: data2 },
+		null,
+		{},
+		{}
+	);
+	assert.equal(mergedOpen?.repos[0].runs.length, 2);
+	assert.equal(mergedOpen?.repos[0].conflictCount, 0);
+
+	// 3. Hors LAN : le trafic reste toujours null même si en cache.
+	const mergedOut = mergeGitWidgetData(
+		{ ...data2, outside: true },
+		null,
+		null,
+		{ 'nova/alpha': oldRepo.activity },
+		{ 'nova/alpha': oldRepo.traffic }
+	);
+	assert.equal(mergedOut?.repos[0].traffic, null);
 });

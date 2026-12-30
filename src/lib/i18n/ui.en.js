@@ -4068,6 +4068,7 @@ export const UI_EN = {
 	'Activité mise de côté (<= 48 req/h sans jeton) pour préserver commits et état de main.':
 		'Activity paused (<= 48 req/h without token) to preserve commits and main status.',
 	'{n} PR': { one: '{n} PR', other: '{n} PRs' },
+	'conflits non vérifiés': 'conflicts not verified',
 	'vue Git invalide : attendu auto, tiles, table ou detail':
 		'invalid Git view: expected auto, tiles, table or detail'
 };

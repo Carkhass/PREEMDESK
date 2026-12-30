@@ -1882,9 +1882,13 @@ test('lot 5 — comptage sur 1 h (1, 2, 6, 7, 8, 20 dépôts), activité étalé
 			);
 			if (count >= 2) {
 				assert.equal(
-					hits.filter((u) => /\/pulls\/\d+$/.test(u) || u.includes('/traffic/')).length,
+					hits.filter((u) => u.includes('/traffic/') || u.includes('head_sha=')).length,
 					0,
-					`avec jeton (${count} dépôts), aucun détail PR ni trafic avant ouverture d’un dépôt`
+					`avec jeton (${count} dépôts), aucun trafic ni actions par PR avant ouverture d’un dépôt`
+				);
+				assert.ok(
+					hits.filter((u) => /\/pulls\/\d+$/.test(u)).length <= 12,
+					`avec jeton (${count} dépôts), lecture /pulls/{n} étalée au démarrage (<= 4 dépôts × 3 PR)`
 				);
 			}
 
@@ -1910,7 +1914,8 @@ test('lot 5 — comptage sur 1 h (1, 2, 6, 7, 8, 20 dépôts), activité étalé
 			for (const [slug, n] of actPerRepo) {
 				assert.equal(n, 1, `${slug} : /stats/commit_activity doit être lu 1×/h max (obtenu ${n})`);
 			}
-			// Détail PR uniquement sur le dépôt ouvert (repos[0]) et uniquement les 5 PR les plus récentes (#17..#13)
+			// Détail PR : 5 plus récentes (#13..#17) sur le dépôt ouvert (repos[0]), 3 plus récentes (#15..#17)
+			// en vue d'ensemble (conflits seuls, jamais les actions par PR sur les autres dépôts).
 			const prDetailNums = new Set(
 				hits
 					.map((u) => u.match(/^\/repos\/([^/]+\/[^/]+)\/pulls\/(\d+)$/))
@@ -1918,10 +1923,25 @@ test('lot 5 — comptage sur 1 h (1, 2, 6, 7, 8, 20 dépôts), activité étalé
 					.map((m) => `${m?.[1]}#${m?.[2]}`)
 			);
 			for (const entry of prDetailNums) {
-				assert.ok(entry.startsWith(`${repos[0]}#`), `détail PR réservé au dépôt ouvert : ${entry}`);
-				const num = Number(entry.split('#')[1]);
-				assert.ok(num >= 13 && num <= 17, `seules les 5 PR récentes (#13..#17) lues (vu #${num})`);
+				const [slug, rawNum] = entry.split('#');
+				const num = Number(rawNum);
+				if (slug === repos[0]) {
+					assert.ok(num >= 13 && num <= 17, `dépôt ouvert : 5 PR récentes (#13..#17) lues (vu #${num})`);
+				} else {
+					assert.ok(
+						num >= 15 && num <= 17,
+						`vue d’ensemble (${slug}) : 3 PR récentes (#15..#17) seulement (vu #${num})`
+					);
+				}
 			}
+			const prActionsOtherRepos = hits.filter(
+				(u) => u.includes('head_sha=') && !u.startsWith(`/repos/${repos[0]}/`)
+			);
+			assert.equal(
+				prActionsOtherRepos.length,
+				0,
+				'aucune lecture /actions/runs?head_sha= hors dépôt ouvert'
+			);
 
 			// 2) SANS JETON : <= 48 req/h activité comprise, et commits/main jamais sacrifiés si budget serré
 			hits = [];
@@ -2080,5 +2100,91 @@ test('lot 5 — hors LAN : réponses strictement identiques avec/sans dépôts p
 	} finally {
 		await srvA.close();
 		await srvB.close();
+	}
+});
+
+test('défaut 2 : conflits visibles en vue d’ensemble sur 20 dépôts (3 PR/dépôt, 15 min, < 2 000 req/h) et conflictsUnchecked', async () => {
+	/** @type {string[]} */
+	const hits = [];
+	const srv = await startFakeGitHub((req, res) => {
+		const url = req.url ?? '/';
+		hits.push(url);
+		res.setHeader('content-type', 'application/json');
+		if (/^\/repos\/[^/]+\/[^/?]+$/.test(url)) {
+			return res.end(
+				JSON.stringify({ private: false, default_branch: 'main', stargazers_count: 5, open_issues_count: 4 })
+			);
+		}
+		if (url.includes('/releases')) return res.end('[]');
+		if (url.includes('/actions/runs')) return res.end(JSON.stringify({ workflow_runs: [] }));
+		if (url.includes('/commits')) {
+			return res.end(
+				JSON.stringify([
+					{
+						sha: '1111111000000000000000000000000000000000',
+						commit: { message: 'fix: base', author: { date: '2026-12-30T10:00:00Z' } },
+						author: { login: 'dev' }
+					}
+				])
+			);
+		}
+		if (url.includes('/pulls?')) {
+			// 4 PR ouvertes par dépôt : les 3 plus récentes (#12..#14) vérifiées en vue d'ensemble, #11 non vérifiée.
+			return res.end(
+				JSON.stringify(
+					[11, 12, 13, 14].map((num) => ({
+						number: num,
+						title: `PR #${num}`,
+						draft: false,
+						user: { login: 'dev' },
+						created_at: `2026-12-0${num - 10}T10:00:00Z`,
+						updated_at: `2026-12-${num}T10:00:00Z`,
+						head: { sha: `aaaa${num}0000000000000000000000000000000000` },
+						requested_reviewers: []
+					}))
+				)
+			);
+		}
+		if (/\/pulls\/14$/.test(url)) {
+			return res.end(JSON.stringify({ mergeable: false, mergeable_state: 'dirty' }));
+		}
+		if (/\/pulls\/\d+$/.test(url)) {
+			return res.end(JSON.stringify({ mergeable: true, mergeable_state: 'clean' }));
+		}
+		if (url.includes('/stats/commit_activity')) return res.end('[]');
+		res.end('{}');
+	});
+
+	try {
+		const repos = Array.from({ length: 20 }, (_, i) => `nova/conf-${i + 1}`);
+		let now = 1_700_000_000_000;
+		const auth = createGitHub({ repos, key: 'ghp_conflict_test' }, { baseUrl: srv.url, now: () => now });
+
+		// 5 lots étalés de 4 dépôts (toutes les 5 s) -> 20 conflits vus sans jamais ouvrir un dépôt
+		let data = await auth.read({ overview: true, overviewActivity: false });
+		assert.equal(data.summary.conflictCount, 4, 'premier lot étalé : 4 dépôts vérifiés');
+		for (let step = 0; step < 5; step += 1) {
+			now += 5_000;
+			data = await auth.read({ overview: true, overviewActivity: false });
+		}
+		assert.equal(data.summary.conflictCount, 20, 'les 20 dépôts en conflit sont vus en vue d’ensemble');
+		assert.equal(
+			data.repos[0].conflictsUnchecked,
+			1,
+			'4 PR ouvertes - 3 vérifiées = 1 PR non vérifiée'
+		);
+		assert.equal(
+			hits.filter((u) => u.includes('head_sha=')).length,
+			0,
+			'aucun appel actions/runs?head_sha= en vue d’ensemble'
+		);
+
+		// Sans jeton : 0 appel /pulls/{n}, conflictsUnchecked === prCount (4)
+		const anon = createGitHub({ repos: [repos[0]] }, { baseUrl: srv.url, now: () => now });
+		const anonData = await anon.read({ overview: true, overviewActivity: false });
+		assert.equal(anonData.repos[0].conflictCount, 0);
+		assert.equal(anonData.repos[0].conflictsUnchecked, 4);
+	} finally {
+		await srv.close();
 	}
 });

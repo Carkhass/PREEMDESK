@@ -2,7 +2,11 @@
 	import { flushSync, getContext } from 'svelte';
 	import { marquee } from '#lib/fx/marquee.js';
 	import { t } from '#lib/i18n/t.js';
-	import { computeGitSummary, repoNeedsAction, safeGitHubHref } from '#lib/providers/git.js';
+	import {
+		mergeGitWidgetData,
+		repoNeedsAction,
+		safeGitHubHref
+	} from '#lib/providers/git.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
@@ -57,56 +61,38 @@
 	const sourcing = /** @type {{ name?: string | null } | undefined} */ (getContext(CARD_SOURCE));
 	const uid = $props.id();
 
-	// Détails chargés à la demande (activité, trafic, PR détaillées) quand l'utilisateur change d'onglet en live.
-	// Les champs de base (CI, commits, drapeau outside) viennent toujours du relevé parent frais `data`.
-	let fetchedDetails = $state(
-		/** @type {Record<string, import('#lib/providers/git.js').GitRepo>} */ ({})
+	// Détail frais du dépôt actuellement ouvert (`openDetail`, relié à la référence `data` courante),
+	// instantané de lot étalé (`staggerSnapshot`, jeté dès le relevé parent suivant),
+	// et cache minimal limité à l'activité et au trafic non encore chargés.
+	let openDetail = $state(
+		/** @type {{ id: string, repo: import('#lib/providers/git.js').GitRepo, dataRef: import('#lib/providers/git.js').GitData } | null} */ (
+			null
+		)
+	);
+	let staggerSnapshot = $state(
+		/** @type {{ dataRef: import('#lib/providers/git.js').GitData, reposById: Record<string, import('#lib/providers/git.js').GitRepo> } | null} */ (
+			null
+		)
+	);
+	let fetchedActivity = $state(
+		/** @type {Record<string, import('#lib/providers/git.js').GitActivity>} */ ({})
+	);
+	let fetchedTraffic = $state(
+		/** @type {Record<string, import('#lib/providers/git.js').GitTraffic | null>} */ ({})
 	);
 	let fetchedSource = $state(/** @type {string | null} */ (null));
 	$effect(() => {
 		if (!data || (fetchedSource && data.source !== fetchedSource)) {
-			fetchedDetails = {};
+			openDetail = null;
+			staggerSnapshot = null;
+			fetchedActivity = {};
+			fetchedTraffic = {};
 			fetchedSource = data?.source ?? null;
 		}
 	});
-	const activeData = $derived.by(() => {
-		if (!data) return null;
-		if (!Object.keys(fetchedDetails).length) return data;
-		const mergedRepos = (data.repos ?? []).map((repo) => {
-			const extra = fetchedDetails[repo.id];
-			if (!extra) return repo;
-			const activity =
-				repo.activity?.status === 'unloaded' && extra.activity?.status !== 'unloaded'
-					? extra.activity
-					: repo.activity;
-			// Hors LAN, le trafic reste toujours null.
-			const traffic = data.outside
-				? null
-				: repo.traffic?.status === 'unloaded' && extra.traffic?.status !== 'unloaded'
-					? extra.traffic
-					: repo.traffic;
-			return {
-				...repo,
-				activity,
-				traffic,
-				runs: extra.runs.length > repo.runs.length ? extra.runs : repo.runs,
-				prs:
-					repo.prs.length === extra.prs.length &&
-					repo.prs.every((p) => !p.conflict && p.checks === 'none')
-						? extra.prs
-						: repo.prs,
-				conflictCount:
-					repo.conflictCount === 0 && extra.conflictCount > 0
-						? extra.conflictCount
-						: repo.conflictCount
-			};
-		});
-		return {
-			...data,
-			repos: mergedRepos,
-			summary: computeGitSummary(mergedRepos)
-		};
-	});
+	const activeData = $derived(
+		mergeGitWidgetData(data, openDetail, staggerSnapshot, fetchedActivity, fetchedTraffic)
+	);
 
 	// Choix de vue (`options.view: auto|tiles|table|detail`) : écrit dans le YAML via `ongit`, sinon local.
 	let localView = $state(/** @type {import('./views.js').GitViewPref | null} */ (null));
@@ -329,44 +315,107 @@
 		closeRepoDetail();
 	}
 
-	// Lecture étalée de l'activité 12 semaines en vue d'ensemble : uniquement si l'activité est visible
-	// et qu'il reste au moins un dépôt en attente (`unloaded`), au rythme espacé de 21 s (jamais de rafale).
+	// Dépôt ouvert en vue détaillée (lu au rythme de la carte dès que `data` se rafraîchit ou au changement d'onglet).
+	const detailTargetId = $derived(!inOverview && mode !== 'small' ? (activeRepo?.id ?? null) : null);
+
+	// Relecture du dépôt OUVERT au rythme de la carte (le serveur garde ses TTL) :
+	// garantit qu'actions, conflits PR et trafic restent à jour sur un écran allumé des jours.
 	$effect(() => {
 		if (typeof window === 'undefined') return;
-		if (!inOverview || hidden.has('activity')) return;
-		const pendingAct = repos.some((r) => r.activity?.status === 'unloaded');
-		if (!pendingAct) return;
+		const currentData = data;
+		const targetId = detailTargetId;
+		if (!currentData || !targetId) {
+			openDetail = null;
+			return;
+		}
+		// Pour 1 seul dépôt, le relevé parent `data` charge déjà son détail complet.
+		if ((currentData.repos?.length ?? 0) <= 1 && currentData.selected === targetId) {
+			openDetail = null;
+			return;
+		}
+		let alive = true;
+		const controller = new AbortController();
+		(async () => {
+			try {
+				const widgetKey = sourcing?.name ? `git@${sourcing.name}` : 'git';
+				const res = await fetch(
+					`/api/widgets/${encodeURIComponent(widgetKey)}?repo=${encodeURIComponent(targetId)}`,
+					{ signal: controller.signal }
+				);
+				if (!alive || !res.ok) return;
+				const body = await res.json();
+				if (!alive || data !== currentData || detailTargetId !== targetId) return;
+				const loaded = body?.data?.repos?.find(
+					(/** @type {import('#lib/providers/git.js').GitRepo} */ r) => r.id === targetId
+				);
+				if (!loaded) return;
+				const sanitized = body?.data?.outside ? { ...loaded, traffic: null } : loaded;
+				fetchedSource = body.data.source ?? currentData.source ?? null;
+				openDetail = { id: targetId, repo: sanitized, dataRef: currentData };
+				if (sanitized.activity?.status && sanitized.activity.status !== 'unloaded') {
+					fetchedActivity = { ...fetchedActivity, [targetId]: sanitized.activity };
+				}
+				if (!body?.data?.outside && sanitized.traffic?.status && sanitized.traffic.status !== 'unloaded') {
+					fetchedTraffic = { ...fetchedTraffic, [targetId]: sanitized.traffic };
+				}
+			} catch {
+				// Annulé par changement d'onglet, retour à l'ensemble ou nouveau relevé parent.
+			}
+		})();
+		return () => {
+			alive = false;
+			controller.abort();
+		};
+	});
+
+	// Lecture étalée de l'activité 12 semaines (vue d'ensemble) et des conflits PR (vue d'ensemble + petite carte) :
+	// - activité : uniquement si la vue d'ensemble l'affiche et qu'au moins un dépôt reste `unloaded` ;
+	// - conflits : uniquement avec jeton s'il reste un dépôt avec PR ouvertes non encore vérifiées.
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		const currentData = data;
+		if (!currentData) return;
+		const wantActivity = inOverview && !hidden.has('activity') && repos.some((r) => r.activity?.status === 'unloaded');
+		const wantConflicts =
+			(inOverview || mode === 'small') &&
+			Boolean(activeData?.authenticated) &&
+			repos.some((r) => r.prCount > 0 && r.conflictsUnchecked > 0 && r.prs.every((p) => !p.conflictChecked));
+		if (!wantActivity && !wantConflicts) return;
+		const delayMs = activeData?.authenticated ? 4_200 : 21_000;
 		let alive = true;
 		const controller = new AbortController();
 		const timer = setTimeout(async () => {
 			if (!alive) return;
 			try {
 				const widgetKey = sourcing?.name ? `git@${sourcing.name}` : 'git';
-				const res = await fetch(`/api/widgets/${encodeURIComponent(widgetKey)}?activity=1`, {
+				const qs = wantActivity ? '?activity=1' : '';
+				const res = await fetch(`/api/widgets/${encodeURIComponent(widgetKey)}${qs}`, {
 					signal: controller.signal
 				});
 				if (!alive || !res.ok) return;
 				const body = await res.json();
-				if (!alive || !Array.isArray(body?.data?.repos)) return;
-				const nextMap = { ...fetchedDetails };
-				let changed = false;
+				if (!alive || data !== currentData || !Array.isArray(body?.data?.repos)) return;
+				const nextAct = { ...fetchedActivity };
+				let actChanged = false;
+				/** @type {Record<string, import('#lib/providers/git.js').GitRepo>} */
+				const reposById = {};
 				for (const item of body.data.repos) {
-					if (item?.activity?.status && item.activity.status !== 'unloaded') {
-						const prev = nextMap[item.id];
-						if (!prev || prev.activity?.status === 'unloaded') {
-							nextMap[item.id] = body.data.outside ? { ...item, traffic: null } : item;
-							changed = true;
+					const clean = body.data.outside ? { ...item, traffic: null } : item;
+					reposById[clean.id] = clean;
+					if (clean?.activity?.status && clean.activity.status !== 'unloaded') {
+						if (!nextAct[clean.id] || nextAct[clean.id].status === 'unloaded') {
+							nextAct[clean.id] = clean.activity;
+							actChanged = true;
 						}
 					}
 				}
-				if (changed) {
-					fetchedSource = body.data.source ?? activeData?.source ?? null;
-					fetchedDetails = nextMap;
-				}
+				fetchedSource = body.data.source ?? currentData.source ?? null;
+				if (actChanged) fetchedActivity = nextAct;
+				staggerSnapshot = { dataRef: currentData, reposById };
 			} catch {
 				// Annulé ou erreur passagère : réessaiera au prochain relevé.
 			}
-		}, 21_000);
+		}, delayMs);
 		return () => {
 			alive = false;
 			clearTimeout(timer);
@@ -887,54 +936,11 @@
 		Math.max(0, (activeRepo?.commits?.length ?? 0) - visibleCommits.length)
 	);
 
-	// Chargement à la demande du détail (PR, activité, trafic) au changement d'onglet en mode live :
-	// un numéro de séquence + AbortController garantit qu'une réponse tardive d'un onglet précédent est toujours ignorée.
-	let selectSeq = 0;
-	/** @type {AbortController | null} */
-	let selectAbort = null;
+	// Sélection d'onglet en vue détaillée : le `$effect` ci-dessus relit aussitôt le dépôt ouvert.
 	/** @param {string} repoId */
-	async function selectRepo(repoId) {
+	function selectRepo(repoId) {
 		chosenRepoId = repoId;
 		if (openedRepoId) openedRepoId = repoId;
-		const seq = ++selectSeq;
-		selectAbort?.abort();
-		selectAbort = null;
-		const target = repos.find((r) => r.id === repoId);
-		if (!target) return;
-		const needsFetch =
-			target.activity?.status === 'unloaded' ||
-			(!isOutside && target.traffic?.status === 'unloaded') ||
-			(target.prs.length > 0 && target.prs.every((p) => !p.conflict && p.checks === 'none'));
-		if (!needsFetch) return;
-		const controller = new AbortController();
-		selectAbort = controller;
-		try {
-			const widgetKey = sourcing?.name ? `git@${sourcing.name}` : 'git';
-			const res = await fetch(
-				`/api/widgets/${encodeURIComponent(widgetKey)}?repo=${encodeURIComponent(repoId)}`,
-				{ signal: controller.signal }
-			);
-			// Ignore toute réponse périmée si l'utilisateur a changé d'onglet entre-temps.
-			if (seq !== selectSeq || chosenRepoId !== repoId) return;
-			if (res.ok) {
-				const body = await res.json();
-				if (seq !== selectSeq || chosenRepoId !== repoId) return;
-				const loaded = body?.data?.repos?.find(
-					(/** @type {import('#lib/providers/git.js').GitRepo} */ r) => r.id === repoId
-				);
-				if (loaded) {
-					fetchedSource = body.data.source ?? activeData?.source ?? null;
-					fetchedDetails = {
-						...fetchedDetails,
-						[repoId]: body?.data?.outside ? { ...loaded, traffic: null } : loaded
-					};
-				}
-			}
-		} catch {
-			// Requête annulée par un changement rapide d'onglet ou erreur passagère : ignorée.
-		} finally {
-			if (selectAbort === controller) selectAbort = null;
-		}
 	}
 
 	/** Navigation clavier flèches gauche/droite sur une chaîne d'onglets. @param {KeyboardEvent} ev @param {string[]} ids @param {number} idx @param {(id: string) => void} choose */
@@ -1178,7 +1184,10 @@
 								{:else}
 									<span class="small-repo"><span class="owner">{r.owner}/</span>{r.name}</span>
 								{/if}
-								<span class="small-pills">
+								<span
+									class="small-pills"
+									title={r.prCount > 0 && r.conflictsUnchecked > 0 ? t('conflits non vérifiés') : undefined}
+								>
 									{#if r.mainCi === 'fail'}
 										<span class="st-badge fail">× {t('ÉCHEC')}</span>
 									{:else if r.mainCi === 'running'}
@@ -1226,7 +1235,10 @@
 									{:else}
 										<span class="small-repo"><span class="owner">{r.owner}/</span>{r.name}</span>
 									{/if}
-									<span class="small-pills">
+									<span
+									class="small-pills"
+									title={r.prCount > 0 && r.conflictsUnchecked > 0 ? t('conflits non vérifiés') : undefined}
+								>
 										{#if r.error}
 											<span class="st-badge muted">○ {t('INDISPO')}</span>
 										{:else if r.mainCi === 'fail'}
@@ -1731,7 +1743,10 @@
 							<div class="sec-head">
 								<b>{t('Pull Requests ouvertes')}</b>
 								<span class="rule"></span>
-								<span class="meta">
+								<span
+									class="meta"
+									title={activeRepo.prCount > 0 && activeRepo.conflictsUnchecked > 0 ? t('conflits non vérifiés') : undefined}
+								>
 									{t({ one: '{n} ouverte', other: '{n} ouvertes' }, { n: activeRepo.prs.length })}
 									{#if activeRepo.conflictCount}
 										· <span class="warn"
@@ -1758,6 +1773,7 @@
 											class:pr-conflict={pr.conflict}
 											class:pr-review={!pr.conflict && pr.reviewRequested}
 											class:pr-draft={pr.draft}
+											title={pr.conflictChecked === false ? t('conflits non vérifiés') : undefined}
 											data-search
 										>
 											<div class="pr-top">
@@ -1939,7 +1955,10 @@
 							<div class="sec-head">
 								<b>{t('Pull Requests ouvertes')}</b>
 								<span class="rule"></span>
-								<span class="meta">
+								<span
+									class="meta"
+									title={activeRepo.prCount > 0 && activeRepo.conflictsUnchecked > 0 ? t('conflits non vérifiés') : undefined}
+								>
 									{t({ one: '{n} ouverte', other: '{n} ouvertes' }, { n: activeRepo.prs.length })}
 									{#if activeRepo.conflictCount}
 										· <span class="warn"
@@ -1966,6 +1985,7 @@
 											class:pr-conflict={pr.conflict}
 											class:pr-review={!pr.conflict && pr.reviewRequested}
 											class:pr-draft={pr.draft}
+											title={pr.conflictChecked === false ? t('conflits non vérifiés') : undefined}
 											data-search
 										>
 											<div class="pr-top">

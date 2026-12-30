@@ -17,6 +17,11 @@ const GITHUB_TIMEOUT_MS = 8000;
 const GITHUB_MAX_BYTES = 2 * 1024 * 1024;
 /** Nombre maximal de PR ouvertes les plus récentes dont le détail (conflits + Actions) est lu pour le dépôt ouvert. */
 export const MAX_PR_DETAILS = 5;
+/** Nombre maximal de PR ouvertes les plus récentes dont `/pulls/{n}` seul (conflits) est lu en vue d'ensemble (avec jeton). */
+export const OVERVIEW_PR_CONFLICT_LIMIT = 3;
+/** Étalement minimal entre deux lots de lecture des conflits PR en vue d'ensemble. */
+export const CONFLICT_STAGGER_GAP_MS = 4_000;
+const CONFLICT_BATCH_REPOS = 4;
 const HOUR_MS = 60 * 60_000;
 /** Budget maximal sans jeton (60 req/h côté GitHub ; plafond local à 48 pour rester <= 48 req/h). */
 const ANON_MAX_PER_HOUR = 48;
@@ -389,6 +394,9 @@ export function createGitHub(config, options = {}) {
 	/** Horodatage du dernier lot étalé d'activité en vue d'ensemble (séparé LAN / hors LAN pour éviter toute influence croisée). */
 	let lastLanOverviewActivityAt = -Infinity;
 	let lastOutOverviewActivityAt = -Infinity;
+	/** Horodatage du dernier lot étalé de conflits PR en vue d'ensemble (séparé LAN / hors LAN). */
+	let lastLanConflictAt = -Infinity;
+	let lastOutConflictAt = -Infinity;
 
 	let rateBlockedUntil = 0;
 	let authFailed = false;
@@ -791,12 +799,12 @@ export function createGitHub(config, options = {}) {
 	 *   en réservant toujours `ANON_BASE_RESERVE` créneaux sans jeton pour commits et `main`.
 	 * @param {string} slug
 	 * @param {any} pullsPayload
-	 * @param {{ fetchDetail: boolean, fetchActivity: boolean, skipTraffic?: boolean }} opts
+	 * @param {{ fetchDetail: boolean, fetchConflicts?: boolean, fetchActivity: boolean, skipTraffic?: boolean }} opts
 	 */
 	async function readDetail(
 		slug,
 		pullsPayload,
-		{ fetchDetail, fetchActivity, skipTraffic = false }
+		{ fetchDetail, fetchConflicts = false, fetchActivity, skipTraffic = false }
 	) {
 		const prefix = `/repos/${slug}`;
 		/** @type {Map<number, { detail?: any, runs?: any }>} */
@@ -844,9 +852,11 @@ export function createGitHub(config, options = {}) {
 		const recentRuns = recentRunsRes?.kind === 'ok' ? recentRunsRes.data : null;
 
 		// Détail PR + état Actions de la PR via `/actions/runs?head_sha=…` (droit Actions: read, jamais Checks).
+		// En vue d'ensemble (avec jeton), seul `/pulls/{n}` (conflits) des `OVERVIEW_PR_CONFLICT_LIMIT` PR
+		// les plus récentes est lu toutes les 15 min de façon étalée — jamais les actions par PR.
 		if (hasToken && pulls.length) {
 			await Promise.all(
-				pulls.map(async (pr) => {
+				pulls.map(async (pr, idx) => {
 					const num = Number(pr?.number);
 					if (!Number.isInteger(num) || num <= 0) return;
 					const detailPath = `${prefix}/pulls/${num}`;
@@ -857,8 +867,10 @@ export function createGitHub(config, options = {}) {
 					const runsPath = sha
 						? `${prefix}/actions/runs?head_sha=${encodeURIComponent(sha)}&per_page=20`
 						: '';
+					const shouldFetchPrDetail =
+						fetchDetail || (fetchConflicts && idx < OVERVIEW_PR_CONFLICT_LIMIT);
 					const [dRes, rRes] = await Promise.all([
-						fetchDetail
+						shouldFetchPrDetail
 							? cachedGet(detailPath, ttls.prDetail)
 							: Promise.resolve(fromCacheOnly(detailPath)),
 						runsPath
@@ -1129,6 +1141,49 @@ export function createGitHub(config, options = {}) {
 			}
 		}
 
+		// Étalement de la lecture `/pulls/{n}` (conflits seuls, 3 PR les plus récentes/dépôt, 15 min) avec jeton.
+		/** @type {Set<string>} */
+		const conflictBatch = new Set();
+		if (hasToken) {
+			const lastConfAt = outside ? lastOutConflictAt : lastLanConflictAt;
+			const needsConflict = bases
+				.filter(
+					(b) =>
+						!b.metaError &&
+						(!outside || b.meta?.private === false) &&
+						b.slug !== detailSlug &&
+						Array.isArray(b.pulls) &&
+						b.pulls.length > 0
+				)
+				.filter((b) => {
+					const top = [...b.pulls]
+						.sort(
+							(a, c) =>
+								(parseTime(c?.updated_at ?? c?.created_at) ?? 0) -
+								(parseTime(a?.updated_at ?? a?.created_at) ?? 0)
+						)
+						.slice(0, OVERVIEW_PR_CONFLICT_LIMIT);
+					return top.some((pr) => {
+						const num = Number(pr?.number);
+						return (
+							Number.isInteger(num) &&
+							num > 0 &&
+							!isFreshInCache(`/repos/${b.slug}/pulls/${num}`, now)
+						);
+					});
+				})
+				.map((b) => b.slug);
+			if (needsConflict.length > 0 && now - lastConfAt >= CONFLICT_STAGGER_GAP_MS) {
+				for (const slug of needsConflict.slice(0, CONFLICT_BATCH_REPOS)) {
+					conflictBatch.add(slug);
+				}
+				if (conflictBatch.size > 0) {
+					if (outside) lastOutConflictAt = now;
+					else lastLanConflictAt = now;
+				}
+			}
+		}
+
 		const details = await Promise.all(
 			bases.map((b) => {
 				const isPublic = b.meta?.private === false;
@@ -1149,6 +1204,7 @@ export function createGitHub(config, options = {}) {
 				}
 				return readDetail(b.slug, b.pulls, {
 					fetchDetail: b.slug === detailSlug,
+					fetchConflicts: conflictBatch.has(b.slug),
 					fetchActivity: activityBatch.has(b.slug),
 					skipTraffic: outside
 				});
@@ -1220,6 +1276,8 @@ export function createGitHub(config, options = {}) {
 			anonCallTimes = [];
 			lastLanOverviewActivityAt = -Infinity;
 			lastOutOverviewActivityAt = -Infinity;
+			lastLanConflictAt = -Infinity;
+			lastOutConflictAt = -Infinity;
 			authVerified = !hasToken;
 			authFailed = false;
 			authFailures = 0;

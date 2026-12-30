@@ -483,7 +483,12 @@
 					{/if}
 
 					{#if showPrs}
-						<span class="c-prs font-mono">
+						<span
+							class="c-prs font-mono"
+							title={repo.prCount > 0 && repo.conflictsUnchecked > 0
+								? t('conflits non vérifiés')
+								: undefined}
+						>
 							{#if repo.conflictCount > 0}
 								<span class="st-badge warn">▲ {repo.conflictCount}</span>
 							{/if}
