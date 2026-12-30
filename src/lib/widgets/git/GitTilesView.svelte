@@ -1,5 +1,6 @@
 <script>
 	import { flushSync } from 'svelte';
+	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { t } from '#lib/i18n/t.js';
 	import { repoNeedsAction } from '#lib/providers/git.js';
 	import { placeMenu } from '#lib/ui/place-menu.js';
@@ -18,11 +19,11 @@
 
 	/**
 	 * Vue d'ensemble M1 — Tuiles multi-dépôts (2 à 6 dépôts en AUTO, ou forcée via la roue crantée) :
-	 * - matrice 12×7 bornée et presque carrée (<= ~25 % de la tuile et <= 7,5 rem), stats à côté ;
-	 * - la place libre sur les tuiles hautes affiche PR ouvertes, dernières actions et derniers commits
-	 *   (mesurés sur le DOM réel, 0 appel supplémentaire) ;
-	 * - tuile basse (6 dépôts) : matrice courte + dernier commit sur 2 lignes ;
-	 * - dépôt illisible : phrase discrète sur le LAN, neutre hors LAN, sans grand cadre vide.
+	 * - dépôts illisibles regroupés dans une bande fine pleine largeur en bas ;
+	 * - dépôts lisibles se partageant toute la largeur (si 1 seul lisible : 2 colonnes matrice+PR / actions+commits) ;
+	 * - matrice 12×7 bornée à cases quasi carrées (<= 25 % de la tuile et <= 7,5 rem), stats à côté ;
+	 * - contenu riche (PR → actions → commits) mesuré sur le DOM réel (passes ascendante, descendante et aération) ;
+	 * - titres sur 2 lignes si la place existe, sinon défilement doux `cw-clip`/`autoScroll` (jamais de coupe franche).
 	 * @type {{
 	 *   repos: import('#lib/providers/git.js').GitRepo[],
 	 *   hidden: Set<string>,
@@ -47,15 +48,21 @@
 	let wrapEl = $state();
 	/** @type {HTMLElement | undefined} */
 	let gridEl = $state();
+	/** @type {HTMLElement | undefined} */
+	let unreadableEl = $state();
 
 	const sortedRepos = $derived(sortGitRepos(repos));
+	const readableRepos = $derived(sortedRepos.filter((r) => !r.error));
+	const unreadableRepos = $derived(sortedRepos.filter((r) => Boolean(r.error)));
+	const isSoloReadable = $derived(readableRepos.length === 1);
+
 	const fallbackPlan = $derived(
-		planTileGrid(sortedRepos, wrapW, wrapH, {
+		planTileGrid(readableRepos, wrapW, wrapH, {
 			minTileW: 16.5 * rootFontPx,
 			minTileH:
-				(showActivity ? 11.2 : 7.4) * rootFontPx +
+				(showActivity ? 10.2 : 6.8) * rootFontPx +
 				(showVersion ? 1.4 * rootFontPx : 0) +
-				(showCommit ? 2.4 * rootFontPx : 0) +
+				(showCommit ? 2.2 * rootFontPx : 0) +
 				(showPrs ? 1.6 * rootFontPx : 0),
 			moreH: isCoarse ? Math.max(44, 2.75 * rootFontPx) : 2.35 * rootFontPx,
 			gap: 0.55 * rootFontPx
@@ -65,15 +72,18 @@
 	let fitted = $state(/** @type {ReturnType<typeof planTileGrid> | null} */ (null));
 	/** Dimensions mesurées d'une tuile pour borner la matrice et doser PR / actions / commits. */
 	let tileBox = $state({ w: 320, h: 240 });
-	/** Ajustements descendants par dépôt si une tuile riche dépasse sa hauteur. @type {Record<string, { maxPrs: number, maxRuns: number, maxCommits: number }>} */
-	let bodyTrims = $state({});
+	/**
+	 * Plans ajustés sur le DOM réel par dépôt :
+	 * nombre de lignes PR/actions/commits, passage des titres sur 2 lignes, et échelle d'aération si tout est déjà affiché.
+	 * @type {Record<string, { rich: boolean, matH: number, matW: number, maxPrs: number, maxRuns: number, maxCommits: number, wrap2: boolean, breathe: number }>}
+	 */
+	let domBodyPlans = $state({});
 
 	const plan = $derived.by(() => {
 		const base = fitted ?? fallbackPlan;
-		// Toujours projeter la géométrie calculée sur les objets `sortedRepos` frais (jamais d'instantané figé).
-		const count = Math.min(sortedRepos.length, base.visible.length);
-		const visible = sortedRepos.slice(0, count);
-		const hiddenRepos = sortedRepos.slice(count);
+		const count = Math.min(readableRepos.length, base.visible.length);
+		const visible = readableRepos.slice(0, count);
+		const hiddenRepos = readableRepos.slice(count);
 		return {
 			...base,
 			visible,
@@ -81,29 +91,24 @@
 		};
 	});
 
-	/** Calcule le plan de contenu d'une tuile (matrice bornée + PR/Actions/Commits selon la hauteur). @param {import('#lib/providers/git.js').GitRepo} repo */
+	/** Calcule le plan de contenu d'une tuile (surcharge mesurée DOM si disponible). @param {import('#lib/providers/git.js').GitRepo} repo */
 	function bodyPlanFor(repo) {
-		const fixedH = (1.6 + (showVersion ? 1.5 : 0) + (showPrs ? 1.9 : 0) + 1.8) * rootFontPx;
+		const exact = domBodyPlans[repo.id];
+		if (exact) return exact;
+		const fixedH = (1.6 + (showVersion ? 1.5 : 0) + (showPrs ? 1.9 : 0) + 1.5) * rootFontPx;
 		const base = planTileBody(tileBox.h, Math.max(160, tileBox.w - 1.4 * rootFontPx), {
 			rootPx: rootFontPx,
-			showActivity: showActivity && !repo.error,
+			showActivity,
 			prCount: repo.prs.length,
 			runCount: repo.runs.length,
 			commitCount: repo.commits.length,
 			fixedH,
-			rowH: 1.9 * rootFontPx,
-			secHeadH: 1.15 * rootFontPx,
-			emptyLineH: 1.35 * rootFontPx,
+			rowH: 1.55 * rootFontPx,
+			secHeadH: 1.1 * rootFontPx,
+			emptyLineH: 1.3 * rootFontPx,
 			gap: 0.35 * rootFontPx
 		});
-		const trim = bodyTrims[repo.id];
-		if (!trim || !base.rich) return base;
-		return {
-			...base,
-			maxPrs: Math.min(base.maxPrs, trim.maxPrs),
-			maxRuns: Math.min(base.maxRuns, trim.maxRuns),
-			maxCommits: Math.min(base.maxCommits, trim.maxCommits)
-		};
+		return { ...base, wrap2: false, breathe: 1 };
 	}
 
 	const fitKey = $derived(
@@ -117,7 +122,13 @@
 			showActivity ? 1 : 0,
 			showCommit ? 1 : 0,
 			showPrs ? 1 : 0,
-			repos.map((r) => `${r.id}:${r.mainCi}:${r.activity?.status ?? ''}`).join('|')
+			unreadableRepos.length,
+			readableRepos
+				.map(
+					(r) =>
+						`${r.id}:${r.mainCi}:${r.activity?.status ?? ''}:${r.prs.length}:${r.runs.length}:${r.commits.length}`
+				)
+				.join('|')
 		].join('#')
 	);
 
@@ -125,29 +136,67 @@
 	let fitQueued = false;
 	let isFitting = false;
 
-	/** Mesure la hauteur réelle minimale d'une tuile et ajuste la grille avant peinture (zéro clignotement). */
-	function fitTilesDom() {
-		if (!wrapEl || !gridEl || !repos.length) return;
-		const availW = wrapEl.clientWidth;
-		const availH = wrapEl.clientHeight;
-		if (availW <= 0 || availH <= 0) return;
+	/** Mesure la hauteur libre entre la dernière ligne de contenu et le haut du pied `.tile-prs` (ou le bas utile). @param {Element} tile */
+	function measureFreeBeforeFooter(tile) {
+		const rect = tile.getBoundingClientRect();
+		const padB = parseFloat(getComputedStyle(tile).paddingBottom) || 0;
+		const foot = tile.querySelector(':scope > .tile-prs');
+		const limitBottom = foot ? foot.getBoundingClientRect().top : rect.bottom - padB;
+		const soloCols = tile.querySelector(':scope > .tile-solo-cols');
+		if (soloCols) {
+			const rightCol = soloCols.querySelector('.tile-solo-right');
+			const lastRight = rightCol?.lastElementChild;
+			const contentBottom = lastRight
+				? lastRight.getBoundingClientRect().bottom
+				: soloCols.getBoundingClientRect().top;
+			return limitBottom - contentBottom;
+		}
+		const rich = tile.querySelector(':scope > .tile-rich');
+		if (rich && rich.lastElementChild) {
+			return limitBottom - rich.lastElementChild.getBoundingClientRect().bottom;
+		}
+		const commit = tile.querySelector(':scope > .tile-commit');
+		if (commit) {
+			return limitBottom - commit.getBoundingClientRect().bottom;
+		}
+		return 0;
+	}
 
+	/** Mesure la hauteur réelle minimale d'une tuile compacte puis calibre chaque tuile sur le DOM réel. */
+	function fitTilesDom() {
+		if (!wrapEl || !gridEl) return;
+		const availW = wrapEl.clientWidth;
+		const totalAvailH = wrapEl.clientHeight;
+		if (availW <= 0 || totalAvailH <= 0) return;
+		if (!readableRepos.length) {
+			fitted = { cols: 1, rowsCount: 0, visible: [], overflow: null };
+			domBodyPlans = {};
+			return;
+		}
+
+		const wrapGap = parseFloat(getComputedStyle(wrapEl).rowGap) || 0;
+		const unreadableH =
+			unreadableRepos.length && unreadableEl
+				? unreadableEl.getBoundingClientRect().height + wrapGap
+				: 0;
+		const availH = Math.max(120, totalAvailH - unreadableH);
 		const gap = parseFloat(getComputedStyle(gridEl).rowGap) || 0;
 		const minTileW = Math.max(15.5 * rootFontPx, 220);
 
-		// Passe 1 : mesure une tuile naturelle compacte (hauteur minimale sans mode riche ni étirement)
-		tileBox = { w: 260, h: 170 };
-		bodyTrims = {};
+		// Passe 1 : mesure une tuile naturelle COMPACTE (jamais le mode riche) pour déterminer combien de rangées tiennent.
+		tileBox = { w: 260, h: 165 };
+		domBodyPlans = {};
 		fitted = {
-			cols: Math.max(1, Math.min(3, Math.floor((availW + gap) / (minTileW + gap)))),
+			cols: isSoloReadable
+				? 1
+				: Math.max(1, Math.min(3, Math.floor((availW + gap) / (minTileW + gap)))),
 			rowsCount: 1,
-			visible: repos.slice(0, Math.min(repos.length, 3)),
-			overflow: buildSmallOverflow([repos[repos.length - 1]])
+			visible: readableRepos.slice(0, Math.min(readableRepos.length, 3)),
+			overflow: buildSmallOverflow([readableRepos[readableRepos.length - 1]])
 		};
 		flushSync();
 
 		const sampleTiles = [...gridEl.querySelectorAll(':scope > .git-tile')];
-		// Hauteur naturelle : on lit scrollHeight des enfants de chaque tuile échantillon
 		const measuredMinH = sampleTiles.length
 			? Math.max(
 					...sampleTiles.map((el) => {
@@ -156,38 +205,37 @@
 						const innerGap = parseFloat(cs.rowGap) || 0;
 						const kids = [...el.children];
 						const kidsH = kids.reduce((s, k) => {
-							if (k.classList.contains('tile-activity')) {
-								// Hauteur minimale utile du bloc activité (entête + matrice mini 2.9 rem)
-								return s + 4.2 * rootFontPx;
-							}
+							if (k.classList.contains('tile-activity')) return s + 2.8 * rootFontPx;
 							return s + k.getBoundingClientRect().height;
 						}, 0);
 						return Math.ceil(pad + kidsH + Math.max(0, kids.length - 1) * innerGap + 4);
 					})
 				)
-			: 11 * rootFontPx;
+			: 10 * rootFontPx;
 
 		const moreH =
 			wrapEl.querySelector('.ov-more-btn')?.getBoundingClientRect().height ??
 			(isCoarse ? Math.max(44, 2.75 * rootFontPx) : 2.35 * rootFontPx);
 
-		let nextPlan = planTileGrid(repos, availW, availH, {
-			minTileW,
-			minTileH: measuredMinH,
-			moreH,
-			gap,
-			safetyPx: 2
-		});
+		let nextPlan = isSoloReadable
+			? { cols: 1, rowsCount: 1, visible: readableRepos, overflow: null }
+			: planTileGrid(readableRepos, availW, availH, {
+					minTileW,
+					minTileH: measuredMinH,
+					moreH,
+					gap,
+					safetyPx: 2
+				});
 		fitted = nextPlan;
 		flushSync();
 
-		// Garde-fou descendant : si le conteneur déborde encore de > 2 px, retire une rangée de tuiles
-		for (let step = 0; step < 6 && wrapEl.scrollHeight > availH + 2; step += 1) {
+		// Garde-fou descendant sur la grille : ne replie une rangée que si même la forme compacte déborde.
+		for (let step = 0; step < 6 && wrapEl.scrollHeight > totalAvailH + 2; step += 1) {
 			if (nextPlan.rowsCount <= 1) break;
 			const newRows = nextPlan.rowsCount - 1;
 			const cap = Math.max(1, nextPlan.cols * newRows);
-			const vis = repos.slice(0, cap);
-			const hid = repos.slice(cap);
+			const vis = readableRepos.slice(0, cap);
+			const hid = readableRepos.slice(cap);
 			nextPlan = {
 				cols: nextPlan.cols,
 				rowsCount: newRows,
@@ -198,52 +246,187 @@
 			flushSync();
 		}
 
-		// Mesure la taille effective d'une tuile de la grille et élague si une tuile riche dépasse de > 2 px.
-		const rowsH = nextPlan.overflow ? Math.max(120, availH - moreH - gap) : availH;
+		// Passe 2 : mesure réelle des hauteurs de chaque tuile affichée et plan initial basé sur le DOM réel.
+		const rowsH = nextPlan.overflow ? Math.max(120, availH - moreH - wrapGap) : availH;
 		const effTileH = Math.floor(
 			(rowsH - Math.max(0, nextPlan.rowsCount - 1) * gap) / Math.max(1, nextPlan.rowsCount)
 		);
 		const effTileW = Math.floor(
 			(availW - Math.max(0, nextPlan.cols - 1) * gap) / Math.max(1, nextPlan.cols)
 		);
-		bodyTrims = {};
 		tileBox = { w: Math.max(180, effTileW), h: Math.max(120, effTileH) };
+
+		/** @type {typeof domBodyPlans} */
+		const plans = {};
+		const tileEls = [...gridEl.querySelectorAll(':scope > .git-tile')];
+		for (const el of tileEls) {
+			const id = el.getAttribute('data-open-repo');
+			const repo = id ? readableRepos.find((r) => r.id === id) : null;
+			if (!repo) continue;
+			const cs = getComputedStyle(el);
+			const padY = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+			const padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+			const headH = el.querySelector(':scope > .tile-head')?.getBoundingClientRect().height ?? 0;
+			const metaH = el.querySelector(':scope > .tile-meta')?.getBoundingClientRect().height ?? 0;
+			const footH = el.querySelector(':scope > .tile-prs')?.getBoundingClientRect().height ?? 0;
+			const fixedH = padY + headH + metaH + footH + 1.2 * rootFontPx;
+			const innerW = Math.max(160, effTileW - padX);
+			// En solo 2 colonnes, la matrice est dans la colonne gauche (~46 % de la largeur) et actions/commits ont toute la hauteur à droite.
+			const matColW = isSoloReadable ? innerW * 0.46 : innerW;
+			const base = planTileBody(effTileH, matColW, {
+				rootPx: rootFontPx,
+				showActivity,
+				prCount: repo.prs.length,
+				runCount: repo.runs.length,
+				commitCount: repo.commits.length,
+				fixedH: isSoloReadable ? padY + headH + metaH + footH + 0.8 * rootFontPx : fixedH,
+				rowH: 1.45 * rootFontPx,
+				secHeadH: 1.05 * rootFontPx,
+				emptyLineH: 1.25 * rootFontPx,
+				gap: 0.3 * rootFontPx
+			});
+			if (isSoloReadable) {
+				// En solo 2 colonnes, toujours mode riche : PR à gauche, actions + commits sur toute la hauteur à droite.
+				const rightAvail = Math.max(
+					80,
+					effTileH - (padY + headH + metaH + footH + 1.2 * rootFontPx)
+				);
+				const estRow = 1.45 * rootFontPx;
+				const initRuns = Math.min(
+					repo.runs.length,
+					Math.max(1, Math.min(5, Math.floor((rightAvail * 0.38) / estRow)))
+				);
+				const initCommits = Math.min(
+					repo.commits.length,
+					Math.max(1, Math.floor((rightAvail - initRuns * estRow - 3 * rootFontPx) / estRow))
+				);
+				plans[repo.id] = {
+					...base,
+					rich: true,
+					maxPrs: Math.min(
+						repo.prs.length,
+						Math.max(1, Math.floor((rightAvail - base.matH) / estRow))
+					),
+					maxRuns: initRuns,
+					maxCommits: initCommits,
+					wrap2: false,
+					breathe: 1
+				};
+			} else {
+				plans[repo.id] = { ...base, wrap2: false, breathe: 1 };
+			}
+		}
+		domBodyPlans = plans;
 		flushSync();
 
-		for (let pass = 0; pass < 10; pass += 1) {
-			const tiles = [...gridEl.querySelectorAll(':scope > .git-tile:not(.is-unreadable)')];
-			let trimmedAny = false;
-			const nextTrims = { ...bodyTrims };
-			for (const el of tiles) {
-				if (el.scrollHeight <= el.clientHeight + 2) continue;
+		// Passe 3 (ascendante) : tant qu'il reste >= 1 ligne réelle de vide avant le pied ET des éléments non affichés, on en ajoute !
+		for (let step = 0; step < 24; step += 1) {
+			let grew = false;
+			const next = { ...domBodyPlans };
+			for (const el of gridEl.querySelectorAll(':scope > .git-tile')) {
 				const id = el.getAttribute('data-open-repo');
-				const repo = id ? sortedRepos.find((r) => r.id === id) : null;
-				if (!repo) continue;
-				const cur = bodyPlanFor(repo);
-				if (!cur.rich) continue;
-				if (cur.maxCommits > 1) {
-					nextTrims[repo.id] = { ...cur, maxCommits: cur.maxCommits - 1 };
-					trimmedAny = true;
-				} else if (cur.maxRuns > 1) {
-					nextTrims[repo.id] = { ...cur, maxRuns: cur.maxRuns - 1 };
-					trimmedAny = true;
-				} else if (cur.maxPrs > 1) {
-					nextTrims[repo.id] = { ...cur, maxPrs: cur.maxPrs - 1 };
-					trimmedAny = true;
-				} else if (cur.maxCommits > 0) {
-					nextTrims[repo.id] = { ...cur, maxCommits: 0 };
-					trimmedAny = true;
-				} else if (cur.maxRuns > 0) {
-					nextTrims[repo.id] = { ...cur, maxRuns: 0 };
-					trimmedAny = true;
-				} else if (cur.maxPrs > 0) {
-					nextTrims[repo.id] = { ...cur, maxPrs: 0 };
-					trimmedAny = true;
+				const repo = id ? readableRepos.find((r) => r.id === id) : null;
+				const cur = id ? next[id] : null;
+				if (!repo || !cur || !cur.rich) continue;
+				if (el.scrollHeight > el.clientHeight + 1) continue;
+				const sampleItem = el.querySelector('.tile-item');
+				const realRowH = sampleItem
+					? sampleItem.getBoundingClientRect().height + 3
+					: 1.45 * rootFontPx;
+				const free = measureFreeBeforeFooter(el);
+				if (free < realRowH + 4) continue;
+				if (cur.maxCommits < repo.commits.length) {
+					next[repo.id] = { ...cur, maxCommits: cur.maxCommits + 1 };
+					grew = true;
+				} else if (cur.maxRuns < repo.runs.length) {
+					next[repo.id] = { ...cur, maxRuns: cur.maxRuns + 1 };
+					grew = true;
+				} else if (cur.maxPrs < repo.prs.length) {
+					next[repo.id] = { ...cur, maxPrs: cur.maxPrs + 1 };
+					grew = true;
 				}
 			}
-			if (!trimmedAny) break;
-			bodyTrims = nextTrims;
+			if (!grew) break;
+			domBodyPlans = next;
 			flushSync();
+		}
+
+		// Passe 4 (descendante) : retire 1 ligne tant qu'une tuile dépasse de > 2 px.
+		for (let step = 0; step < 20; step += 1) {
+			let trimmed = false;
+			const next = { ...domBodyPlans };
+			for (const el of gridEl.querySelectorAll(':scope > .git-tile')) {
+				if (el.scrollHeight <= el.clientHeight + 2) continue;
+				const id = el.getAttribute('data-open-repo');
+				const cur = id ? next[id] : null;
+				if (!id || !cur || !cur.rich) continue;
+				if (cur.maxCommits > 1) {
+					next[id] = { ...cur, maxCommits: cur.maxCommits - 1 };
+					trimmed = true;
+				} else if (cur.maxRuns > 1) {
+					next[id] = { ...cur, maxRuns: cur.maxRuns - 1 };
+					trimmed = true;
+				} else if (cur.maxPrs > 1) {
+					next[id] = { ...cur, maxPrs: cur.maxPrs - 1 };
+					trimmed = true;
+				} else if (cur.maxCommits > 0) {
+					next[id] = { ...cur, maxCommits: 0 };
+					trimmed = true;
+				} else if (cur.maxRuns > 0) {
+					next[id] = { ...cur, maxRuns: 0 };
+					trimmed = true;
+				} else if (cur.maxPrs > 0) {
+					next[id] = { ...cur, maxPrs: 0 };
+					trimmed = true;
+				}
+			}
+			if (!trimmed) break;
+			domBodyPlans = next;
+			flushSync();
+		}
+
+		// Passe 5 (titres sur 2 lignes + aération quand tout le contenu est déjà affiché et qu'il reste de la place)
+		let adjusted = false;
+		const nextBreathe = { ...domBodyPlans };
+		for (const el of gridEl.querySelectorAll(':scope > .git-tile')) {
+			const id = el.getAttribute('data-open-repo');
+			const repo = id ? readableRepos.find((r) => r.id === id) : null;
+			const cur = id ? nextBreathe[id] : null;
+			if (!repo || !cur || !cur.rich) continue;
+			const free = measureFreeBeforeFooter(el);
+			const exhausted =
+				cur.maxCommits >= repo.commits.length &&
+				cur.maxRuns >= repo.runs.length &&
+				cur.maxPrs >= repo.prs.length;
+			if (exhausted && free > 1.5 * rootFontPx) {
+				const tileH = el.getBoundingClientRect().height || effTileH;
+				const extraRatio = Math.min(1.4, 1 + Math.min(0.4, (free / tileH) * 0.9));
+				nextBreathe[repo.id] = {
+					...cur,
+					wrap2: true,
+					breathe: Math.round(extraRatio * 50) / 50
+				};
+				adjusted = true;
+			}
+		}
+		if (adjusted) {
+			domBodyPlans = nextBreathe;
+			flushSync();
+			// Si le passage en 2 lignes + aération fait déborder une tuile, on revient à breathe: 1 (puis wrap2: false)
+			let reverted = false;
+			const safe = { ...domBodyPlans };
+			for (const el of gridEl.querySelectorAll(':scope > .git-tile')) {
+				if (el.scrollHeight <= el.clientHeight + 2) continue;
+				const id = el.getAttribute('data-open-repo');
+				if (id && safe[id]) {
+					safe[id] = { ...safe[id], breathe: 1, wrap2: false };
+					reverted = true;
+				}
+			}
+			if (reverted) {
+				domBodyPlans = safe;
+				flushSync();
+			}
 		}
 	}
 
@@ -269,7 +452,7 @@
 	});
 
 	/**
-	 * Action Svelte : laisse le titre du commit sur 2 lignes, et active un défilement doux vertical
+	 * Action Svelte : laisse le titre du commit sur 2 lignes en mode compact, et active un défilement doux vertical
 	 * UNIQUEMENT si le texte dépasse réellement 2 lignes (en mouvement réduit : infobulle complète).
 	 * @param {HTMLElement} node
 	 * @param {string} text
@@ -345,76 +528,219 @@
 	}
 </script>
 
-<div class="m1-body" bind:this={wrapEl} bind:clientWidth={wrapW} bind:clientHeight={wrapH}>
-	<div
-		class="m1-grid"
-		bind:this={gridEl}
-		style:--cols={plan.cols}
-		style:--rows={Math.max(1, plan.rowsCount)}
-	>
-		{#each plan.visible as repo (repo.id)}
-			{@const latest = repo.commits[0]}
-			{@const unreadable = Boolean(repo.error)}
-			{@const body = bodyPlanFor(repo)}
-			{@const tileState = unreadable
-				? 'is-unreadable'
-				: repo.mainCi === 'fail'
-					? 'is-fail'
-					: repo.conflictCount > 0
-						? 'is-conflict'
-						: repo.reviewCount > 0
-							? 'is-review'
-							: repo.quiet
-								? 'is-quiet'
-								: ''}
-			{@const cells =
-				!unreadable && showActivity && repo.activity?.status === 'ok'
-					? activityCells(repo.activity.weeks26, 12)
-					: []}
-			{@const thisWeek =
-				!unreadable && repo.activity?.status === 'ok'
-					? (weeklyTotals12(repo.activity.weeks26).at(-1) ?? 0)
-					: null}
-			<button
-				type="button"
-				class="cw-socle git-tile {tileState}"
-				data-open-repo={repo.id}
-				data-search
-				onclick={(ev) => handleOpen(ev, repo.id)}
-			>
-				<div class="tile-head">
-					<span class="cw-dot" data-state={dotState(repo)} aria-hidden="true"></span>
-					<span class="tile-name">
-						<span class="owner">{repo.owner}/</span><b>{repo.name}</b>
-					</span>
-					<span class="tile-state">
-						{#if unreadable}
-							<span class="st-badge muted">○ {t('INDISPO')}</span>
-						{:else if repo.mainCi === 'fail'}
-							<span class="st-badge fail">× {t('ÉCHEC')}</span>
-						{:else if repo.mainCi === 'running'}
-							<span class="st-badge review">
-								<span class="cw-dot" data-state="running" style="--dot-size:7px" aria-hidden="true"
-								></span>
-								{t('EN COURS')}
-							</span>
-						{:else if repo.mainCi === 'none'}
-							<span class="st-badge muted">○ {t('SANS CI')}</span>
-						{:else if repo.quiet}
-							<span class="st-badge muted">● {t('CALME')}</span>
-						{:else}
-							<span class="st-badge ok">● {t('OK')}</span>
-						{/if}
-					</span>
+{#snippet activityBlock(
+	/** @type {import('#lib/providers/git.js').GitRepo} */ repo,
+	/** @type {ReturnType<typeof bodyPlanFor>} */ body
+)}
+	{@const cells = repo.activity?.status === 'ok' ? activityCells(repo.activity.weeks26, 12) : []}
+	{@const thisWeek =
+		repo.activity?.status === 'ok' ? (weeklyTotals12(repo.activity.weeks26).at(-1) ?? 0) : null}
+	<div class="tile-activity">
+		{#if repo.activity?.status === 'ok'}
+			<div class="tile-act-row">
+				<div
+					class="tile-matrix"
+					style:--mat-h="{body.matH}px"
+					style:--mat-w="{body.matW}px"
+					aria-hidden="true"
+				>
+					{#each cells as cell, i (i)}
+						<i class="m-cell l{cell.level}"></i>
+					{/each}
 				</div>
-
-				{#if unreadable}
-					<p class="tile-unreadable-msg font-mono">
-						{outside
-							? t('Dépôt indisponible.')
-							: t('Dépôt privé ou introuvable : ajoute un jeton GitHub qui y a accès')}
-					</p>
+				<div class="tile-act-stats font-mono">
+					<span class="muted">{t('12 sem.')}</span>
+					<strong class="tile-act-val">
+						{t({ one: '{n} commit', other: '{n} commits' }, { n: fmtInt(repo.activity.total12) })}
+					</strong>
+					{#if thisWeek !== null}
+						<span class="muted">{t('cette sem. : {n}', { n: fmtInt(thisWeek) })}</span>
+					{/if}
+				</div>
+			</div>
+		{:else}
+			<div class="tile-act-empty font-mono">
+				{#if repo.activity?.status === 'budget'}
+					{t('Activité mise de côté (<= 48 req/h sans jeton)')}
+				{:else if repo.activity?.status === 'unloaded' || repo.activity?.status === 'pending'}
+					{t('Activité en cours de lecture')}
 				{:else}
+					{t('Activité indisponible')}
+				{/if}
+			</div>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet prsBlock(
+	/** @type {import('#lib/providers/git.js').GitRepo} */ repo,
+	/** @type {ReturnType<typeof bodyPlanFor>} */ body
+)}
+	{#if repo.prs.length === 0}
+		<span class="tile-empty-line font-mono">{t('Aucune Pull Request ouverte.')}</span>
+	{:else if body.maxPrs > 0}
+		<div class="tile-sec">
+			<div class="tile-sec-head font-mono">
+				<span>{t('Pull Requests ouvertes')}</span>
+				<span class="muted">{repo.prs.length}</span>
+			</div>
+			<ul class="tile-list">
+				{#each repo.prs.slice(0, body.maxPrs) as pr (pr.number)}
+					<li class="tile-item">
+						<span class="item-num font-mono">#{pr.number}</span>
+						{#if body.wrap2}
+							<span class="item-title is-wrap">{pr.title}</span>
+						{:else}
+							<span class="cw-clip item-clip" use:autoScroll={pr.title}>
+								<span class="item-title">{pr.title}</span>
+							</span>
+						{/if}
+						{#if pr.conflict}
+							<span class="st-badge warn">▲ {t('CONFLIT')}</span>
+						{:else if pr.reviewRequested}
+							<span class="st-badge review">◆ {t('À RELIRE')}</span>
+						{:else if pr.draft}
+							<span class="st-badge muted">{t('BROUILLON')}</span>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet runsBlock(
+	/** @type {import('#lib/providers/git.js').GitRepo} */ repo,
+	/** @type {ReturnType<typeof bodyPlanFor>} */ body
+)}
+	{#if repo.runs.length > 0 && body.maxRuns > 0}
+		<div class="tile-sec">
+			<div class="tile-sec-head font-mono">
+				<span>{t('Actions récentes')}</span>
+				<span class="muted">{repo.runs.length}</span>
+			</div>
+			<ul class="tile-list">
+				{#each repo.runs.slice(0, body.maxRuns) as run (run.id)}
+					{@const label = run.title || run.name}
+					{@const rState =
+						run.status === 'fail'
+							? 'off'
+							: run.status === 'running'
+								? 'running'
+								: run.status === 'ok'
+									? 'ok'
+									: 'quiet'}
+					<li class="tile-item">
+						<span class="cw-dot" data-state={rState} style="--dot-size:7px" aria-hidden="true"
+						></span>
+						{#if body.wrap2}
+							<span class="item-title is-wrap">{label}</span>
+						{:else}
+							<span class="cw-clip item-clip" use:autoScroll={label}>
+								<span class="item-title">{label}</span>
+							</span>
+						{/if}
+						<span class="item-meta font-mono">
+							{#if run.durationSec}{formatRunDuration(run.durationSec)} ·
+							{/if}{shortAge(run.at)}
+						</span>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet commitsBlock(
+	/** @type {import('#lib/providers/git.js').GitRepo} */ repo,
+	/** @type {ReturnType<typeof bodyPlanFor>} */ body
+)}
+	{#if showCommit && repo.commits.length > 0 && body.maxCommits > 0}
+		<div class="tile-sec tile-sec-commits">
+			<div class="tile-sec-head font-mono">
+				<span>{t('Derniers commits')}</span>
+				<span class="muted">{repo.commits.length}</span>
+			</div>
+			<ul class="tile-list">
+				{#each repo.commits.slice(0, body.maxCommits) as c (c.sha || c.message)}
+					<li class="tile-item">
+						<span class="item-sha font-mono">{c.sha}</span>
+						{#if body.wrap2}
+							<span class="item-title is-wrap">{c.message}</span>
+						{:else}
+							<span class="cw-clip item-clip" use:autoScroll={c.message}>
+								<span class="item-title">{c.message}</span>
+							</span>
+						{/if}
+						<span class="item-meta font-mono">
+							{#if c.author}@{c.author} ·
+							{/if}{shortAge(c.at)}
+						</span>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+{/snippet}
+
+<div class="m1-body" bind:this={wrapEl} bind:clientWidth={wrapW} bind:clientHeight={wrapH}>
+	{#if readableRepos.length > 0}
+		<div
+			class="m1-grid"
+			bind:this={gridEl}
+			style:--cols={plan.cols}
+			style:--rows={Math.max(1, plan.rowsCount)}
+		>
+			{#each plan.visible as repo (repo.id)}
+				{@const latest = repo.commits[0]}
+				{@const body = bodyPlanFor(repo)}
+				{@const tileState =
+					repo.mainCi === 'fail'
+						? 'is-fail'
+						: repo.conflictCount > 0
+							? 'is-conflict'
+							: repo.reviewCount > 0
+								? 'is-review'
+								: repo.quiet
+									? 'is-quiet'
+									: ''}
+				<button
+					type="button"
+					class="cw-socle git-tile {tileState}"
+					class:is-solo={isSoloReadable}
+					style:--breathe={body.breathe}
+					data-open-repo={repo.id}
+					data-search
+					onclick={(ev) => handleOpen(ev, repo.id)}
+				>
+					<div class="tile-head">
+						<span class="cw-dot" data-state={dotState(repo)} aria-hidden="true"></span>
+						<span class="tile-name cw-clip" use:autoScroll={`${repo.owner}/${repo.name}`}>
+							<span><span class="owner">{repo.owner}/</span><b>{repo.name}</b></span>
+						</span>
+						<span class="tile-state">
+							{#if repo.mainCi === 'fail'}
+								<span class="st-badge fail">× {t('ÉCHEC')}</span>
+							{:else if repo.mainCi === 'running'}
+								<span class="st-badge review">
+									<span
+										class="cw-dot"
+										data-state="running"
+										style="--dot-size:7px"
+										aria-hidden="true"
+									></span>
+									{t('EN COURS')}
+								</span>
+							{:else if repo.mainCi === 'none'}
+								<span class="st-badge muted">○ {t('SANS CI')}</span>
+							{:else if repo.quiet}
+								<span class="st-badge muted">● {t('CALME')}</span>
+							{:else}
+								<span class="st-badge ok">● {t('OK')}</span>
+							{/if}
+						</span>
+					</div>
+
 					{#if showVersion}
 						<div class="tile-meta font-mono">
 							{#if repo.release}
@@ -446,150 +772,42 @@
 						</div>
 					{/if}
 
-					{#if showActivity}
-						<div class="tile-activity">
-							{#if repo.activity?.status === 'ok'}
-								<div class="tile-act-row">
-									<div
-										class="tile-matrix"
-										style:--mat-h="{body.matH}px"
-										style:--mat-w="{body.matW}px"
-										aria-hidden="true"
-									>
-										{#each cells as cell, i (i)}
-											<i class="m-cell l{cell.level}"></i>
-										{/each}
-									</div>
-									<div class="tile-act-stats font-mono">
-										<span class="muted">{t('12 sem.')}</span>
-										<strong class="tile-act-val">
-											{t(
-												{ one: '{n} commit', other: '{n} commits' },
-												{ n: fmtInt(repo.activity.total12) }
-											)}
-										</strong>
-										{#if thisWeek !== null}
-											<span class="muted">{t('cette sem. : {n}', { n: fmtInt(thisWeek) })}</span>
-										{/if}
-									</div>
-								</div>
-							{:else}
-								<div class="tile-act-empty font-mono">
-									{#if repo.activity?.status === 'budget'}
-										{t('Activité mise de côté (<= 48 req/h sans jeton)')}
-									{:else if repo.activity?.status === 'unloaded' || repo.activity?.status === 'pending'}
-										{t('Activité en cours de lecture')}
-									{:else}
-										{t('Activité indisponible')}
-									{/if}
-								</div>
-							{/if}
+					{#if isSoloReadable}
+						<div class="tile-solo-cols">
+							<div class="tile-solo-left">
+								{#if showActivity}{@render activityBlock(repo, body)}{/if}
+								{#if showPrs}{@render prsBlock(repo, body)}{/if}
+							</div>
+							<div class="tile-solo-right" class:is-breathe={body.breathe > 1}>
+								{@render runsBlock(repo, body)}
+								{@render commitsBlock(repo, body)}
+							</div>
 						</div>
-					{/if}
+					{:else}
+						{#if showActivity}{@render activityBlock(repo, body)}{/if}
 
-					{#if body.rich}
-						<div class="tile-rich">
-							<!-- 1. PR ouvertes (ou 1 ligne discrète si vide) -->
-							{#if showPrs}
-								{#if repo.prs.length === 0}
-									<span class="tile-empty-line font-mono">{t('Aucune Pull Request ouverte.')}</span>
-								{:else if body.maxPrs > 0}
-									<div class="tile-sec">
-										<div class="tile-sec-head font-mono">
-											<span>{t('Pull Requests ouvertes')}</span>
-											<span class="muted">{repo.prs.length}</span>
-										</div>
-										<ul class="tile-list">
-											{#each repo.prs.slice(0, body.maxPrs) as pr (pr.number)}
-												<li class="tile-item">
-													<span class="item-num font-mono">#{pr.number}</span>
-													<span class="item-title">{pr.title}</span>
-													{#if pr.conflict}
-														<span class="st-badge warn">▲ {t('CONFLIT')}</span>
-													{:else if pr.reviewRequested}
-														<span class="st-badge review">◆ {t('À RELIRE')}</span>
-													{:else if pr.draft}
-														<span class="st-badge muted">{t('BROUILLON')}</span>
-													{/if}
-												</li>
-											{/each}
-										</ul>
+						{#if body.rich}
+							<div class="tile-rich" class:is-breathe={body.breathe > 1}>
+								{#if showPrs}{@render prsBlock(repo, body)}{/if}
+								{@render runsBlock(repo, body)}
+								{@render commitsBlock(repo, body)}
+							</div>
+						{:else if showCommit}
+							<div class="tile-commit">
+								{#if latest}
+									<div class="tile-commit-box" use:commitOverflow={latest.message}>
+										<span class="tile-commit-msg">{latest.message}</span>
 									</div>
+									<span class="tile-commit-meta font-mono">
+										<span class="sha">{latest.sha}</span>
+										<span aria-hidden="true">·</span>
+										<span>{shortAge(latest.at)}</span>
+									</span>
+								{:else}
+									<span class="muted font-mono">{t('Aucun commit récent.')}</span>
 								{/if}
-							{/if}
-
-							<!-- 2. Dernières actions (si présentes) -->
-							{#if repo.runs.length > 0 && body.maxRuns > 0}
-								<div class="tile-sec">
-									<div class="tile-sec-head font-mono">
-										<span>{t('Actions récentes')}</span>
-										<span class="muted">{repo.runs.length}</span>
-									</div>
-									<ul class="tile-list">
-										{#each repo.runs.slice(0, body.maxRuns) as run (run.id)}
-											{@const rState =
-												run.status === 'fail'
-													? 'off'
-													: run.status === 'running'
-														? 'running'
-														: run.status === 'ok'
-															? 'ok'
-															: 'quiet'}
-											<li class="tile-item">
-												<span
-													class="cw-dot"
-													data-state={rState}
-													style="--dot-size:7px"
-													aria-hidden="true"
-												></span>
-												<span class="item-title">{run.title || run.name}</span>
-												<span class="item-meta font-mono">
-													{#if run.durationSec}{formatRunDuration(run.durationSec)} ·
-													{/if}{shortAge(run.at)}
-												</span>
-											</li>
-										{/each}
-									</ul>
-								</div>
-							{/if}
-
-							<!-- 3. Derniers commits -->
-							{#if showCommit && repo.commits.length > 0 && body.maxCommits > 0}
-								<div class="tile-sec tile-sec-commits">
-									<div class="tile-sec-head font-mono">
-										<span>{t('Derniers commits')}</span>
-										<span class="muted">{repo.commits.length}</span>
-									</div>
-									<ul class="tile-list">
-										{#each repo.commits.slice(0, body.maxCommits) as c (c.sha || c.message)}
-											<li class="tile-item">
-												<span class="item-sha font-mono">{c.sha}</span>
-												<span class="item-title">{c.message}</span>
-												<span class="item-meta font-mono">
-													{#if c.author}@{c.author} ·
-													{/if}{shortAge(c.at)}
-												</span>
-											</li>
-										{/each}
-									</ul>
-								</div>
-							{/if}
-						</div>
-					{:else if showCommit}
-						<div class="tile-commit">
-							{#if latest}
-								<div class="tile-commit-box" use:commitOverflow={latest.message}>
-									<span class="tile-commit-msg">{latest.message}</span>
-								</div>
-								<span class="tile-commit-meta font-mono">
-									<span class="sha">{latest.sha}</span>
-									<span aria-hidden="true">·</span>
-									<span>{shortAge(latest.at)}</span>
-								</span>
-							{:else}
-								<span class="muted font-mono">{t('Aucun commit récent.')}</span>
-							{/if}
-						</div>
+							</div>
+						{/if}
 					{/if}
 
 					{#if showPrs}
@@ -615,10 +833,35 @@
 							</span>
 						</div>
 					{/if}
-				{/if}
-			</button>
-		{/each}
-	</div>
+				</button>
+			{/each}
+		</div>
+	{/if}
+
+	{#if unreadableRepos.length > 0}
+		<div class="unreadable-strip" bind:this={unreadableEl}>
+			{#each unreadableRepos as urepo (urepo.id)}
+				<button
+					type="button"
+					class="cw-socle unreadable-row"
+					data-open-repo={urepo.id}
+					data-search
+					onclick={(ev) => handleOpen(ev, urepo.id)}
+				>
+					<span class="cw-dot" data-state="quiet" aria-hidden="true"></span>
+					<span class="unreadable-name">
+						<span class="owner">{urepo.owner}/</span><b>{urepo.name}</b>
+					</span>
+					<span class="st-badge muted">○ {t('INDISPO')}</span>
+					<span class="unreadable-msg font-mono">
+						{outside
+							? t('Dépôt indisponible.')
+							: t('Dépôt privé ou introuvable : ajoute un jeton GitHub qui y a accès')}
+					</span>
+				</button>
+			{/each}
+		</div>
+	{/if}
 
 	{#if plan.overflow}
 		{@const ov = plan.overflow}
@@ -721,10 +964,11 @@
 		overflow: hidden;
 	}
 	.git-tile {
+		--b: var(--breathe, 1);
 		display: flex;
 		flex-direction: column;
 		justify-content: flex-start;
-		gap: 0.32rem;
+		gap: calc(0.32rem * var(--b));
 		padding: 0.55rem 0.68rem;
 		min-width: 0;
 		min-height: 0;
@@ -760,17 +1004,6 @@
 	.git-tile.is-quiet {
 		border-left-color: var(--color-line-soft);
 	}
-	.git-tile.is-unreadable {
-		align-self: start;
-		border-left-color: var(--color-line);
-		opacity: 0.85;
-	}
-	.tile-unreadable-msg {
-		margin: 0.15rem 0 0;
-		font-size: 0.72rem;
-		line-height: 1.35;
-		color: var(--color-label);
-	}
 
 	.tile-head {
 		flex: 0 0 auto;
@@ -786,8 +1019,6 @@
 		font-size: 1rem;
 		line-height: 1.15;
 		color: var(--color-bright);
-		overflow: hidden;
-		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
 	.tile-name .owner {
@@ -842,6 +1073,25 @@
 		flex: none;
 	}
 
+	/* Solo 1 dépôt lisible : 2 colonnes (matrice + PR à gauche, actions + commits à droite) */
+	.tile-solo-cols {
+		flex: 1 1 0;
+		min-height: 0;
+		display: grid;
+		grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.15fr);
+		gap: 0.9rem;
+		overflow: hidden;
+	}
+	.tile-solo-left,
+	.tile-solo-right {
+		min-width: 0;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: calc(0.45rem * var(--b));
+		overflow: hidden;
+	}
+
 	/* Activité 12 semaines : matrice bornée, cases quasi carrées (12/7), stats à côté */
 	.tile-activity {
 		flex: 0 0 auto;
@@ -882,75 +1132,6 @@
 		font-weight: 700;
 		white-space: nowrap;
 	}
-	/* Contenu riche sur les tuiles hautes : PR ouvertes -> Actions -> Commits */
-	.tile-rich {
-		flex: 1 1 0;
-		min-height: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 0.42rem;
-		overflow: hidden;
-	}
-	.tile-empty-line {
-		font-size: 0.66rem;
-		color: var(--color-label);
-	}
-	.tile-sec {
-		display: flex;
-		flex-direction: column;
-		gap: 0.2rem;
-		min-width: 0;
-	}
-	.tile-sec-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.4rem;
-		font-size: 0.62rem;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
-		color: var(--color-label);
-		border-bottom: 1px solid var(--color-line-soft);
-		padding-bottom: 0.1rem;
-	}
-	.tile-list {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 0.18rem;
-		min-width: 0;
-	}
-	.tile-item {
-		display: flex;
-		align-items: baseline;
-		gap: 0.35rem;
-		min-width: 0;
-		font-size: 0.78rem;
-		line-height: 1.25;
-	}
-	.item-num,
-	.item-sha {
-		flex: none;
-		font-size: 0.66rem;
-		color: var(--sec);
-	}
-	.item-title {
-		flex: 1 1 0;
-		min-width: 0;
-		font-family: var(--font-display);
-		font-weight: 600;
-		color: var(--color-bright);
-		overflow: hidden;
-		white-space: nowrap;
-	}
-	.item-meta {
-		flex: none;
-		font-size: 0.64rem;
-		color: var(--color-label);
-		white-space: nowrap;
-	}
 	.m-cell {
 		display: block;
 		width: 100%;
@@ -974,7 +1155,6 @@
 		background: var(--acc);
 	}
 	.tile-act-empty {
-		flex: 1 1 auto;
 		display: flex;
 		align-items: center;
 		font-size: 0.65rem;
@@ -983,7 +1163,131 @@
 		border: 1px dashed var(--color-line);
 	}
 
-	/* Dernier commit : 2 lignes visibles, puis défilement doux vertical s'il dépasse encore */
+	/* Contenu riche sur les tuiles hautes : PR ouvertes -> Actions -> Commits */
+	.tile-rich {
+		flex: 1 1 0;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: calc(0.4rem * var(--b));
+		overflow: hidden;
+	}
+	.tile-rich.is-breathe,
+	.tile-solo-right.is-breathe {
+		justify-content: space-between;
+		padding-block: 0.2rem;
+	}
+	.tile-empty-line {
+		font-size: 0.66rem;
+		color: var(--color-label);
+	}
+	.tile-sec {
+		display: flex;
+		flex-direction: column;
+		gap: calc(0.2rem * var(--b));
+		min-width: 0;
+	}
+	.tile-sec-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.4rem;
+		font-size: 0.62rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--color-label);
+		border-bottom: 1px solid var(--color-line-soft);
+		padding-bottom: 0.1rem;
+	}
+	.tile-list {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: calc(0.18rem * var(--b));
+		min-width: 0;
+	}
+	.tile-item {
+		display: flex;
+		align-items: baseline;
+		gap: 0.35rem;
+		min-width: 0;
+		font-size: calc(0.78rem * min(var(--b), 1.15));
+		line-height: 1.25;
+		padding-block: calc(0.06rem * (var(--b) - 1) * 4);
+	}
+	.item-num,
+	.item-sha {
+		flex: none;
+		font-size: 0.66rem;
+		color: var(--sec);
+	}
+	.item-clip {
+		flex: 1 1 0;
+		min-width: 0;
+	}
+	.item-title {
+		font-family: var(--font-display);
+		font-weight: 600;
+		color: var(--color-bright);
+		white-space: nowrap;
+	}
+	.item-title.is-wrap {
+		flex: 1 1 0;
+		min-width: 0;
+		white-space: normal;
+		overflow-wrap: break-word;
+	}
+	.item-meta {
+		flex: none;
+		font-size: 0.64rem;
+		color: var(--color-label);
+		white-space: nowrap;
+	}
+
+	/* Bande fine pleine largeur en bas pour les dépôts illisibles */
+	.unreadable-strip {
+		flex: 0 0 auto;
+		display: flex;
+		flex-direction: column;
+		gap: 0.3rem;
+		min-width: 0;
+	}
+	.unreadable-row {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		gap: 0.45rem 0.6rem;
+		width: 100%;
+		padding: 0.38rem 0.68rem;
+		border-left: 2px solid var(--color-line);
+		text-align: left;
+		color: inherit;
+		cursor: pointer;
+	}
+	.unreadable-row:hover,
+	.unreadable-row:focus-visible {
+		background: rgb(255 255 255 / 0.055);
+		border-color: var(--sec);
+	}
+	.unreadable-name {
+		font-family: var(--font-display);
+		font-size: 0.92rem;
+		color: var(--color-bright);
+		white-space: nowrap;
+	}
+	.unreadable-name .owner {
+		color: var(--color-label);
+		font-weight: 500;
+	}
+	.unreadable-msg {
+		flex: 1 1 12rem;
+		font-size: 0.68rem;
+		color: var(--color-label);
+	}
+
+	/* Dernier commit compact (tuiles basses : 6 dépôts) */
 	.tile-commit {
 		flex: 0 0 auto;
 		display: flex;
@@ -1128,7 +1432,6 @@
 	}
 	.ov-more-names {
 		overflow: hidden;
-		text-overflow: ellipsis;
 		white-space: nowrap;
 		text-align: right;
 	}
@@ -1196,15 +1499,14 @@
 	.ov-pop-row .repo {
 		flex: 1;
 		min-width: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 	.ov-pop-row .age {
 		color: var(--color-label);
 		white-space: nowrap;
 	}
 	@media (pointer: coarse) {
+		.unreadable-row,
 		.ov-more-btn,
 		.ov-pop-row {
 			min-height: max(2.75rem, 44px);

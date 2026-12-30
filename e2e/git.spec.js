@@ -307,6 +307,75 @@ function buildCatalog(state) {
 			],
 			traffic: makeTrafficDays(18)
 		},
+		// Dépôt réaliste utilisateur : 0 PR, 10 actions, 15 commits
+		'nova/user-real': {
+			meta: { private: false, default_branch: 'main', stargazers_count: 14, open_issues_count: 2 },
+			release: { tag_name: 'v1.8.0', published_at: iso(4 * day) },
+			runs: Array.from({ length: 10 }, (_, i) => ({
+				id: 8800 + i,
+				name: i % 2 === 0 ? 'CI // Build & Tests' : 'Lint & Vérification',
+				display_title: `corriger le dépassement de tampon réseau sur trame longue #${i + 1}`,
+				head_branch: 'main',
+				head_sha: `${(0xa10000 + i).toString(16)}0000000000000000000000000000000000`,
+				status: 'completed',
+				conclusion: 'success',
+				run_started_at: iso((i + 1) * 3 * hr + 2 * min),
+				updated_at: iso((i + 1) * 3 * hr)
+			})),
+			pulls: [],
+			prDetails: {},
+			commits: Array.from({ length: 15 }, (_, i) => ({
+				sha: `${(0xa10000 + i).toString(16)}0000000000000000000000000000000000`,
+				commit: {
+					message: `fix(core): corriger le dépassement de tampon sur trame tronquée lot ${i + 1}`,
+					author: { date: iso((i + 1) * 2 * hr) }
+				},
+				author: { login: i % 2 === 0 ? 'm.sora' : 'k.valen' }
+			})),
+			traffic: makeTrafficDays(42)
+		},
+		// Dépôt minimal : 1 PR, 1 action, 1 commit
+		'nova/tiny-one': {
+			meta: { private: false, default_branch: 'main', stargazers_count: 5, open_issues_count: 1 },
+			release: { tag_name: 'v0.1.0', published_at: iso(12 * day) },
+			runs: [
+				{
+					id: 8901,
+					name: 'CI // Quick',
+					head_branch: 'main',
+					head_sha: 'c0ffee1000000000000000000000000000000000',
+					status: 'completed',
+					conclusion: 'success',
+					run_started_at: iso(6 * hr + 1 * min),
+					updated_at: iso(6 * hr)
+				}
+			],
+			pulls: [
+				{
+					number: 1,
+					title: 'Initialiser la documentation de démarrage rapide',
+					draft: false,
+					user: { login: 'a.kestrel' },
+					created_at: iso(2 * day),
+					head: { sha: 'c0ffee2000000000000000000000000000000000' },
+					requested_reviewers: []
+				}
+			],
+			prDetails: {
+				1: { mergeable: true, mergeable_state: 'clean', checkConclusion: 'success' }
+			},
+			commits: [
+				{
+					sha: 'c0ffee1000000000000000000000000000000000',
+					commit: {
+						message: 'feat(init): mise en place du dépôt minimal de démonstration',
+						author: { date: iso(6 * hr) }
+					},
+					author: { login: 'a.kestrel' }
+				}
+			],
+			traffic: makeTrafficDays(8)
+		},
 		// Dépôt privé (doit disparaître hors LAN sur TOUS les chemins)
 		'nova/secret-vault': {
 			meta: { private: true, default_branch: 'main', stargazers_count: 2, open_issues_count: 1 },
@@ -2158,36 +2227,38 @@ test('point 2 : tableau forcé à 3 dépôts en 900×800 — le titre long du co
 	expect(audit.panelOverflowY).toBeLessThanOrEqual(2);
 });
 
-test('point B : tuiles Git matrice bornée (ratio 0,6–1,7, <= 30 %), contenu riche, dépôt illisible, 5 tailles × 2/4/6 dépôts', async ({
+test('point B : tuiles Git grille complète, vide mesuré avant le pied, zéro coupe franche, dépôt illisible en bande basse (5 tailles × 2/3/4/6 dépôts)', async ({
 	page
 }) => {
-	test.setTimeout(180_000);
+	test.setTimeout(240_000);
 	state.mainFail = true;
 	state.holoConflict = true;
 
-	const repos2 = ['nova/holo-relay', 'nova/inexistant-priv'];
-	const repos4 = ['nova/holo-relay', 'nova/edge-proxy', 'kestrel/log-sink', 'nova/inexistant-priv'];
+	const repos2 = ['nova/user-real', 'nova/inexistant-priv'];
+	const repos3 = ['nova/user-real', 'nova/holo-relay', 'nova/tiny-one'];
+	const repos4 = ['nova/user-real', 'nova/holo-relay', 'nova/tiny-one', 'nova/inexistant-priv'];
 	const repos6 = [
+		'nova/user-real',
 		'nova/holo-relay',
+		'nova/tiny-one',
 		'nova/edge-proxy',
-		'nova/pulse-agent',
 		'kestrel/log-sink',
-		'kestrel/net-probe',
 		'nova/inexistant-priv'
 	];
 
 	const viewports = /** @type {const} */ ([
-		[1050, 980],
 		[900, 800],
+		[1085, 1090],
 		[1460, 880],
 		[1920, 1080],
 		[2560, 1440]
 	]);
 
-	for (const [label, list] of /** @type {const} */ ([
-		['2 dépôts', repos2],
-		['4 dépôts', repos4],
-		['6 dépôts', repos6]
+	for (const [label, list, expectUnreadable, expectSolo] of /** @type {const} */ ([
+		['2 dépôts (1 lisible + 1 illisible)', repos2, true, true],
+		['3 dépôts', repos3, false, false],
+		['4 dépôts (dont 1 illisible)', repos4, true, false],
+		['6 dépôts (dont 1 illisible)', repos6, true, false]
 	])) {
 		await setConfig({
 			title: 'GIT//POINT-B',
@@ -2196,7 +2267,6 @@ test('point B : tuiles Git matrice bornée (ratio 0,6–1,7, <= 30 %), contenu r
 			providers: { github: { repos: list, key: '${GITHUB_TOKEN}', severity: 'warning' } },
 			layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
 		});
-		// Charge toutes les activités une fois pour cette config
 		await page.setViewportSize({ width: 1460, height: 880 });
 		await page.goto(`${baseUrl}/`);
 		await expect(page.locator('.git-panel .m1-body')).toBeVisible();
@@ -2205,58 +2275,129 @@ test('point B : tuiles Git matrice bornée (ratio 0,6–1,7, <= 30 %), contenu r
 		const hitsAfterLoad = state.hits;
 		for (const [w, h] of viewports) {
 			await page.setViewportSize({ width: w, height: h });
-			await page.waitForTimeout(220);
+			await page.waitForTimeout(260);
 
-			const res = await page.evaluate(() => {
-				const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-				const tiles = [...document.querySelectorAll('.git-panel .git-tile')];
-				/** @type {any[]} */
-				const issues = [];
-				let hasUnreadableMsg = false;
-				for (const tile of tiles) {
-					const isUnreadable = tile.classList.contains('is-unreadable');
-					const rect = tile.getBoundingClientRect();
-					if (isUnreadable) {
-						const txt = tile.textContent ?? '';
-						if (txt.includes('Dépôt privé ou introuvable')) hasUnreadableMsg = true;
-						if (txt.includes('Aucun commit récent'))
-							issues.push('unreadable shows Aucun commit récent');
-						continue;
+			const res = await page.evaluate(
+				({ totalRepos, hasUnreadable, isSolo }) => {
+					const rootPx = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+					const tiles = [...document.querySelectorAll('.git-panel .git-tile')];
+					const unreadableRows = [...document.querySelectorAll('.git-panel .unreadable-row')];
+					const moreBtn = document.querySelector('.git-panel .ov-more-btn');
+					/** @type {string[]} */
+					const issues = [];
+
+					if (tiles.length + unreadableRows.length !== totalRepos) {
+						issues.push(
+							`dépôts affichés ${tiles.length}+${unreadableRows.length} != ${totalRepos}`
+						);
 					}
-					const mat = tile.querySelector('.tile-matrix');
-					if (mat) {
-						const mr = mat.getBoundingClientRect();
-						if (mr.height / rect.height > 0.305) {
-							issues.push(`matrix ratio ${(mr.height / rect.height).toFixed(2)} > 0.30`);
-						}
-						const cell = mat.querySelector('.m-cell');
-						if (cell) {
-							const cr = cell.getBoundingClientRect();
-							const aspect = cr.width / Math.max(0.1, cr.height);
-							if (aspect < 0.6 || aspect > 1.7) {
-								issues.push(`cell aspect ${aspect.toFixed(2)} out of [0.6, 1.7]`);
+					if (moreBtn) {
+						issues.push(
+							`bouton +N calmes présent alors que <= 6 dépôts (${moreBtn.textContent?.trim()})`
+						);
+					}
+					if (hasUnreadable) {
+						if (unreadableRows.length !== 1) {
+							issues.push(`unreadableRows ${unreadableRows.length} != 1`);
+						} else {
+							const txt = unreadableRows[0].textContent ?? '';
+							if (!txt.includes('Dépôt privé ou introuvable')) {
+								issues.push('bande illisible sans message LAN attendu');
+							}
+							if (txt.includes('Aucun commit récent')) {
+								issues.push('bande illisible affiche Aucun commit récent');
 							}
 						}
 					}
-					const kids = [...tile.children];
-					if (kids.length) {
-						const last = kids[kids.length - 1].getBoundingClientRect();
-						const padB = parseFloat(getComputedStyle(tile).paddingBottom) || 0;
-						const bottomVoid = rect.bottom - padB - last.bottom;
-						const maxVoid = 40 * (rootPx / 16);
-						if (bottomVoid > maxVoid) {
-							issues.push(`bottomVoid ${bottomVoid.toFixed(1)} > ${maxVoid.toFixed(1)}`);
+					if (isSolo) {
+						if (!document.querySelector('.git-panel .git-tile.is-solo .tile-solo-cols')) {
+							issues.push('dépôt solo lisible non affiché en 2 colonnes');
 						}
 					}
-					if (tile.scrollHeight > tile.clientHeight + 2) {
-						issues.push(`tile overflow ${tile.scrollHeight - tile.clientHeight}px`);
+
+					for (const tile of tiles) {
+						const repoId = tile.getAttribute('data-open-repo') ?? '?';
+						const rect = tile.getBoundingClientRect();
+						const mat = tile.querySelector('.tile-matrix');
+						if (mat) {
+							const mr = mat.getBoundingClientRect();
+							if (mr.height / rect.height > 0.305) {
+								issues.push(
+									`${repoId}: matrix ratio ${(mr.height / rect.height).toFixed(2)} > 0.30`
+								);
+							}
+							const cell = mat.querySelector('.m-cell');
+							if (cell) {
+								const cr = cell.getBoundingClientRect();
+								const aspect = cr.width / Math.max(0.1, cr.height);
+								if (aspect < 0.6 || aspect > 1.7) {
+									issues.push(`${repoId}: cell aspect ${aspect.toFixed(2)} out of [0.6, 1.7]`);
+								}
+							}
+						}
+
+						// Mesure du vide réel entre la dernière ligne de contenu et le haut du pied (.tile-prs)
+						const padB = parseFloat(getComputedStyle(tile).paddingBottom) || 0;
+						const foot = tile.querySelector(':scope > .tile-prs');
+						const limitBottom = foot ? foot.getBoundingClientRect().top : rect.bottom - padB;
+						let contentBottom = rect.top;
+						const soloCols = tile.querySelector(':scope > .tile-solo-cols');
+						if (soloCols) {
+							const rightCol = soloCols.querySelector('.tile-solo-right');
+							const lastRight = rightCol?.lastElementChild;
+							contentBottom = lastRight
+								? lastRight.getBoundingClientRect().bottom
+								: soloCols.getBoundingClientRect().bottom;
+						} else {
+							const rich = tile.querySelector(':scope > .tile-rich');
+							const commit = tile.querySelector(':scope > .tile-commit');
+							if (rich && rich.lastElementChild) {
+								contentBottom = rich.lastElementChild.getBoundingClientRect().bottom;
+							} else if (commit) {
+								contentBottom = commit.getBoundingClientRect().bottom;
+							}
+						}
+						const voidBeforeFoot = limitBottom - contentBottom;
+						const hasUnshownItems = repoId === 'nova/user-real';
+						if (hasUnshownItems) {
+							const maxVoid = 48 * (rootPx / 16);
+							// Vérifie si tous les 15 commits + 10 actions sont déjà affichés
+							const shownItems = tile.querySelectorAll('.tile-item').length;
+							if (shownItems < 25 && voidBeforeFoot > maxVoid) {
+								issues.push(
+									`${repoId}: voidBeforeFoot ${voidBeforeFoot.toFixed(1)}px > ${maxVoid.toFixed(1)}px (shown ${shownItems}/25)`
+								);
+							}
+						} else {
+							if (voidBeforeFoot > rect.height * 0.25 + 2) {
+								issues.push(
+									`${repoId}: voidBeforeFoot ${voidBeforeFoot.toFixed(1)}px > 25% (${(rect.height * 0.25).toFixed(1)}px)`
+								);
+							}
+						}
+
+						// Aucun titre coupé net (soit 2 lignes sans coupe, soit .cw-clip avec défilement doux)
+						for (const titleEl of tile.querySelectorAll('.item-title')) {
+							const cs = getComputedStyle(titleEl);
+							const isClippedNoScroll =
+								!titleEl.classList.contains('cw-clip') &&
+								!titleEl.classList.contains('is-wrap') &&
+								titleEl.scrollWidth > titleEl.clientWidth + 2;
+							if (isClippedNoScroll || cs.textOverflow === 'ellipsis') {
+								issues.push(`${repoId}: titre coupé net ("${titleEl.textContent?.slice(0, 30)}")`);
+							}
+						}
+
+						if (tile.scrollHeight > tile.clientHeight + 2) {
+							issues.push(`${repoId}: tile overflow ${tile.scrollHeight - tile.clientHeight}px`);
+						}
 					}
-				}
-				return { issues, hasUnreadableMsg, tileCount: tiles.length };
-			});
+					return { issues };
+				},
+				{ totalRepos: list.length, hasUnreadable: expectUnreadable, isSolo: expectSolo }
+			);
 
 			expect(res.issues, `${label} ${w}×${h}`).toEqual([]);
-			expect(res.hasUnreadableMsg, `${label} ${w}×${h} message illisible LAN`).toBe(true);
 			const audit = await auditGitCard(page);
 			expect(audit.panelOverflowX, `${label} ${w}×${h} overflowX`).toBeLessThanOrEqual(2);
 			expect(audit.panelOverflowY, `${label} ${w}×${h} overflowY`).toBeLessThanOrEqual(2);
