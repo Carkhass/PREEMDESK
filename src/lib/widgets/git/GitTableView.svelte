@@ -950,17 +950,18 @@
 		white-space: nowrap;
 	}
 	.c-msg-tall-box {
+		display: block;
 		flex: 0 1 auto;
 		min-height: 0;
-		max-height: calc(var(--row-h, 5rem) - 2.1rem);
+		max-height: calc(var(--row-h, 5rem) - 1.9rem);
 		overflow: hidden;
 	}
 	.c-msg-tall {
 		display: block;
 		font-family: var(--font-display);
-		font-size: calc(0.9rem * var(--rs));
+		font-size: calc(0.84rem * min(var(--rs), 1.1));
 		font-weight: 600;
-		line-height: 1.24;
+		line-height: 1.22;
 		color: var(--color-bright);
 		overflow-wrap: break-word;
 	}

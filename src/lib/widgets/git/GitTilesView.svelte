@@ -135,7 +135,9 @@
 		const gap = parseFloat(getComputedStyle(gridEl).rowGap) || 0;
 		const minTileW = Math.max(15.5 * rootFontPx, 220);
 
-		// Passe 1 : mesure une tuile naturelle (hauteur minimale sans étirement) dans le DOM réel
+		// Passe 1 : mesure une tuile naturelle compacte (hauteur minimale sans mode riche ni étirement)
+		tileBox = { w: 260, h: 170 };
+		bodyTrims = {};
 		fitted = {
 			cols: Math.max(1, Math.min(3, Math.floor((availW + gap) / (minTileW + gap)))),
 			rowsCount: 1,
