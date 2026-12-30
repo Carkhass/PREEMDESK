@@ -974,8 +974,27 @@ test('visite de l’extérieur : privé et inconnu absents de TOUS les chemins, 
 		await request.get(`${baseUrl}/api/widgets/git`, { headers: outsideHeaders })
 	).json();
 	expect(outGit.data.outside).toBe(true);
+	expect(outGit.data.note).toBeNull();
+	expect(outGit.data.rateLimited).toBe(false);
+	expect(outGit.data.rateResetAt).toBeNull();
 	expect(outGit.data.repos.map((/** @type {any} */ r) => r.id)).toEqual(['nova/holo-relay']);
 	expect(outGit.data.repos[0].traffic).toBeNull();
+
+	// Points 6 & 7 : hors LAN, ?repo=<privé configuré> et ?repo=<nom inventé> renvoient une réponse strictement identique
+	// et ne modifient pas la sélection LAN.
+	const outPrivateText = await (
+		await request.get(`${baseUrl}/api/widgets/git?repo=nova/secret-vault`, {
+			headers: outsideHeaders
+		})
+	).text();
+	const outInventedText = await (
+		await request.get(`${baseUrl}/api/widgets/git?repo=attacker/invented-repo`, {
+			headers: outsideHeaders
+		})
+	).text();
+	expect(outPrivateText).toBe(outInventedText);
+	const lanAfterOutside = await (await request.get(`${baseUrl}/api/widgets/git`)).json();
+	expect(lanAfterOutside.data.selected).toBe('nova/holo-relay');
 
 	// Rendu navigateur en visite extérieure (`?zone=outside`) : ni secret-vault, ni unknown-vis, ni trafic
 	await page.setViewportSize({ width: 1440, height: 960 });

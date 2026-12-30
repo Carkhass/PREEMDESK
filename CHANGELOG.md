@@ -11,6 +11,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   `x-ratelimit-reset`, isolation des pannes par bloc (`403`, `202`, `404`, JSON invalide, taille bornée). Hors LAN,
   les dépôts privés ou de visibilité inconnue disparaissent de tous les chemins (carte, alertes, historique) et le
   trafic ne part jamais ; aucune donnée Git n’entre dans l’assistant, MCP, la boîte noire ni les bilans.
+- **Isolation extérieure de la carte Git.** Paramètre `?repo=` limité aux dépôts configurés (et uniquement publics
+  hors LAN) avant toute lecture ou création de clé de cache ; suppression de la sélection partagée serveur
+  (`lastSelected`) ; réponses strictement identiques hors LAN entre un dépôt privé et un nom inconnu ; `note`,
+  `rateLimited` et `rateResetAt` neutralisés hors LAN.
 - **Fiabilisation des lectures GitHub.** Rétention `stale` sur erreur passagère (pas de fausse fin de panne) avec
   éviction immédiate des données privées sur `401`/`403`/`404` ; backoff exponentiel 1→15 min sur toutes les erreurs,
   un seul essai sur `401` pour toute la source et déduplication des requêtes simultanées ; actions de la branche

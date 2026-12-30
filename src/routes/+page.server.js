@@ -65,7 +65,8 @@ export async function load({ url, locals, cookies }) {
 			],
 			offline,
 			appearance.trafficRange,
-			FIRST_RENDER_WAIT_MS
+			FIRST_RENDER_WAIT_MS,
+			zone
 		),
 		untrustedOrigins(frameOrigins(config))
 	]);

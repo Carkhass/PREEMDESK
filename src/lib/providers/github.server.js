@@ -365,9 +365,6 @@ export function createGitHub(config, options = {}) {
 	/** @type {Promise<void> | null} */
 	let authProbeInFlight = null;
 
-	/** @type {string | null} */
-	let lastSelected = null;
-
 	/** Évince du cache les entrées liées à un dépôt (ex. vrai 404/401/403 sur ses métadonnées). @param {string} slug */
 	function evictRepoCache(slug) {
 		const prefix = `/repos/${slug}`;
@@ -723,12 +720,12 @@ export function createGitHub(config, options = {}) {
 
 	/**
 	 * Lit les détails coûteux uniquement pour le dépôt regardé : détail PR + actions de la PR (`/actions/runs?head_sha=…`),
-	 * activité (1 h) et trafic (15 min).
+	 * activité (1 h) et trafic (15 min, jamais lu sur une visite extérieure).
 	 * @param {string} slug
 	 * @param {any} pullsPayload
-	 * @param {{ fetchDetail: boolean }} opts
+	 * @param {{ fetchDetail: boolean, skipTraffic?: boolean }} opts
 	 */
-	async function readDetail(slug, pullsPayload, { fetchDetail }) {
+	async function readDetail(slug, pullsPayload, { fetchDetail, skipTraffic = false }) {
 		const prefix = `/repos/${slug}`;
 		/** @type {Map<number, { detail?: any, runs?: any }>} */
 		const prDetails = new Map();
@@ -809,10 +806,12 @@ export function createGitHub(config, options = {}) {
 					? { status: 'pending', weeks26: [], total12: 0, total26: 0 }
 					: { status: 'unavailable', weeks26: [], total12: 0, total26: 0 };
 
-		// Trafic 14 j (cache 15 min) : exige un jeton + droit facultatif Administration: read.
+		// Trafic 14 j (cache 15 min) : exige un jeton + droit facultatif Administration: read ; jamais lu hors LAN.
 		/** @type {import('./git.js').GitTraffic | null} */
 		let traffic = null;
-		if (!hasToken) {
+		if (skipTraffic) {
+			traffic = null;
+		} else if (!hasToken) {
 			traffic = {
 				status: 'forbidden',
 				noToken: true,
@@ -917,12 +916,15 @@ export function createGitHub(config, options = {}) {
 	}
 
 	/**
-	 * Lit les dépôts configurés ; charge le détail (PR, activité, trafic) uniquement pour `selectedRepo`.
-	 * @param {{ repo?: string | null }} [opts]
+	 * Lit les dépôts configurés ; charge le détail (PR, activité, trafic) uniquement pour le dépôt sélectionné.
+	 * Aucune sélection partagée entre visiteurs (`lastSelected` supprimé) : le choix appartient au navigateur.
+	 * Hors LAN (`outside: true`), seuls les dépôts publics peuvent être sélectionnés et `/traffic/*` n'est jamais appelé.
+	 * @param {{ repo?: string | null, outside?: boolean }} [opts]
 	 * @returns {Promise<import('./git.js').GitData>}
 	 */
 	async function read(opts = {}) {
 		const now = nowFn();
+		const outside = Boolean(opts.outside);
 		anonBudgetHit = false;
 		if (!repos.length) {
 			return {
@@ -956,30 +958,35 @@ export function createGitHub(config, options = {}) {
 
 		const requested = typeof opts.repo === 'string' && repos.includes(opts.repo) ? opts.repo : null;
 		const prelim = bases.map((b) => mapGitHubRepo({ ...b, now }));
+		const eligible = outside ? prelim.filter((r) => r.isPublic === true && !r.error) : prelim;
 		const selected =
-			requested ??
-			(lastSelected && repos.includes(lastSelected) ? lastSelected : null) ??
-			prelim.find(repoNeedsAction)?.id ??
-			repos[0];
-		lastSelected = selected;
+			(requested && eligible.some((r) => r.id === requested) ? requested : null) ??
+			eligible.find(repoNeedsAction)?.id ??
+			eligible[0]?.id ??
+			null;
 
 		const details = await Promise.all(
-			bases.map((b) =>
-				b.metaError
-					? Promise.resolve({
-							prDetails: new Map(),
-							activity: /** @type {import('./git.js').GitActivity} */ ({
-								status: 'unavailable',
-								weeks26: [],
-								total12: 0,
-								total26: 0
-							}),
-							traffic: null,
-							stale: false,
-							staleAt: null
-						})
-					: readDetail(b.slug, b.pulls, { fetchDetail: b.slug === selected })
-			)
+			bases.map((b) => {
+				const isPublic = b.meta?.private === false;
+				if (b.metaError || (outside && !isPublic)) {
+					return Promise.resolve({
+						prDetails: new Map(),
+						activity: /** @type {import('./git.js').GitActivity} */ ({
+							status: 'unavailable',
+							weeks26: [],
+							total12: 0,
+							total26: 0
+						}),
+						traffic: null,
+						stale: false,
+						staleAt: null
+					});
+				}
+				return readDetail(b.slug, b.pulls, {
+					fetchDetail: b.slug === selected,
+					skipTraffic: outside
+				});
+			})
 		);
 
 		const mapped = bases.map((b, i) =>
@@ -1028,6 +1035,12 @@ export function createGitHub(config, options = {}) {
 
 	return {
 		read,
+		/** @param {string} slug */
+		hasRepo: (slug) => repos.includes(slug),
+		/** @param {string} slug */
+		isKnownPublic: (slug) => cache.get(`/repos/${slug}`)?.goodData?.private === false,
+		/** @param {string} slug */
+		hasCheckedMeta: (slug) => cache.has(`/repos/${slug}`),
 		forget() {
 			cache.clear();
 			anonCallTimes = [];

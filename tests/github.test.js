@@ -1169,3 +1169,121 @@ test('point 5 : comptage exact des appels sur 1 h pour 1, 4, 8 et 20 dépôts (s
 		await srv.close();
 	}
 });
+
+test('point 6 & 7 : sans lastSelected partagé, ?repo= privé et ?repo= inconnu sont indiscernables hors LAN et n’alimentent aucun détail privé', async () => {
+	/** @type {string[]} */
+	const hits = [];
+	const srv = await startFakeGitHub((req, res) => {
+		const url = req.url ?? '/';
+		hits.push(url);
+		res.writeHead(200, { 'content-type': 'application/json' });
+		if (url === '/repos/nova/holo-relay') {
+			return res.end(
+				JSON.stringify({
+					private: false,
+					default_branch: 'main',
+					stargazers_count: 100,
+					open_issues_count: 1
+				})
+			);
+		}
+		if (url === '/repos/nova/pulse-agent') {
+			return res.end(
+				JSON.stringify({
+					private: false,
+					default_branch: 'main',
+					stargazers_count: 50,
+					open_issues_count: 0
+				})
+			);
+		}
+		if (url === '/repos/nova/secret-vault') {
+			return res.end(
+				JSON.stringify({
+					private: true,
+					default_branch: 'main',
+					stargazers_count: 2,
+					open_issues_count: 0
+				})
+			);
+		}
+		if (url.includes('/stats/commit_activity')) {
+			return res.end(
+				JSON.stringify(Array.from({ length: 52 }, () => ({ days: [1, 0, 0, 0, 0, 0, 0] })))
+			);
+		}
+		res.end(url.includes('/actions/runs') ? '{"workflow_runs":[]}' : '[]');
+	});
+
+	try {
+		const client = createGitHub(
+			{
+				repos: ['nova/holo-relay', 'nova/pulse-agent', 'nova/secret-vault'],
+				key: 'ghp_ok'
+			},
+			{ baseUrl: srv.url }
+		);
+
+		// 1. Pas de `lastSelected` partagé : choisir pulse-agent dans une requête ne change PAS le défaut de la requête suivante sans ?repo=
+		assert.equal(client.hasRepo('nova/holo-relay'), true);
+		assert.equal(client.hasRepo('attacker/not-configured'), false);
+		const chosen = await client.read({ repo: 'nova/pulse-agent' });
+		assert.equal(chosen.selected, 'nova/pulse-agent');
+		assert.equal(client.isKnownPublic('nova/holo-relay'), true);
+		assert.equal(client.isKnownPublic('nova/secret-vault'), false);
+		assert.equal(client.isKnownPublic('attacker/not-configured'), false);
+		const nextDefault = await client.read();
+		assert.equal(
+			nextDefault.selected,
+			'nova/holo-relay',
+			'sans ?repo=, la sélection par défaut ne doit pas avoir été mutée par un autre visiteur'
+		);
+
+		// 2. Visite extérieure : ?repo=<privé configuré> vs ?repo=<inconnu> -> réponses 100 % IDENTIQUES et aucun détail lu pour secret-vault
+		const hitsBefore = hits.length;
+		const outUnknown = screenGitData(
+			await client.read({ repo: 'attacker/not-configured', outside: true })
+		);
+		const outPrivate = screenGitData(
+			await client.read({ repo: 'nova/secret-vault', outside: true })
+		);
+		assert.deepEqual(
+			outPrivate,
+			outUnknown,
+			'hors LAN, ?repo=<privé> et ?repo=<inconnu> doivent rendre une réponse strictement identique'
+		);
+		const outsideHits = hits.slice(hitsBefore);
+		assert.ok(
+			!outsideHits.some((u) => u.startsWith('/repos/nova/secret-vault/stats/')),
+			'une visite extérieure ne doit jamais déclencher de détail sur un dépôt privé'
+		);
+		assert.ok(
+			!outsideHits.some((u) => u.includes('/traffic/')),
+			'une visite extérieure ne doit jamais appeler /traffic/'
+		);
+	} finally {
+		await srv.close();
+	}
+});
+
+test('point 8 : hors LAN, note, rateLimited et rateResetAt sont toujours neutres (ni 401 ni quota)', () => {
+	const raw = {
+		source: 'github',
+		provider: 'github',
+		authenticated: true,
+		selected: 'nova/holo-relay',
+		stale: true,
+		staleAt: 1_700_000_000_000,
+		rateLimited: true,
+		rateResetAt: 1_700_003_600_000,
+		note: 'Jeton GitHub refusé (HTTP 401). Vérifie la clé dans les réglages.',
+		repos: [],
+		summary: { total: 0, failCount: 0, reviewCount: 0, conflictCount: 0 }
+	};
+	const screened = screenGitData(raw);
+	assert.equal(screened?.outside, true);
+	assert.equal(screened?.note, null);
+	assert.equal(screened?.rateLimited, false);
+	assert.equal(screened?.rateResetAt, null);
+	assert.equal(screened?.stale, false);
+});

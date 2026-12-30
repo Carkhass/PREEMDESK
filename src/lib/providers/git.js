@@ -640,9 +640,11 @@ export function screenGitData(data) {
 		provider: data.provider,
 		outside: true,
 		selected,
-		rateLimited: Boolean(data.rateLimited),
-		rateResetAt: data.rateResetAt ?? null,
-		note: data.note ?? null,
+		stale: false,
+		staleAt: null,
+		rateLimited: false,
+		rateResetAt: null,
+		note: null,
 		repos: publicRepos,
 		summary: computeGitSummary(publicRepos)
 	};

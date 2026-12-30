@@ -1454,7 +1454,11 @@ function build(config, revision, providers, named, onlyNames = []) {
 	if (providers.github) {
 		const name = providers.github.sourceName ?? 'github';
 		const reader = githubReader(revision, name, providers.github);
-		found.git = (/** @type {string | undefined} */ repo) => reader.read({ repo: repo ?? null });
+		found.git = Object.assign(
+			(/** @type {string | undefined} */ repo, /** @type {{ outside?: boolean }} */ opts = {}) =>
+				reader.read({ repo: repo ?? null, outside: Boolean(opts.outside) }),
+			{ reader }
+		);
 	}
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
 	// Une API JSON quelconque (`kind: api`) : la réponse reste ici, la carte ne reçoit que les champs choisis.
@@ -2993,15 +2997,59 @@ export function availableWidgets() {
 }
 
 /**
+ * Lecture sécurisée de la carte Git pour `/api/widgets/[id]` :
+ * - `?repo=` est validé AVANT toute lecture et toute clé de cache (uniquement un dépôt configuré) ;
+ * - hors LAN (`zone !== 'lan'`), un dépôt privé ou inconnu est ignoré avant création de clé de cache
+ *   et produit une réponse strictement identique à un nom inexistant.
+ * @param {string} key
+ * @param {Set<string>} offline
+ * @param {string | null | undefined} rawRepo
+ * @param {string} [zone]
+ */
+export async function fetchGitWidget(key, offline = new Set(), rawRepo = null, zone = 'lan') {
+	const { sources: names } = parseDataKey(key);
+	const base = sources();
+	const gitFn = /** @type {any} */ ((names.length ? sourcesFor(names) : base).sources.git);
+	const reader = gitFn?.reader;
+	if (!reader) return fetchWidget(key, offline);
+
+	const outside = zone !== 'lan';
+	const candidate = typeof rawRepo === 'string' && reader.hasRepo(rawRepo) ? rawRepo : undefined;
+
+	if (!outside) {
+		return fetchWidget(key, offline, candidate, zone);
+	}
+
+	// Hors LAN : seul un dépôt explicitement public est accepté comme paramètre `?repo=`.
+	if (!candidate) {
+		return fetchWidget(key, offline, undefined, zone);
+	}
+	if (reader.isKnownPublic(candidate)) {
+		return fetchWidget(key, offline, candidate, zone);
+	}
+	if (reader.hasCheckedMeta(candidate)) {
+		// Déjà lu et non public (privé ou visibilité inconnue) : ignoré avant toute clé de cache.
+		return fetchWidget(key, offline, undefined, zone);
+	}
+	// Démarrage à froid : on lit d'abord le jeu par défaut (clé unique bornée), puis on vérifie la visibilité.
+	const defaultResult = await fetchWidget(key, offline, undefined, zone);
+	if (reader.isKnownPublic(candidate)) {
+		return fetchWidget(key, offline, candidate, zone);
+	}
+	return defaultResult;
+}
+
+/**
  * Données prêtes à afficher d'un widget, sans jamais de clé d'API. Une source en panne donne
  * un état `down` ; un widget sans source réelle reste sur les données factices.
  * @param {string} key Le type de la carte, suivi de ses sources si elle en choisit (`node@pve-garage`).
  * @param {Set<string>} [offline] Sources simulées en panne (`?offline=`).
- * @param {string} [range] Durée du graphique de trafic.
+ * @param {string} [range] Durée du graphique de trafic, ou dépôt GitHub validé.
+ * @param {string} [zone] Zone de la visite (`lan` ou `outside`).
  * @returns {Promise<{ data: any, status: 'ok' | 'down', source: 'live' | 'mock', age?: number }>}
  */
-export async function fetchWidget(key, offline = new Set(), range) {
-	const result = await readWidget(key, offline, range);
+export async function fetchWidget(key, offline = new Set(), range, zone = 'lan') {
+	const result = await readWidget(key, offline, range, zone);
 	// La sourdine se lit à chaque fois, après le cache : posée ou expirée, elle compte tout de suite.
 	if (parseDataKey(key).type !== 'alerts' || !Array.isArray(result?.data?.alerts)) return result;
 	const mutes = currentMutes();
@@ -3025,9 +3073,10 @@ export async function fetchWidget(key, offline = new Set(), range) {
  * @param {string} key
  * @param {Set<string>} offline
  * @param {string} [range]
+ * @param {string} [zone]
  * @returns {Promise<any>}
  */
-async function readWidget(key, offline, range) {
+async function readWidget(key, offline, range, zone = 'lan') {
 	const { type, sources: names } = parseDataKey(key);
 	const base = sources();
 	// Une carte qui réunit plusieurs sources (Invités, Stockage, Hyperviseur) les lit chacune à part, puis les assemble.
@@ -3056,8 +3105,31 @@ async function readWidget(key, offline, range) {
 	const intervals = refreshIntervals();
 	const refreshSeconds = intervals[key] ?? intervals[type] ?? 10;
 	const ttl = (refreshSeconds * 1000) / 2;
+	const outside = zone !== 'lan';
+	// Double garde-fou : pour `git`, seule une valeur dans la liste configurée (et publique hors LAN) crée une clé de cache.
+	let effectiveRange = range;
+	if (type === 'git') {
+		const reader = /** @type {any} */ (source).reader;
+		if (
+			!effectiveRange ||
+			!reader?.hasRepo(effectiveRange) ||
+			(outside && !reader?.isKnownPublic(effectiveRange))
+		) {
+			effectiveRange = undefined;
+		}
+	}
 	const cacheKey =
-		type === 'traffic' ? `${key}:${range}` : type === 'git' && range ? `${key}:${range}` : key;
+		type === 'traffic'
+			? `${key}:${effectiveRange}`
+			: type === 'git'
+				? outside
+					? effectiveRange
+						? `${key}:out:${effectiveRange}`
+						: `${key}:out`
+					: effectiveRange
+						? `${key}:${effectiveRange}`
+						: key
+				: key;
 	// Un seul cache, celui des sources par défaut : il repart à zéro avec la config.
 	let entry = base.cache.get(cacheKey);
 	if (!entry) {
@@ -3065,7 +3137,15 @@ async function readWidget(key, offline, range) {
 		base.cache.set(cacheKey, entry);
 	}
 	const read = () =>
-		readEntry(entry, { ttl, refreshSeconds, label: key, load: () => source(range) });
+		readEntry(entry, {
+			ttl,
+			refreshSeconds,
+			label: key,
+			load: () =>
+				type === 'git'
+					? /** @type {any} */ (source)(effectiveRange, { outside })
+					: source(effectiveRange)
+		});
 	// Ses données changent en ce moment : on attend un vrai relevé, au plus un par seconde.
 	if (Date.now() < (CHANGING.get(type) ?? 0) && Date.now() - entry.at > 1000) {
 		entry.at = 0;
@@ -3118,13 +3198,18 @@ export function forgetWidget(key) {
  * @param {string} [range]
  * @param {number} [waitMs] Au-delà, une carte part en `loading` : un service lent ou éteint ne
  *   retient pas toute la page, et le navigateur la redemande aussitôt.
+ * @param {string} [zone] Zone de la visite (`lan` ou `outside`).
  */
-export async function fetchWidgets(keys, offline, range, waitMs = Infinity) {
+export async function fetchWidgets(keys, offline, range, waitMs = Infinity, zone = 'lan') {
 	const unique = [...new Set(keys)];
 	const loading = /** @type {const} */ ({ data: null, status: 'loading', source: 'live' });
 	const results = await Promise.all(
 		unique.map((key) => {
-			const result = fetchWidget(key, offline, range);
+			const { type } = parseDataKey(key);
+			const result =
+				type === 'git'
+					? fetchGitWidget(key, offline, undefined, zone)
+					: fetchWidget(key, offline, range, zone);
 			return Number.isFinite(waitMs) ? within(result, waitMs, loading) : result;
 		})
 	);
