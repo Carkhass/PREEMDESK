@@ -2,11 +2,7 @@
 	import { flushSync, getContext } from 'svelte';
 	import { marquee } from '#lib/fx/marquee.js';
 	import { t } from '#lib/i18n/t.js';
-	import {
-		mergeGitWidgetData,
-		repoNeedsAction,
-		safeGitHubHref
-	} from '#lib/providers/git.js';
+	import { mergeGitWidgetData, repoNeedsAction, safeGitHubHref } from '#lib/providers/git.js';
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import ServiceLogo from '#lib/ui/ServiceLogo.svelte';
@@ -316,7 +312,9 @@
 	}
 
 	// Dépôt ouvert en vue détaillée (lu au rythme de la carte dès que `data` se rafraîchit ou au changement d'onglet).
-	const detailTargetId = $derived(!inOverview && mode !== 'small' ? (activeRepo?.id ?? null) : null);
+	const detailTargetId = $derived(
+		!inOverview && mode !== 'small' ? (activeRepo?.id ?? null) : null
+	);
 
 	// Relecture du dépôt OUVERT au rythme de la carte (le serveur garde ses TTL) :
 	// garantit qu'actions, conflits PR et trafic restent à jour sur un écran allumé des jours.
@@ -355,7 +353,11 @@
 				if (sanitized.activity?.status && sanitized.activity.status !== 'unloaded') {
 					fetchedActivity = { ...fetchedActivity, [targetId]: sanitized.activity };
 				}
-				if (!body?.data?.outside && sanitized.traffic?.status && sanitized.traffic.status !== 'unloaded') {
+				if (
+					!body?.data?.outside &&
+					sanitized.traffic?.status &&
+					sanitized.traffic.status !== 'unloaded'
+				) {
 					fetchedTraffic = { ...fetchedTraffic, [targetId]: sanitized.traffic };
 				}
 			} catch {
@@ -375,11 +377,14 @@
 		if (typeof window === 'undefined') return;
 		const currentData = data;
 		if (!currentData) return;
-		const wantActivity = inOverview && !hidden.has('activity') && repos.some((r) => r.activity?.status === 'unloaded');
+		const wantActivity =
+			inOverview && !hidden.has('activity') && repos.some((r) => r.activity?.status === 'unloaded');
 		const wantConflicts =
 			(inOverview || mode === 'small') &&
 			Boolean(activeData?.authenticated) &&
-			repos.some((r) => r.prCount > 0 && r.conflictsUnchecked > 0 && r.prs.every((p) => !p.conflictChecked));
+			repos.some(
+				(r) => r.prCount > 0 && r.conflictsUnchecked > 0 && r.prs.every((p) => !p.conflictChecked)
+			);
 		if (!wantActivity && !wantConflicts) return;
 		const delayMs = activeData?.authenticated ? 4_200 : 21_000;
 		let alive = true;
@@ -1186,7 +1191,9 @@
 								{/if}
 								<span
 									class="small-pills"
-									title={r.prCount > 0 && r.conflictsUnchecked > 0 ? t('conflits non vérifiés') : undefined}
+									title={r.prCount > 0 && r.conflictsUnchecked > 0
+										? t('conflits non vérifiés')
+										: undefined}
 								>
 									{#if r.mainCi === 'fail'}
 										<span class="st-badge fail">× {t('ÉCHEC')}</span>
@@ -1236,9 +1243,11 @@
 										<span class="small-repo"><span class="owner">{r.owner}/</span>{r.name}</span>
 									{/if}
 									<span
-									class="small-pills"
-									title={r.prCount > 0 && r.conflictsUnchecked > 0 ? t('conflits non vérifiés') : undefined}
-								>
+										class="small-pills"
+										title={r.prCount > 0 && r.conflictsUnchecked > 0
+											? t('conflits non vérifiés')
+											: undefined}
+									>
 										{#if r.error}
 											<span class="st-badge muted">○ {t('INDISPO')}</span>
 										{:else if r.mainCi === 'fail'}
@@ -1750,7 +1759,9 @@
 								<span class="rule"></span>
 								<span
 									class="meta"
-									title={activeRepo.prCount > 0 && activeRepo.conflictsUnchecked > 0 ? t('conflits non vérifiés') : undefined}
+									title={activeRepo.prCount > 0 && activeRepo.conflictsUnchecked > 0
+										? t('conflits non vérifiés')
+										: undefined}
 								>
 									{t({ one: '{n} ouverte', other: '{n} ouvertes' }, { n: activeRepo.prs.length })}
 									{#if activeRepo.conflictCount}
@@ -1962,7 +1973,9 @@
 								<span class="rule"></span>
 								<span
 									class="meta"
-									title={activeRepo.prCount > 0 && activeRepo.conflictsUnchecked > 0 ? t('conflits non vérifiés') : undefined}
+									title={activeRepo.prCount > 0 && activeRepo.conflictsUnchecked > 0
+										? t('conflits non vérifiés')
+										: undefined}
 								>
 									{t({ one: '{n} ouverte', other: '{n} ouvertes' }, { n: activeRepo.prs.length })}
 									{#if activeRepo.conflictCount}

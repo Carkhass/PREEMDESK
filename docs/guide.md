@@ -588,9 +588,11 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   et rend le focus au dépôt quitté). En détail, la carte place le dépôt et son activité en haut à gauche, mesure les
   vraies hauteurs des lignes en `rem`, affiche la dernière version stable (ou la dernière pré-version signalée
   « pré-version », jamais les brouillons) ainsi que le titre du commit ou de la PR sur chaque action. L'activité 12
-  semaines est étalée 1×/h sans rafale ; trafic, détail des PR (5 plus récentes) et actions par PR ne sont lus que pour
-  le dépôt ouvert. Sans jeton (60 req/h), le budget reste plafonné à 48 req/h activité comprise (l'activité cède la
-  place si le budget manque, jamais les commits ni l'état de `main`). Depuis l'extérieur (`zone=outside`), les dépôts
+  semaines est étalée 1×/h (2 dépôts toutes les 4 s au premier chargement avec jeton) ; avec jeton, les conflits des 3
+  PR ouvertes les plus récentes de chaque dépôt sont vérifiés toutes les 15 min dès la vue d'ensemble (infobulle
+  « conflits non vérifiés » sans jeton ou au-delà des 3) ; trafic, détail des 5 PR les plus récentes et actions par PR
+  ne sont lus que pour le dépôt ouvert, relu au rythme de la carte. Sans jeton (60 req/h), le budget reste plafonné à
+  48 req/h activité comprise (l'activité cède la place si le budget manque, jamais les commits ni l'état de `main`). Depuis l'extérieur (`zone=outside`), les dépôts
   privés (ou de visibilité inconnue) n'existent pas, ne déclenchent aucune lecture supplémentaire et le trafic ne part
   jamais.
 

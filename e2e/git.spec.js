@@ -33,11 +33,17 @@ async function freePort(start) {
 
 /** Construit 52 semaines de stats GitHub déterministes. */
 function makeWeeks52(seed = 1) {
-	return Array.from({ length: 52 }, (_, w) => ({
-		week: 1700000000 + w * 604800,
-		total: 10,
-		days: Array.from({ length: 7 }, (_, d) => (w + d + seed) % 5)
-	}));
+	return Array.from({ length: 52 }, (_, w) => {
+		const wave = (w * 3 + seed * 5) % 7 === 0 ? 0 : (w * 5 + seed * 2) % 4;
+		const days = Array.from({ length: 7 }, (_, d) =>
+			wave === 0 ? 0 : (w + d + seed) % 3 === 0 ? wave + 1 : Math.max(0, wave - 1)
+		);
+		return {
+			week: 1700000000 + w * 604800,
+			total: days.reduce((s, n) => s + n, 0),
+			days
+		};
+	});
 }
 
 /** Construit 14 jours de trafic vues/clones. */
@@ -78,7 +84,7 @@ function makeTrafficDays(baseViews = 120) {
 
 /**
  * Définition d'un jeu complet de dépôts factices servi par le faux GitHub local.
- * @param {{ mainFail?: boolean }} state
+ * @param {{ mainFail?: boolean, holoConflict?: boolean }} state
  */
 function buildCatalog(state) {
 	const now = Date.now();
@@ -159,7 +165,10 @@ function buildCatalog(state) {
 				}
 			],
 			prDetails: {
-				139: { mergeable: false, mergeable_state: 'dirty', checkConclusion: 'failure' },
+				139:
+					state.holoConflict === false
+						? { mergeable: true, mergeable_state: 'clean', checkConclusion: 'success' }
+						: { mergeable: false, mergeable_state: 'dirty', checkConclusion: 'failure' },
 				142: { mergeable: true, mergeable_state: 'clean', checkConclusion: 'success' },
 				136: { mergeable: true, mergeable_state: 'clean', checkConclusion: 'success' }
 			},
@@ -769,7 +778,7 @@ async function auditGitCard(page) {
 const cleanups = [];
 let baseUrl = '';
 let configFile = '';
-const state = { mainFail: true };
+const state = { mainFail: true, holoConflict: true };
 
 /** Écrit une config YAML et attend que le serveur incrémente sa révision de config (sans double écriture). */
 async function setConfig(/** @type {Record<string, any>} */ cfg) {
@@ -1686,15 +1695,10 @@ test('lot 5 : vue multi-dépôts (AUTO 2/6/7/20, choix forcé persisté, clic/cl
 	await expect(page.locator('.git-panel .m2-row')).toHaveCount(7);
 	await expect(page.locator('.git-panel .git-aside')).toContainText('2 ÉCHECS');
 	await expect(page.locator('.git-panel .git-aside')).not.toContainText(/req\/h/i);
-	// Point 7 : les conflits PR ne sont connus qu'après ouverture du dépôt ; une fois holo-relay et log-sink ouverts,
-	// l'accord « 2 CONFLITS » apparaît au retour dans l'en-tête.
-	await page.locator('.git-panel .m2-row[data-open-repo="nova/holo-relay"]').click();
-	await expect(page.locator('.git-panel .pr-row.pr-conflict')).toBeVisible();
-	await page.keyboard.press('Escape');
-	await page.locator('.git-panel .m2-row[data-open-repo="kestrel/log-sink"]').click();
-	await expect(page.locator('.git-panel .pr-row.pr-conflict')).toBeVisible();
-	await page.keyboard.press('Escape');
-	await expect(page.locator('.git-panel .git-aside')).toContainText('2 CONFLITS');
+	// Défaut 2 : les conflits PR sont détectés dès la vue d'ensemble sans ouvrir aucun dépôt.
+	await expect(page.locator('.git-panel .git-aside')).toContainText('2 CONFLITS', {
+		timeout: 12_000
+	});
 
 	// 20 dépôts : popovers « +N autres » et « +N calmes » + 4 tailles (850×700, 1040×940, 1430×750, 2560×1300)
 	await setConfig({
@@ -1845,5 +1849,73 @@ test('lot 5 : vue multi-dépôts (AUTO 2/6/7/20, choix forcé persisté, clic/cl
 		expect(auditT.panelOverflowY).toBeLessThanOrEqual(2);
 	} finally {
 		await touchCtx.close();
+	}
+});
+
+test('défaut 1 : le dépôt ouvert se met à jour en direct (nouvel échec + conflit résolu) puis retour à l’ensemble', async ({
+	page
+}) => {
+	test.setTimeout(90_000);
+	state.mainFail = false;
+	state.holoConflict = true;
+	try {
+		await setConfig({
+			title: 'GIT//LIVE-REFRESH',
+			locale: 'fr-FR',
+			appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+			providers: {
+				github: {
+					repos: ['nova/holo-relay', 'nova/pulse-agent'],
+					key: '${GITHUB_TOKEN}',
+					severity: 'warning'
+				}
+			},
+			layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+		});
+		await page.setViewportSize({ width: 1430, height: 750 });
+		await page.goto(`${baseUrl}/`);
+		await expect(page.locator('.git-panel .m1-body')).toBeVisible();
+		await expect(page.locator('.git-panel .git-aside')).toContainText('1 CONFLIT', {
+			timeout: 10_000
+		});
+
+		// Ouvre nova/holo-relay en détail : main sain et PR #139 en conflit
+		await page.locator('.git-panel .git-tile[data-open-repo="nova/holo-relay"]').click();
+		await expect(page.locator('.git-panel .large-grid')).toBeVisible();
+		await expect(page.locator('.git-panel .pr-row.pr-conflict')).toHaveCount(1);
+		await expect(page.locator('.git-panel .run-row.main-fail')).toHaveCount(0);
+
+		// Change la réponse du faux GitHub pendant que le dépôt reste OUVERT (sans recharger la page)
+		state.mainFail = true;
+		state.holoConflict = false;
+		// Déclenche un nouveau relevé côté serveur + client (changement de gravité -> nouvelle révision)
+		await setConfig({
+			title: 'GIT//LIVE-REFRESH',
+			locale: 'fr-FR',
+			appearance: { theme: 'jaune', background: 'oled', cards: 'holo' },
+			providers: {
+				github: {
+					repos: ['nova/holo-relay', 'nova/pulse-agent'],
+					key: '${GITHUB_TOKEN}',
+					severity: 'critical'
+				}
+			},
+			layouts: { desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1 }] }, desks: [] }
+		});
+
+		// Le dépôt ouvert se met à jour en direct : nouvel échec visible, conflit résolu disparu
+		await expect(page.locator('.git-panel .run-row.main-fail')).toHaveCount(1, { timeout: 15_000 });
+		await expect(page.locator('.git-panel .pr-row.pr-conflict')).toHaveCount(0, {
+			timeout: 15_000
+		});
+
+		// Retour à la vue d'ensemble : l'échec est affiché et aucun conflit ne persiste
+		await page.locator('.git-host .click-return-btn').click();
+		await expect(page.locator('.git-panel .m1-body')).toBeVisible();
+		await expect(page.locator('.git-panel .git-aside')).toContainText('1 ÉCHEC');
+		await expect(page.locator('.git-panel .git-aside')).not.toContainText(/CONFLIT/i);
+	} finally {
+		state.mainFail = true;
+		state.holoConflict = true;
 	}
 });

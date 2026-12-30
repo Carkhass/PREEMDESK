@@ -280,9 +280,11 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   its detail inside the same card with a click-anchored “← ALL REPOS” return button (`Esc` returns and restores focus).
   Detail view puts repository identity and commit activity top-left, measures real DOM line heights in `rem`, shows the
   latest stable release (or latest pre-release labelled “pre-release”, never drafts) and each workflow run’s commit/PR
-  title. 12-week overview activity is staggered 1×/h with no startup burst; traffic, PR details (5 most recent) and
-  per-PR runs are fetched only for the opened repo. Without a token (60 req/h), polling stays at or under 48 req/h
-  including activity (pausing activity before commits or `main` CI if budget is tight). On outside visits
+  title. 12-week overview activity is staggered 1×/h (2 repos every 4 s on initial load with a token); with a token, PR
+  conflicts for the 3 most recent open PRs per repo are checked every 15 min in the overview (“conflicts not verified”
+  tooltip without a token or beyond 3 PRs); traffic, PR details (5 most recent) and per-PR runs are fetched only for the
+  opened repo, refreshed at the card's cadence. Without a token (60 req/h), polling stays at or under 48 req/h including
+  activity (pausing activity before commits or `main` CI if budget is tight). On outside visits
   (`zone=outside`), private or unknown-visibility repositories never leave the server, trigger zero extra reads, and
   traffic is always omitted.
 

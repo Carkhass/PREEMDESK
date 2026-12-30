@@ -14,17 +14,21 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   - Clic ou `Entrée` sur un dépôt ouvre son détail dans la même carte (avec les onglets actuels) et ancre le bouton
     « ← TOUS LES DÉPÔTS » à l’endroit du clic ; `Échap` ferme le détail et rend le focus au dépôt quitté (sélection
     strictement locale au navigateur).
-  - Tuiles resserrées avec matrice 12 semaines extensible et titre de commit sur 2 lignes (défilement doux au-delà) ;
-    tableau avec vrai bouton « +1 autre / +N autres » sur le bandeau (popover clavier + `Échap` + `FERMER`), mini-courbe
-    SVG 12 semaines, agrandissement raisonnable des lignes s’il reste du vide, et aucun « req/h » dans l’en-tête.
+  - Tuiles resserrées avec matrice 12 semaines prenant toute la hauteur libre et titre de commit sur 2 lignes
+    (défilement doux au-delà) ; tableau sans ellipse (version entière, défilement `cw-clip` / `autoScroll`), vrai
+    bouton « +1 autre / +N autres » sur le bandeau (popover clavier + `Échap` + `FERMER`), mini-courbe SVG 12 semaines
+    calibrée de 0 au maximum du dépôt sur toute la hauteur, agrandissement raisonnable des lignes s’il reste du vide,
+    accord singulier/pluriel des issues (`0 issue` / `1 issue`) et aucun « req/h » dans l’en-tête.
   - Suppression complète des estimations en px fixes au profit de la mesure DOM synchrone en `rem` (racines 14 / 16 /
     19,2 / 28,8 px), cadre Activité toujours collé à sa matrice, rééquilibrage de `Derniers commits` entre colonnes et
     espaces insécables autour de « Administration : read ».
-  - Activité 12 semaines en vue d’ensemble lue 1×/h de façon étalée (sans rafale au démarrage, uniquement si une carte
-    active l’affiche) ; trafic, actions toutes branches et détail des 5 PR ouvertes les plus récentes (`updated_at`
-    décroissant) lus uniquement pour le dépôt ouvert (`< 2 000 req/h` pour 20 dépôts avec jeton, `<= 48 req/h` sans
-    jeton avec réserve pour commits et `main`) ; réponses hors LAN strictement identiques avec/sans dépôts privés et
-    zéro lecture supplémentaire sur un dépôt privé.
+  - Activité 12 semaines en vue d’ensemble lue 1×/h de façon étalée (avec jeton : 2 dépôts toutes les 4 s au premier
+    chargement ; sans jeton : 1 dépôt toutes les 20 s, uniquement si une carte active l’affiche) ; conflits PR en vue
+    d’ensemble et petite carte lus avec jeton via `/pulls/{n}` seul sur les 3 PR ouvertes les plus récentes de chaque
+    dépôt (toutes les 15 min, étalé ; « conflits non vérifiés » en infobulle sans jeton ou au-delà des 3) ; trafic,
+    actions toutes branches et actions par PR (5 plus récentes) lus pour le dépôt ouvert, relu en direct au rythme de la
+    carte (`< 2 000 req/h` pour 20 dépôts avec jeton, `<= 48 req/h` sans jeton avec réserve pour commits et `main`) ;
+    réponses hors LAN strictement identiques avec/sans dépôts privés et zéro lecture supplémentaire sur un dépôt privé.
 - **Retours d’essai réel de la carte Git (lot 4).**
   - Versions lues via `/releases?per_page=10` (même rythme, un seul appel) : brouillons toujours ignorés (dedans comme
     dehors), dernière stable retenue sinon dernière pré-version signalée `pré-version`.

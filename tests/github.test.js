@@ -1926,7 +1926,10 @@ test('lot 5 — comptage sur 1 h (1, 2, 6, 7, 8, 20 dépôts), activité étalé
 				const [slug, rawNum] = entry.split('#');
 				const num = Number(rawNum);
 				if (slug === repos[0]) {
-					assert.ok(num >= 13 && num <= 17, `dépôt ouvert : 5 PR récentes (#13..#17) lues (vu #${num})`);
+					assert.ok(
+						num >= 13 && num <= 17,
+						`dépôt ouvert : 5 PR récentes (#13..#17) lues (vu #${num})`
+					);
 				} else {
 					assert.ok(
 						num >= 15 && num <= 17,
@@ -2112,7 +2115,12 @@ test('défaut 2 : conflits visibles en vue d’ensemble sur 20 dépôts (3 PR/d�
 		res.setHeader('content-type', 'application/json');
 		if (/^\/repos\/[^/]+\/[^/?]+$/.test(url)) {
 			return res.end(
-				JSON.stringify({ private: false, default_branch: 'main', stargazers_count: 5, open_issues_count: 4 })
+				JSON.stringify({
+					private: false,
+					default_branch: 'main',
+					stargazers_count: 5,
+					open_issues_count: 4
+				})
 			);
 		}
 		if (url.includes('/releases')) return res.end('[]');
@@ -2158,7 +2166,10 @@ test('défaut 2 : conflits visibles en vue d’ensemble sur 20 dépôts (3 PR/d�
 	try {
 		const repos = Array.from({ length: 20 }, (_, i) => `nova/conf-${i + 1}`);
 		let now = 1_700_000_000_000;
-		const auth = createGitHub({ repos, key: 'ghp_conflict_test' }, { baseUrl: srv.url, now: () => now });
+		const auth = createGitHub(
+			{ repos, key: 'ghp_conflict_test' },
+			{ baseUrl: srv.url, now: () => now }
+		);
 
 		// 5 lots étalés de 4 dépôts (toutes les 5 s) -> 20 conflits vus sans jamais ouvrir un dépôt
 		let data = await auth.read({ overview: true, overviewActivity: false });
@@ -2167,7 +2178,11 @@ test('défaut 2 : conflits visibles en vue d’ensemble sur 20 dépôts (3 PR/d�
 			now += 5_000;
 			data = await auth.read({ overview: true, overviewActivity: false });
 		}
-		assert.equal(data.summary.conflictCount, 20, 'les 20 dépôts en conflit sont vus en vue d’ensemble');
+		assert.equal(
+			data.summary.conflictCount,
+			20,
+			'les 20 dépôts en conflit sont vus en vue d’ensemble'
+		);
 		assert.equal(
 			data.repos[0].conflictsUnchecked,
 			1,
@@ -2188,7 +2203,10 @@ test('défaut 2 : conflits visibles en vue d’ensemble sur 20 dépôts (3 PR/d�
 		// Défaut 5 : avec jeton, 6 dépôts chargent leur activité par lots de 2 toutes les 4 s (8 s au total)
 		const repos6 = repos.slice(0, 6);
 		let t0 = 1_700_000_000_000;
-		const fast = createGitHub({ repos: repos6, key: 'ghp_fast_act' }, { baseUrl: srv.url, now: () => t0 });
+		const fast = createGitHub(
+			{ repos: repos6, key: 'ghp_fast_act' },
+			{ baseUrl: srv.url, now: () => t0 }
+		);
 		let r1 = await fast.read({ overview: true, overviewActivity: true });
 		assert.equal(r1.repos.filter((r) => r.activity.status !== 'unloaded').length, 2);
 		t0 += 4_000;
