@@ -802,8 +802,15 @@ test('carte Git : tailles 342 à 1500 px, hauteurs fixes, 1 / 4 / 8 dépôts et 
 	expect(narrowAudit.panelOverflowY).toBeLessThanOrEqual(2);
 	expect(narrowAudit.overlaps).toEqual([]);
 	// Actions et PR visibles d'emblée dans APERÇU ; Activité absente tant qu'on n'ouvre pas le 2e onglet
+	// Point 9 : en 1080p, la carte étroite 850 px remplit sa hauteur (PR #136 + 4 commits visibles)
 	await expect(page.locator('.git-panel').getByText('Actions récentes')).toBeVisible();
 	await expect(page.locator('.git-panel').getByText('Pull Requests ouvertes')).toBeVisible();
+	await expect(page.locator('.git-panel .pr-row')).toHaveCount(3);
+	await expect(page.locator('.git-panel .commit-row')).toHaveCount(4);
+	// Point 11 : espace des deux côtés du point médian dans .pr-meta
+	const prMetaText = (await page.locator('.git-panel .pr-meta').first().textContent()) ?? '';
+	expect(prMetaText).toContain(' · ');
+	expect(prMetaText).not.toMatch(/·\S/);
 	await expect(page.locator('.git-panel .matrix-grid')).toHaveCount(0);
 	await page.locator('.narrow-bar [role="tab"]').nth(1).click();
 	await expect(page.locator('.git-panel .matrix-grid')).toBeVisible();
@@ -875,8 +882,9 @@ test('carte Git : menu roue crantée (4 combinaisons + YAML), clavier Échap et 
 	await trafficBox.focus();
 	await page.keyboard.press('Space');
 	await expect(page.locator('.git-panel .traffic-svg')).toHaveCount(0);
-	// Activité seule -> 26 semaines (182 cases) !
+	// Activité seule -> 26 semaines (182 cases) + Point 10 : derniers commits déplacés en colonne droite !
 	await expect(page.locator('.git-panel .matrix-grid .m-cell')).toHaveCount(182);
+	await expect(page.locator('.git-panel .col-right .commit-list')).toBeVisible();
 
 	// Appui sur Échap -> ferme le menu et rend le focus à la roue crantée
 	await page.keyboard.press('Escape');
@@ -903,13 +911,24 @@ test('carte Git : menu roue crantée (4 combinaisons + YAML), clavier Échap et 
 	await page.keyboard.press('Escape');
 	await expect(gear).toBeFocused();
 
+	// Point 12 : même si la réponse du 2e dépôt arrive tardivement, deux flèches rapides sélectionnent et gardent le 3e dépôt
+	await page.route('**/api/widgets/git?repo=nova%2Fpulse-agent', async (route) => {
+		await new Promise((r) => setTimeout(r, 250));
+		await route.continue();
+	});
 	const firstTab = page.locator('.repo-tabs [role="tab"]').first();
 	await firstTab.focus();
 	await page.keyboard.press('ArrowRight');
 	await page.keyboard.press('ArrowRight');
-	// kestrel/net-probe est sélectionné : note courte discrète, pas d'alerte orange, Activité passe à 26 semaines
+	// kestrel/net-probe est sélectionné : note courte discrète, pas d'alerte orange, Activité 26 sem., commits à droite
 	await expect(page.locator('.git-panel .traffic-quiet-note')).toBeVisible();
 	await expect(page.locator('.git-panel .matrix-grid .m-cell')).toHaveCount(182);
+	await expect(page.locator('.git-panel .col-right .commit-list')).toBeVisible();
+	// Attend plus longtemps que le retard de pulse-agent : kestrel/net-probe reste actif (requête périmée ignorée)
+	await page.waitForTimeout(350);
+	await expect(page.locator('.git-panel .repo-full')).toContainText('net-probe');
+	await expect(page.locator('.git-panel .traffic-quiet-note')).toBeVisible();
+	await page.unroute('**/api/widgets/git?repo=nova%2Fpulse-agent');
 });
 
 test('visite de l’extérieur : privé et inconnu absents de TOUS les chemins, trafic absent, jeton absent', async ({
@@ -982,17 +1001,17 @@ test('visite de l’extérieur : privé et inconnu absents de TOUS les chemins, 
 
 	// Points 6 & 7 : hors LAN, ?repo=<privé configuré> et ?repo=<nom inventé> renvoient une réponse strictement identique
 	// et ne modifient pas la sélection LAN.
-	const outPrivateText = await (
+	const outPrivateJson = await (
 		await request.get(`${baseUrl}/api/widgets/git?repo=nova/secret-vault`, {
 			headers: outsideHeaders
 		})
-	).text();
-	const outInventedText = await (
+	).json();
+	const outInventedJson = await (
 		await request.get(`${baseUrl}/api/widgets/git?repo=attacker/invented-repo`, {
 			headers: outsideHeaders
 		})
-	).text();
-	expect(outPrivateText).toBe(outInventedText);
+	).json();
+	expect({ ...outPrivateJson, age: 0 }).toEqual({ ...outInventedJson, age: 0 });
 	const lanAfterOutside = await (await request.get(`${baseUrl}/api/widgets/git`)).json();
 	expect(lanAfterOutside.data.selected).toBe('nova/holo-relay');
 

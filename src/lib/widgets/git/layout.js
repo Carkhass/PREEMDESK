@@ -69,19 +69,19 @@ export function sortGitRepos(repos) {
 export function estimateSmallRowHeight(repo, density, width) {
 	const narrow = width > 0 && width < 380;
 	if (density === 'compact') {
-		return narrow ? 40 : 38;
+		return narrow ? 38 : 36;
 	}
 	const hasPrRow = repo.conflictCount > 0 || repo.reviewCount > 0;
 	const hasCommit = Boolean(repo.commits?.length) && !repo.error;
-	const topH = narrow ? 28 : 25;
-	const prH = hasPrRow ? 24 : 0;
-	const commitH = hasCommit ? 22 : 0;
-	const padAndGaps = 16 + (prH ? 4 : 0) + (commitH ? 4 : 0);
-	return Math.max(46, topH + prH + commitH + padAndGaps);
+	const topH = narrow ? 24 : 22;
+	const prH = hasPrRow ? 22 : 0;
+	const commitH = hasCommit ? 19 : 0;
+	const padAndGaps = 14 + (prH ? 3 : 0) + (commitH ? 3 : 0);
+	return Math.max(42, topH + prH + commitH + padAndGaps);
 }
 
 const SMALL_GAP = 5;
-const MORE_BTN_H = 44;
+const MORE_BTN_H = 38;
 
 /**
  * Calcule la hauteur totale d'un plan de lignes.
@@ -164,7 +164,19 @@ export function planSmallRows(rawRepos, availHeight, availWidth) {
 			...calmRepos.map((repo) => ({ repo, density: /** @type {const} */ ('compact') }))
 		];
 		if (planHeight(allCalmCompact, availWidth, false) <= availHeight) {
-			return { rows: allCalmCompact, overflow: null };
+			// Remplit d'abord la hauteur libre en redéployant les calmes du haut vers le bas en `full`.
+			const upgraded = allCalmCompact.map((item) => ({ ...item }));
+			for (let i = fullActions.length; i < upgraded.length; i += 1) {
+				const candidate = upgraded.map((item, idx) =>
+					idx === i ? { ...item, density: /** @type {const} */ ('full') } : item
+				);
+				if (planHeight(candidate, availWidth, false) <= availHeight) {
+					upgraded[i].density = 'full';
+				} else {
+					break;
+				}
+			}
+			return { rows: upgraded, overflow: null };
 		}
 		// Sinon, autant de calmes condensés que la hauteur permet au-dessus de `+N calmes`.
 		/** @type {SmallRowPlan[]} */
@@ -244,8 +256,11 @@ export function planSmallRows(rawRepos, availHeight, availWidth) {
  */
 export function planLargeCounts(mode, availHeight, opts = {}) {
 	if (mode === 'narrow') {
-		if (availHeight > 0 && availHeight < 580) {
+		if (availHeight > 0 && availHeight < 560) {
 			return { maxRuns: 2, maxPrs: 2, maxCommits: 2, maxTrafficItems: 3 };
+		}
+		if (availHeight >= 760) {
+			return { maxRuns: 4, maxPrs: 3, maxCommits: 4, maxTrafficItems: 4 };
 		}
 		return { maxRuns: 3, maxPrs: 2, maxCommits: 3, maxTrafficItems: 4 };
 	}

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
 	activityCells,
 	formatRunDuration,
@@ -200,4 +201,38 @@ layouts:
 		]).map((r) => r.id),
 		['a/fail', 'a/quiet']
 	);
+});
+
+test('point 9 : etroite 1080p remplit sa hauteur (PR #136 + 4 commits visibles) et petite-8 maximise les lignes', () => {
+	// Carte étroite en 1080p (~920 px de haut) : doit afficher 4 actions, 3 PR et 4 commits au lieu d'en cacher 2
+	const tallNarrow = planLargeCounts('narrow', 920);
+	assert.equal(tallNarrow.maxRuns, 4);
+	assert.equal(tallNarrow.maxPrs, 3);
+	assert.equal(tallNarrow.maxCommits, 4);
+
+	// Petite carte 8 dépôts tous à traiter dans ~410 px utiles : au moins 2 dépôts complets si la place le permet
+	const allAction = Array.from({ length: 8 }, (_, i) =>
+		makeRepo(`nova/repo-${i}`, { mainCi: i < 4 ? 'fail' : 'ok', reviewCount: i >= 4 ? 1 : 0 })
+	);
+	const plan = planSmallRows(allAction, 410, 400);
+	assert.equal(plan.rows.length, 8);
+	assert.equal(plan.overflow, null);
+	assert.ok(
+		plan.rows.filter((r) => r.density === 'full').length >= 2,
+		'doit remplir la hauteur disponible avec au moins 2 lignes complètes avant de condenser'
+	);
+
+	// Toute ligne cachée dans la grande carte est annoncée par un compte (+N) dans Component.svelte
+	const src = readFileSync('src/lib/widgets/git/Component.svelte', 'utf8');
+	assert.match(src, /hiddenPrs/);
+	assert.match(src, /hiddenRuns/);
+	assert.match(src, /hiddenCommits/);
+});
+
+test('point 10 & 11 : commits en colonne droite quand trafic masqué/absent et espace après le point médian', () => {
+	const src = readFileSync('src/lib/widgets/git/Component.svelte', 'utf8');
+	// Point 10 : commitsOnRight dès que !trafficVisible en mode wide (activité seule, 403, ou visite extérieure)
+	assert.match(src, /commitsOnRight\s*=\s*\$derived\(mode === 'wide' && !trafficVisible\)/);
+	// Point 11 : espace après le point médian dans .pr-meta (jamais « ·\n{/if} » collé)
+	assert.doesNotMatch(src, /@\{pr\.author\}\s*·\s*\r?\n\s*\{\/if\}/);
 });

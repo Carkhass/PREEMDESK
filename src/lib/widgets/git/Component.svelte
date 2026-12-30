@@ -47,14 +47,14 @@
 	);
 	let fetchedSource = $state(/** @type {string | null} */ (null));
 	$effect(() => {
-		if (!data || data.outside || (fetchedSource && data.source !== fetchedSource)) {
+		if (!data || (fetchedSource && data.source !== fetchedSource)) {
 			fetchedDetails = {};
 			fetchedSource = data?.source ?? null;
 		}
 	});
 	const activeData = $derived.by(() => {
 		if (!data) return null;
-		if (data.outside || !Object.keys(fetchedDetails).length) return data;
+		if (!Object.keys(fetchedDetails).length) return data;
 		return {
 			...data,
 			repos: (data.repos ?? []).map((repo) => {
@@ -64,8 +64,10 @@
 					repo.activity?.status === 'unloaded' && extra.activity?.status !== 'unloaded'
 						? extra.activity
 						: repo.activity;
-				const traffic =
-					repo.traffic?.status === 'unloaded' && extra.traffic?.status !== 'unloaded'
+				// Hors LAN, le trafic reste toujours null.
+				const traffic = data.outside
+					? null
+					: repo.traffic?.status === 'unloaded' && extra.traffic?.status !== 'unloaded'
 						? extra.traffic
 						: repo.traffic;
 				return {
@@ -87,9 +89,11 @@
 	});
 
 	// Masquage des blocs : écrit dans le YAML si `onhide` existe, sinon état local (démo / lecture seule).
+	// Un compteur d'écritures en vol empêche une ancienne réponse `options.hide` d'écraser un clic plus récent.
 	let localHide = $state(/** @type {string[] | null} */ (null));
+	let hidePending = 0;
 	$effect(() => {
-		if (Array.isArray(options.hide)) localHide = null;
+		if (Array.isArray(options.hide) && hidePending === 0) localHide = null;
 	});
 	const hidden = $derived(hiddenOf('git', localHide ?? options.hide));
 
@@ -97,9 +101,14 @@
 	async function handleHide(next) {
 		localHide = next;
 		if (!onhide) return '';
-		const err = await onhide(next);
-		if (err) localHide = null;
-		return err;
+		hidePending += 1;
+		try {
+			const err = await onhide(next);
+			if (err && hidePending === 1) localHide = null;
+			return err;
+		} finally {
+			hidePending = Math.max(0, hidePending - 1);
+		}
 	}
 
 	// Taille réelle de la carte (largeur ET hauteur)
@@ -139,6 +148,9 @@
 	);
 	const hasRightInsights = $derived(showActivity || trafficVisible || trafficQuietNote);
 	const bothHidden = $derived(!showActivity && !showTrafficPref);
+	// Point 10 : dès que le trafic n'est pas affiché en grande carte (activité seule, 403, visite extérieure ou les deux masqués),
+	// les derniers commits passent en colonne droite sous l'activité pour supprimer tout vide.
+	const commitsOnRight = $derived(mode === 'wide' && !trafficVisible);
 	// Activité seule (trafic masqué, hors LAN ou sans droit Administration) -> 26 semaines au lieu de 12 !
 	const activityWeeks = $derived(/** @type {12 | 26} */ (trafficVisible ? 12 : 26));
 
@@ -157,7 +169,9 @@
 	// Planification de la petite carte (hauteur réelle) et plafonds de la grande carte
 	const smallPlan = $derived(planSmallRows(repos, smallListHeight, smallListWidth || hostWidth));
 	const largeCounts = $derived(
-		planLargeCounts(mode === 'narrow' ? 'narrow' : 'wide', hostHeight, { bothHidden })
+		planLargeCounts(mode === 'narrow' ? 'narrow' : 'wide', hostHeight, {
+			bothHidden: bothHidden || commitsOnRight
+		})
 	);
 
 	const sortedRuns = $derived.by(() => {
@@ -172,38 +186,57 @@
 	});
 	const visiblePrs = $derived((activeRepo?.prs ?? []).slice(0, largeCounts.maxPrs));
 	const visibleCommits = $derived((activeRepo?.commits ?? []).slice(0, largeCounts.maxCommits));
+	const hiddenRuns = $derived(Math.max(0, (activeRepo?.runs?.length ?? 0) - sortedRuns.length));
+	const hiddenPrs = $derived(Math.max(0, (activeRepo?.prs?.length ?? 0) - visiblePrs.length));
+	const hiddenCommits = $derived(
+		Math.max(0, (activeRepo?.commits?.length ?? 0) - visibleCommits.length)
+	);
 
-	// Chargement à la demande du détail (PR, activité, trafic) au changement d'onglet de dépôt en mode live
-	const inFlight = new Set();
+	// Chargement à la demande du détail (PR, activité, trafic) au changement d'onglet en mode live :
+	// un numéro de séquence + AbortController garantit qu'une réponse tardive d'un onglet précédent est toujours ignorée.
+	let selectSeq = 0;
+	/** @type {AbortController | null} */
+	let selectAbort = null;
 	/** @param {string} repoId */
 	async function selectRepo(repoId) {
 		chosenRepoId = repoId;
+		const seq = ++selectSeq;
+		selectAbort?.abort();
+		selectAbort = null;
 		const target = repos.find((r) => r.id === repoId);
 		if (!target) return;
 		const needsFetch =
 			target.activity?.status === 'unloaded' ||
 			(!isOutside && target.traffic?.status === 'unloaded');
-		if (!needsFetch || inFlight.has(repoId)) return;
-		inFlight.add(repoId);
+		if (!needsFetch) return;
+		const controller = new AbortController();
+		selectAbort = controller;
 		try {
 			const widgetKey = sourcing?.name ? `git@${sourcing.name}` : 'git';
 			const res = await fetch(
-				`/api/widgets/${encodeURIComponent(widgetKey)}?repo=${encodeURIComponent(repoId)}`
+				`/api/widgets/${encodeURIComponent(widgetKey)}?repo=${encodeURIComponent(repoId)}`,
+				{ signal: controller.signal }
 			);
+			// Ignore toute réponse périmée si l'utilisateur a changé d'onglet entre-temps.
+			if (seq !== selectSeq || chosenRepoId !== repoId) return;
 			if (res.ok) {
 				const body = await res.json();
+				if (seq !== selectSeq || chosenRepoId !== repoId) return;
 				const loaded = body?.data?.repos?.find(
 					(/** @type {import('#lib/providers/git.js').GitRepo} */ r) => r.id === repoId
 				);
-				if (loaded && !body?.data?.outside) {
+				if (loaded) {
 					fetchedSource = body.data.source ?? activeData?.source ?? null;
-					fetchedDetails = { ...fetchedDetails, [repoId]: loaded };
+					fetchedDetails = {
+						...fetchedDetails,
+						[repoId]: body?.data?.outside ? { ...loaded, traffic: null } : loaded
+					};
 				}
 			}
 		} catch {
-			// Le dépôt reste lisible avec ses données de base.
+			// Requête annulée par un changement rapide d'onglet ou erreur passagère : ignorée.
 		} finally {
-			inFlight.delete(repoId);
+			if (selectAbort === controller) selectAbort = null;
 		}
 	}
 
@@ -600,7 +633,12 @@
 					<div class="sec-head">
 						<b>{t('Derniers commits')}</b>
 						<span class="rule"></span>
-						<span class="meta">{t('branche {branch}', { branch: activeRepo.branch })}</span>
+						<span class="meta">
+							{t('branche {branch}', { branch: activeRepo.branch })}
+							{#if hiddenCommits > 0}
+								· {t({ one: '+{n} commit', other: '+{n} commits' }, { n: hiddenCommits })}
+							{/if}
+						</span>
 					</div>
 					{#if visibleCommits.length}
 						<ul class="commit-list">
@@ -666,6 +704,9 @@
 										<span class="bad">{t('1 échec main')}</span> ·
 									{/if}
 									{t('{n} exéc.', { n: activeRepo.runs.length })}
+									{#if hiddenRuns > 0}
+										· {t({ one: '+{n} action', other: '+{n} actions' }, { n: hiddenRuns })}
+									{/if}
 								</span>
 							</div>
 							{#if sortedRuns.length}
@@ -747,6 +788,9 @@
 									{#if activeRepo.reviewCount}
 										· {t('{n} à relire', { n: activeRepo.reviewCount })}
 									{/if}
+									{#if hiddenPrs > 0}
+										· {t('+{n} PR', { n: hiddenPrs })}
+									{/if}
 								</span>
 							</div>
 							{#if visiblePrs.length}
@@ -789,10 +833,9 @@
 													{/if}
 												</div>
 												<span class="pr-meta">
-													{#if pr.author}@{pr.author} ·
-													{/if}{t('il y a {age}', {
-														age: shortAge(pr.at)
-													})}
+													{#if pr.author}<span>@{pr.author}</span><span aria-hidden="true"
+															>{' · '}</span
+														>{/if}<span>{t('il y a {age}', { age: shortAge(pr.at) })}</span>
 												</span>
 											</div>
 										</li>
@@ -806,8 +849,8 @@
 							{/if}
 						</div>
 
-						<!-- 3. DERNIERS COMMITS (reste à gauche sauf quand Activité & Trafic sont tous deux masqués en mode large) -->
-						{#if mode === 'narrow' || !bothHidden}
+						<!-- 3. DERNIERS COMMITS (passe à droite en grande carte dès que le trafic n'est pas affiché) -->
+						{#if mode === 'narrow' || !commitsOnRight}
 							{@render commitsBlock()}
 						{/if}
 					</div>
@@ -898,7 +941,7 @@
 							</p>
 						{/if}
 
-						{#if mode === 'wide' && bothHidden}
+						{#if commitsOnRight}
 							{@render commitsBlock()}
 						{/if}
 					</div>
@@ -1194,8 +1237,8 @@
 		flex-direction: row;
 		align-items: center;
 		gap: 6px;
-		padding: 4px 9px 4px 10px;
-		min-height: 36px;
+		padding: 3px 9px 3px 10px;
+		min-height: 34px;
 	}
 	@media (pointer: coarse) {
 		.small-row.is-condensed {
@@ -1223,7 +1266,7 @@
 		justify-content: space-between;
 		gap: 8px;
 		width: 100%;
-		min-height: 44px;
+		min-height: 36px;
 		padding: 0 10px;
 		border: 1px dashed var(--color-line);
 		background: rgb(255 255 255 / 0.02);

@@ -11,6 +11,11 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   `x-ratelimit-reset`, isolation des pannes par bloc (`403`, `202`, `404`, JSON invalide, taille bornée). Hors LAN,
   les dépôts privés ou de visibilité inconnue disparaissent de tous les chemins (carte, alertes, historique) et le
   trafic ne part jamais ; aucune donnée Git n’entre dans l’assistant, MCP, la boîte noire ni les bilans.
+- **Finitions d’affichage et robustesse clavier de la carte Git.** Remplissage maximal selon la hauteur réelle en
+  petite carte et carte étroite 1080p avec mention `+N` dès qu’un élément est masqué ; déplacement automatique des
+  derniers commits en colonne droite sous l’activité lorsque le trafic est absent (masqué, 403 ou visite extérieure) ;
+  espace après le point médian des auteurs de PR ; annulation/ignorance des réponses tardives d’onglets et file
+  d’attente des cases dans la roue crantée.
 - **Isolation extérieure de la carte Git.** Paramètre `?repo=` limité aux dépôts configurés (et uniquement publics
   hors LAN) avant toute lecture ou création de clé de cache ; suppression de la sélection partagée serveur
   (`lastSelected`) ; réponses strictement identiques hors LAN entre un dépôt privé et un nom inconnu ; `note`,

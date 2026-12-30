@@ -4022,5 +4022,8 @@ export const UI_EN = {
 		'{day}: {views} views ({vu} u.) · {clones} clones ({cu} u.)',
 	'Pic : {n} vues · rétention 14 j': 'Peak: {n} views · 14d retention',
 	'Origines (top {n})': 'Referrers (top {n})',
-	'Pages vues (top {n})': 'Popular paths (top {n})'
+	'Pages vues (top {n})': 'Popular paths (top {n})',
+	'+{n} PR': '+{n} PR',
+	'+{n} actions': { one: '+{n} action', other: '+{n} actions' },
+	'+{n} commits': { one: '+{n} commit', other: '+{n} commits' }
 };

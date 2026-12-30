@@ -39,6 +39,11 @@
 	const menuId = $props.id();
 	let busy = $state(false);
 	let failure = $state('');
+	/** File d'attente « dernier choix gagnant » : une case cochée pendant un enregistrement n'est jamais perdue. */
+	let pendingHidden = $state(/** @type {Set<string> | null} */ (null));
+	/** @type {string[] | null} */
+	let queuedHide = null;
+	const shownHidden = $derived(pendingHidden ?? hidden);
 	/** @type {HTMLElement | undefined} */
 	let gear = $state();
 	/** @type {HTMLElement | undefined} */
@@ -59,11 +64,27 @@
 
 	/** @param {string} key @param {boolean} shown @param {HTMLInputElement} [input] */
 	async function toggle(key, shown, input) {
-		if (!onhide || busy) return;
+		if (!onhide) return;
+		const base = pendingHidden ?? hidden;
+		const next = fields.map(([k]) => k).filter((k) => (k === key ? !shown : base.has(k)));
+		pendingHidden = new Set(next);
+		if (busy) {
+			queuedHide = next;
+			return;
+		}
 		busy = true;
-		const next = fields.map(([k]) => k).filter((k) => (k === key ? !shown : hidden.has(k)));
-		failure = (await onhide(next)) ?? '';
+		let toSend = next;
+		while (toSend) {
+			queuedHide = null;
+			failure = (await onhide(toSend)) ?? '';
+			if (queuedHide) {
+				toSend = queuedHide;
+			} else {
+				break;
+			}
+		}
 		busy = false;
+		pendingHidden = null;
 		// Garde le focus sur la case cochée pour qu'Échap ou Espace reste réactif au clavier.
 		if (input && menu?.matches(':popover-open') && document.activeElement !== input) {
 			input.focus();
@@ -161,7 +182,7 @@
 							<label class="toggle wide">
 								<input
 									type="checkbox"
-									checked={!hidden.has(key)}
+									checked={!shownHidden.has(key)}
 									onchange={(e) => toggle(key, e.currentTarget.checked, e.currentTarget)}
 								/>
 								<span>{label}</span>
