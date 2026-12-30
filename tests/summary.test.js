@@ -277,7 +277,14 @@ test('gravités par défaut : caddy, traefik, npm, homeassistant, adguard, pihol
 			home: {
 				data: {
 					entities: {
-						'sensor.cave': { id: 'sensor.cave', domain: 'sensor', name: 'Cave', numeric: 30, value: '30', unit: '°C' }
+						'sensor.cave': {
+							id: 'sensor.cave',
+							domain: 'sensor',
+							name: 'Cave',
+							numeric: 30,
+							value: '30',
+							unit: '°C'
+						}
 					}
 				},
 				specs: [{ entity: 'sensor.cave', alert: { above: 28 } }]
