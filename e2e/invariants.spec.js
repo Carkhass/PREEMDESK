@@ -626,7 +626,7 @@ test.describe('Règles permanentes de l’interface', () => {
 		}
 	});
 
-	test('glitch au changement de desk : aucun filter sur grande carte, pas d’imbrication, retour < 350 ms', async ({
+	test('glitch au changement de desk : aucun filter sur grande carte, pas d’imbrication, durée visible < 250 ms', async ({
 		page
 	}) => {
 		await configure(page, yaml());
@@ -652,8 +652,14 @@ test.describe('Règles permanentes de l’interface', () => {
 								el.classList.contains('glitch') ||
 								(style.clipPath !== 'none' && /^inset\(/.test(style.clipPath));
 							if (glitching) {
-								if (firstGlitch === null) firstGlitch = now;
-								lastGlitch = now;
+								// la classe est posée d'avance (animation-delay) : on ne compte que le visible
+								const visible =
+									glitching &&
+									(style.clipPath !== 'none' || style.transform !== 'none' || style.filter !== 'none');
+								if (visible) {
+									if (firstGlitch === null) firstGlitch = now;
+									lastGlitch = now;
+								}
 								const parentSection = el.parentElement?.closest('.desk:not(.off) section');
 								if (parentSection && parentSection.classList.contains('cw-glitching')) {
 									issues.push(
@@ -680,7 +686,8 @@ test.describe('Règles permanentes de l’interface', () => {
 			await goDesk(page, desk);
 			const res = await page.evaluate(() => window.__glitchCheck);
 			expect(res.issues, `vers ${desk}`).toEqual([]);
-			expect(res.span, `vers ${desk} : durée totale du glitch (ms)`).toBeLessThan(350);
+			expect(res.span, 'durée visible du glitch (ms)').toBeGreaterThan(0);
+			expect(res.span, 'durée visible du glitch (ms)').toBeLessThan(250);
 		}
 	});
 
