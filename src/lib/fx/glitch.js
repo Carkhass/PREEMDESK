@@ -54,6 +54,7 @@ export function glitchSections(sections) {
 	// Hauteurs lues d'un bloc, avant de toucher aux classes ni aux délais.
 	const heights = sections.map((section) => /** @type {HTMLElement} */ (section).clientHeight);
 	const token = {};
+	/** @type {{ el: HTMLElement, section: Element, delay: number, animation: Animation, t: number }[]} */
 	const running = [];
 	sections.forEach((section, i) => {
 		const el = /** @type {HTMLElement} */ (section);
@@ -67,10 +68,11 @@ export function glitchSections(sections) {
 		}
 		el.style.animationDelay = `${delay}ms`;
 		el.classList.add('cw-glitching');
-		/** @type {CSSAnimation | undefined} */
 		const animation = el
 			.getAnimations()
-			.find((a) => String(a.animationName ?? '').startsWith('cw-glitch'));
+			.find((a) =>
+				String(/** @type {CSSAnimation} */ (a).animationName ?? '').startsWith('cw-glitch'),
+			);
 		if (!animation) {
 			el.classList.remove('cw-glitching');
 			el.style.animationDelay = '';
@@ -81,8 +83,9 @@ export function glitchSections(sections) {
 		running.push({ el, section, delay, animation, t: 0 });
 	});
 	if (!running.length) return;
+	/** @type {number | null} */
 	let last = null;
-	const step = (now) => {
+	const step = (/** @param {number} now */ now) => {
 		const dt = last === null ? 0 : now - last;
 		last = now;
 		let left = false;
