@@ -201,76 +201,89 @@ test.describe('Règles permanentes de l’interface', () => {
 		}
 	});
 
-	test('changement de vue : Services glitche au même moment sur POULS et sur un desk normal', async ({
+	test('changement de vue : Services et ses socles glitchent à l’arrivée en rouge/cyan, sur POULS et un desk normal', async ({
 		page
 	}) => {
 		await configure(page, yaml());
 		await page.setViewportSize({ width: 1460, height: 880 });
 		await page.goto('/?desk=pouls');
 		await expect(page.getByText('Svc 7-5').first()).toBeVisible();
-		// Décalé après le glissement, le glitch tombait sur une carte déjà figée :
-		// il doit partir pendant le glissement, au même moment relatif sur chaque desk.
 		/** @param {string} desk */
 		const measure = async (desk) => {
 			await page.evaluate(() => {
-				window.__glitch = new Promise((resolve) => {
-					let kept = false;
-					const end = performance.now() + 900;
+				window.__arrival = new Promise((resolve) => {
+					let slideStart = 0;
+					let panelAt = -1;
+					let panelFilter = '';
+					let socleAt = -1;
+					let socleFilter = '';
+					let panelPos = -1;
+					const end = performance.now() + 1400;
 					const frame = () => {
-						if (!kept) {
-							const animations = document.getAnimations();
-							const slide = animations.find(
-								(a) => a.effect?.target?.matches?.('.track') && !('animationName' in a)
-							);
-							const glitch = animations.find(
-								(a) =>
-									String(a.animationName ?? '').startsWith('cw-glitch') &&
-									a.effect?.target?.matches('section.cw-panel') &&
-									a.effect.target.closest('.desk:not(.off)') &&
-									a.effect.target.textContent?.includes('Svc 7-5')
-							);
-							if (slide && glitch) {
-								kept = true;
-								resolve({
-									name: glitch.animationName,
-									offset: Math.round(
-										Number(slide.currentTime ?? 0) -
-											Number(glitch.currentTime ?? 0) +
-											glitch.effect.getTiming().delay
-									)
-								});
+						const now = performance.now();
+						if (!slideStart && document.querySelector('.track.sliding')) slideStart = now;
+						const panel = [...document.querySelectorAll('.desk:not(.off) section.cw-panel')].find(
+							(el) => el.textContent?.includes('Svc 7-5')
+						);
+						if (panel) {
+							if (panel.classList.contains('cw-glitching')) {
+								if (panelAt < 0 && slideStart) {
+									panelAt = now - slideStart;
+									panelPos = Math.abs(panel.getBoundingClientRect().left);
+								}
+								const f = getComputedStyle(panel).filter;
+								if (f && f.includes('drop-shadow') && !f.includes('0px 0px 0px') && !panelFilter)
+									panelFilter = f;
+							}
+							for (const socle of panel.querySelectorAll('section.cw-glitching')) {
+								if (socleAt < 0 && slideStart) socleAt = now - slideStart;
+								const f = getComputedStyle(socle).filter;
+								if (f && f.includes('drop-shadow') && !f.includes('0px 0px 0px') && !socleFilter)
+									socleFilter = f;
 							}
 						}
-						if (performance.now() < end) requestAnimationFrame(frame);
-						else resolve(null);
+						if (now < end) requestAnimationFrame(frame);
+						else resolve({ panelAt, panelFilter, socleAt, socleFilter, panelPos });
 					};
 					requestAnimationFrame(frame);
 				});
 			});
 			await goDesk(page, desk);
-			const found = await page.evaluate(() => window.__glitch);
-			await page.waitForTimeout(700);
+			const found = await page.evaluate(() => window.__arrival);
+			await page.waitForTimeout(300);
 			return found;
 		};
-		// Passage à blanc, puis les deux mesures gardées : on part toujours de PRINCIPAL vers POULS.
+		// Passage à blanc pour monter les deux desks avant de mesurer.
 		await goDesk(page, 'PRINCIPAL');
-		await page.waitForTimeout(700);
+		await page.waitForTimeout(900);
 		await goDesk(page, 'POULS');
-		await page.waitForTimeout(700);
+		await page.waitForTimeout(900);
 		const principal = await measure('PRINCIPAL');
 		const pouls = await measure('POULS');
-		expect(principal).not.toBeNull();
-		expect(pouls).not.toBeNull();
-		expect(pouls.name).toBe(principal.name);
-		expect(Math.abs(pouls.offset - principal.offset)).toBeLessThanOrEqual(35);
-		for (const found of [principal, pouls]) {
-			// Le glitch part pendant le glissement de 320 ms, jamais avant ni trop tard.
-			expect(found.offset).toBeGreaterThanOrEqual(0);
-			expect(found.offset).toBeLessThanOrEqual(90);
+		for (const [label, found] of [
+			['PRINCIPAL', principal],
+			['POULS', pouls]
+		]) {
+			// Le glitch démarre vers la fin du glissement (cartes presque en place), pas pendant sa partie rapide.
+			expect(found.panelAt, `${label} : départ Services`).toBeGreaterThanOrEqual(180);
+			expect(found.socleAt, `${label} : départ socles`).toBeGreaterThanOrEqual(180);
+			// Dédoublement rouge (#ff1a1a) et cyan (#3ad6e0) par drop-shadow sur la carte et ses socles.
+			expect(found.panelFilter, `${label} : drop-shadow rouge sur Services`).toContain(
+				'rgb(255, 26, 26)'
+			);
+			expect(found.panelFilter, `${label} : drop-shadow cyan sur Services`).toContain(
+				'rgb(58, 214, 224)'
+			);
+			expect(found.socleFilter, `${label} : drop-shadow rouge sur socle`).toContain(
+				'rgb(255, 26, 26)'
+			);
+			expect(found.socleFilter, `${label} : drop-shadow cyan sur socle`).toContain(
+				'rgb(58, 214, 224)'
+			);
 		}
 	});
 
-	test('changement de vue : le glitch de Services garde toutes ses poses quand la page rame', async ({
+	test('changement de vue : au ralentissement 4, aucune pose de glitch ne reste affichée plus de 120 ms', async ({
 		page
 	}) => {
 		await configure(page, yaml());
@@ -278,32 +291,119 @@ test.describe('Règles permanentes de l’interface', () => {
 		await page.goto('/?desk=pouls');
 		await expect(page.getByText('Svc 7-5').first()).toBeVisible();
 		await goDesk(page, 'PRINCIPAL');
-		await page.waitForTimeout(700);
+		await page.waitForTimeout(900);
 		const cdp = await page.context().newCDPSession(page);
 		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-		// Sur une page chargée, les poses tombaient entre deux images et le glitch disparaissait.
-		await page.evaluate(() => {
-			window.__poses = new Promise((resolve) => {
-				const seen = new Set();
-				const end = performance.now() + 4000;
-				const frame = () => {
-					const panel = [...document.querySelectorAll('section.cw-panel.cw-glitching')].find(
-						(el) => el.closest('.desk:not(.off)') && el.textContent?.includes('Svc 7-5')
-					);
-					if (panel) {
-						const { clipPath, transform } = getComputedStyle(panel);
-						if (clipPath !== 'none' || transform !== 'none') seen.add(clipPath + '|' + transform);
-					}
-					if (performance.now() < end) requestAnimationFrame(frame);
-					else resolve(seen.size);
-				};
-				requestAnimationFrame(frame);
+		/** @param {string} desk */
+		const maxPoseMs = async (desk) => {
+			await page.evaluate(() => {
+				window.__maxPose = new Promise((resolve) => {
+					/** @type {Map<Element, { pose: string, since: number }>} */
+					const active = new Map();
+					let worst = 0;
+					let seenAny = false;
+					const end = performance.now() + 4000;
+					const frame = () => {
+						const now = performance.now();
+						const current = new Set(
+							document.querySelectorAll('.desk:not(.off) section.cw-glitching')
+						);
+						for (const [el, state] of active) {
+							if (!current.has(el)) {
+								worst = Math.max(worst, now - state.since);
+								active.delete(el);
+							}
+						}
+						for (const el of current) {
+							const { clipPath, transform } = getComputedStyle(el);
+							const pose =
+								clipPath !== 'none' || transform !== 'none' ? `${clipPath}|${transform}` : '';
+							const prev = active.get(el);
+							if (pose) {
+								seenAny = true;
+								if (!prev) active.set(el, { pose, since: now });
+								else if (prev.pose !== pose) {
+									worst = Math.max(worst, now - prev.since);
+									active.set(el, { pose, since: now });
+								}
+							} else if (prev) {
+								worst = Math.max(worst, now - prev.since);
+								active.delete(el);
+							}
+						}
+						if (now < end) requestAnimationFrame(frame);
+						else resolve({ worst: Math.round(worst), seenAny });
+					};
+					requestAnimationFrame(frame);
+				});
 			});
-		});
-		await goDesk(page, 'POULS');
-		const poses = await page.evaluate(() => window.__poses);
+			await goDesk(page, desk);
+			return page.evaluate(() => window.__maxPose);
+		};
+		const onPouls = await maxPoseMs('POULS');
+		const onPrincipal = await maxPoseMs('PRINCIPAL');
 		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
-		expect(poses).toBeGreaterThanOrEqual(3);
+		expect(onPouls.seenAny, 'POULS a bien glitché').toBe(true);
+		expect(onPrincipal.seenAny, 'PRINCIPAL a bien glitché').toBe(true);
+		expect(onPouls.worst, 'POULS : durée max d’une pose').toBeLessThanOrEqual(120);
+		expect(onPrincipal.worst, 'PRINCIPAL : durée max d’une pose').toBeLessThanOrEqual(120);
+	});
+
+	test('changement de vue : la piste et les desks gardent la même taille avant, pendant et après le glissement', async ({
+		page
+	}) => {
+		await configure(page, yaml());
+		await page.setViewportSize({ width: 1460, height: 880 });
+		await page.goto('/?desk=pouls');
+		await expect(page.getByText('Svc 7-5').first()).toBeVisible();
+		await goDesk(page, 'PRINCIPAL');
+		await page.waitForTimeout(900);
+		const readSizes = () =>
+			page.evaluate(() => {
+				const track = /** @type {HTMLElement} */ (document.querySelector('.track'));
+				const desks = [...document.querySelectorAll('.track > .desk')].map((el) => ({
+					w: Math.round(el.getBoundingClientRect().width),
+					h: Math.round(el.getBoundingClientRect().height)
+				}));
+				return {
+					track: {
+						w: Math.round(track.getBoundingClientRect().width),
+						h: Math.round(track.getBoundingClientRect().height)
+					},
+					desks
+				};
+			});
+		for (const target of ['POULS', 'PRINCIPAL']) {
+		const before = await readSizes();
+		const duringPromise = page.evaluate(
+			() =>
+				new Promise((resolve) => {
+					const track = /** @type {HTMLElement} */ (document.querySelector('.track'));
+					const obs = new MutationObserver(() => {
+						if (!track.classList.contains('sliding')) return;
+						obs.disconnect();
+						const desks = [...document.querySelectorAll('.track > .desk')].map((el) => ({
+							w: Math.round(el.getBoundingClientRect().width),
+							h: Math.round(el.getBoundingClientRect().height)
+						}));
+						resolve({
+							track: {
+								w: Math.round(track.getBoundingClientRect().width),
+								h: Math.round(track.getBoundingClientRect().height)
+							},
+							desks
+						});
+					});
+					obs.observe(track, { attributeFilter: ['class'] });
+				})
+		);
+		await goDesk(page, target);
+		const during = await duringPromise;
+		const after = await readSizes();
+		expect(during, 'pendant le glissement').toEqual(before);
+		expect(after, 'après le glissement').toEqual(before);
+		await page.waitForTimeout(900);
+		}
 	});
 
 	/**
@@ -664,14 +764,16 @@ test.describe('Règles permanentes de l’interface', () => {
 		}
 	});
 
-	test('glitch au changement de desk : aucun filter sur grande carte, pas d’imbrication, durée visible < 250 ms', async ({
+	test('glitch au changement de desk : grandes cartes bornées au tiers, cascade terminée vers 500 ms après l’arrivée', async ({
 		page
 	}) => {
 		await configure(page, yaml());
 		await page.setViewportSize({ width: 1460, height: 880 });
 		await page.goto('/?desk=pouls', { waitUntil: 'networkidle' });
 		await expect(page.getByText('Svc 7-5').first()).toBeVisible();
-		for (const desk of ['PRINCIPAL', 'POULS']) {
+		await goDesk(page, 'PRINCIPAL');
+		await page.waitForTimeout(900);
+		for (const desk of ['POULS', 'PRINCIPAL']) {
 			await page.evaluate(() => {
 				const issues = [];
 				let firstGlitch = null;
@@ -690,30 +792,25 @@ test.describe('Règles permanentes de l’interface', () => {
 								el.classList.contains('glitch') ||
 								(style.clipPath !== 'none' && /^inset\(/.test(style.clipPath));
 							if (glitching) {
-								// la classe est posée d'avance (animation-delay) : on ne compte que le visible
 								const visible =
-									glitching &&
-									(style.clipPath !== 'none' ||
-										style.transform !== 'none' ||
-										style.filter !== 'none');
+									style.clipPath !== 'none' ||
+									style.transform !== 'none' ||
+									style.filter !== 'none';
 								if (visible) {
 									if (firstGlitch === null) firstGlitch = now;
 									lastGlitch = now;
 								}
-								const parentSection = el.parentElement?.closest('.desk:not(.off) section');
-								if (parentSection && parentSection.classList.contains('cw-glitching')) {
-									issues.push(
-										`t=${Math.round(now - start)}ms imbrication ${parentSection.classList[0]} > ${el.classList[0]}`
-									);
+								if (box.height >= 260 && el.classList.contains('cw-panel')) {
+									const cut = /^inset\(([\d.]+)%(?: [\d.]+\w*)? ([\d.]+)%/.exec(style.clipPath);
+									if (cut && Number(cut[1]) + Number(cut[2]) > 34) {
+										issues.push(
+											`t=${Math.round(now - start)}ms grande carte coupée > 1/3 : ${style.clipPath}`
+										);
+									}
 								}
 							}
-							if (box.height >= 260 && style.filter !== 'none') {
-								issues.push(
-									`t=${Math.round(now - start)}ms filter sur ${el.classList[0]} (${Math.round(box.height)}px) : ${style.filter}`
-								);
-							}
 						}
-						if (now - start < 900) requestAnimationFrame(step);
+						if (now - start < 1100) requestAnimationFrame(step);
 						else
 							done({
 								issues: [...new Set(issues)],
@@ -726,8 +823,8 @@ test.describe('Règles permanentes de l’interface', () => {
 			await goDesk(page, desk);
 			const res = await page.evaluate(() => window.__glitchCheck);
 			expect(res.issues, `vers ${desk}`).toEqual([]);
-			expect(res.span, 'durée visible du glitch (ms)').toBeGreaterThan(0);
-			expect(res.span, 'durée visible du glitch (ms)').toBeLessThan(250);
+			expect(res.span, `durée visible de la cascade vers ${desk} (ms)`).toBeGreaterThan(0);
+			expect(res.span, `durée visible de la cascade vers ${desk} (ms)`).toBeLessThan(650);
 		}
 	});
 

@@ -253,18 +253,23 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   sur un onglet monte déjà son desk, caché (`mountDesk`), mais pas le survol : des cartes interrogent le serveur dès leur montage. Un desk caché l'est par `content-visibility: hidden`,
   pas `display: none` : ses cartes gardent leur taille, au lieu de se mesurer à 0 puis de se refaire en entier au retour.
   Une taille ne dit donc plus si une carte se voit : une minuterie demande `isHidden` (`src/lib/fx/hidden.js`), les
-  `IntersectionObserver` voient juste, et les animations CSS sont en pause.
-  Sans prise en charge du navigateur, `display: none` reste. L'adresse s'écrit une fois le glissement lancé (SvelteKit y lit
-  le défilement), et la taille racine se lit une fois par image pour toutes les cartes (`rootRem`, `src/lib/fx/rem.js`).
-  Au déclenchement du glitch de carte (`glitchSection` dans `src/lib/fx/glitch.js` et `Panel.svelte`), une seule lecture de
-  hauteur (`TALL_GLITCH_PX = 260`, ou `clientHeight` déjà lié sur `Panel`) bascule les grandes cartes sur `cw-glitch-tall`
-  (bandes fines de `clip-path: inset()` jusqu'à 15 % au plus et petits décalages `transform`, sans `filter` sur la carte
-  entière), tandis que les petites cartes gardent `cw-glitch` (tranches bornées sous 50 %) et le logo son `tag-glitch` :
-  aucune carte visible ne passe au noir ni ne se teinte en rouge/cyan. Au changement de desk (`goToDesk`), seules les
-  `section` de premier niveau glitchent (une section déjà dans une carte qui glitche ne glitche pas à son tour). Au changement de desk, `glitchSections` lit les hauteurs d'un bloc puis décale chaque carte par
-   `animation-delay`, dans la même image que `track.animate`, cartes `cw-panel` d'abord, pour qu'une image sautée ne
-   retarde pas le glitch : une boucle d'images avance chaque animation de 30 ms au plus par image, donc aucune pose
-   n'est sautée quand la page rame.
+  `IntersectionObserver` voient juste, et les animations CSS sont mises en veille (`.desk.off.sleeping`) au repos, après
+  le glitch (jamais pendant le trajet ni à l'arrivée).
+  Sans prise en charge du navigateur, `display: none` reste. Pendant le glissement, la piste (`.track`) ne change plus de
+  géométrie : le desk quitté se superpose (`.desk.leaving`, `position: absolute; inset: 0`) et les deux desks glissent
+  par `transform: translateX` (100 % → 0 et 0 → -100 %, ou inversement), avec `contain: layout style` hors édition.
+  L'adresse (`syncDeskUrl`) s'écrit aussi au repos après le glitch ; `rootRem` (`src/lib/fx/rem.js`) met en cache la
+  taille racine jusqu'au redimensionnement ou changement d'échelle sur `<html>`, `Header.svelte` réutilise son dernier
+  placement pour `alertHost`, et `measurePlateau` / `Services` ignorent les mesures redondantes.
+  À l'arrivée, une fois la page fluide (`waitSmooth` : deux images de suite < 50 ms, borné à 300 ms), `glitchSections`
+  (`src/lib/fx/glitch.js`) lance une animation CSS normale (sans boucle d'images ni lecture de géométrie : `Panel.svelte`
+  maintient déjà `cw-glitch-tall` via son `ResizeObserver`) sur toutes les cartes et cadres intérieurs (socles de Services,
+  groupes du dock, biomoniteur), décalés de 35 ms (réduit au besoin pour finir ~500 ms après l'arrivée). Les petits cadres
+  et socles jouent `cw-glitch` (tranches franches sous 50 %, décalages 4 à 6 px, `drop-shadow` rouge/cyan) et les grandes
+  cartes (`>= 260 px`) `cw-glitch-tall` (bandes ≤ 1/3, jamais de carte noire, décalages ≥ 6 px et `drop-shadow` rouge/cyan).
+  Comme l'animation CSS suit l'horloge réelle et revient à `none` dès 60 % (126 ms), chaque pose découpée dure 21 à 32 ms
+  et ne reste jamais figée en cas de ralentissement. Le réglage « Glitchs », « Animations » et `prefers-reduced-motion`
+  restent respectés.
 - **Recherche de l'en-tête** — Sa largeur change d'un coup et les blocs voisins se recalent dans la même image (`place`) : l'animer
   refaisait l'en-tête à chaque image, 250 ms durant. Seul le dessin se déroule (`unroll`) : une valeur, `--unroll`, va de 0
   (repliée) à 1 (ouverte), et la découpe du champ, le glissement des voisins et les fondus en sont tous des `calc()`, donc

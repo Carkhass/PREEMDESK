@@ -167,6 +167,7 @@
 	style:--state-w="{stateWidth}px"
 	class:glitch
 	class:glitch-tall={height >= TALL_GLITCH_PX}
+	class:cw-glitch-tall={height >= TALL_GLITCH_PX}
 	class:too-long={tooLong}
 	class:has-tab={!bare && !!tag && !tooLong}
 	class:online

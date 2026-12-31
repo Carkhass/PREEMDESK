@@ -7,6 +7,7 @@
 	import { onMount, tick, untrack } from 'svelte';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { decode } from '#lib/fx/decode.js';
+	import { rootRem } from '#lib/fx/rem.js';
 	import { locale, t } from '#lib/i18n/t.js';
 
 	/**
@@ -160,7 +161,7 @@
 		const demo = demoBox ? demoBox.offsetWidth + gap : 0;
 		// Le bouton d'alerte garde sa place réduite (44 px et ses marges) devant le bloc `alertAt`, avec ou
 		// sans panne : rien ne bouge à son arrivée ni à son départ.
-		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		const rem = rootRem();
 		const reserve = Math.max(2.75 * rem, 44) + 0.75 * rem;
 		/** L'écart avant le bloc `i`. @param {number} i */
 		const space = (i) => (i === alertAt ? Math.max(gap, reserve) : gap) + (i === 2 ? demo : 0);
@@ -259,6 +260,9 @@
 		return lefts;
 	}
 
+	/** Dernier placement connu des blocs : évite de tout remesurer quand seul le bouton d'alerte change. @type {{ lefts: number[], m: NonNullable<ReturnType<typeof measure>>, alertAt: number } | null} */
+	let lastAlertBox = null;
+
 	/**
 	 * Pose les quatre blocs à leur place réglée, dans leur ordre, sans qu'aucun en recouvre un autre ni
 	 * sorte de l'en-tête. Sans place réglée : le logo à gauche, les desks à sa suite, la recherche et
@@ -267,11 +271,13 @@
 	function place() {
 		const found = layout();
 		if (!found) {
+			lastAlertBox = null;
 			margins = null;
 			return;
 		}
 		const { m, alertAt } = found;
 		const lefts = arrange(wantedOf(m), m);
+		lastAlertBox = { lefts, m, alertAt };
 		placeAlert(lefts, m, alertAt);
 		const { widths } = m;
 		// Les marges partent de l'écart que le flux insère vraiment : la réserve du bouton d'alerte en fait partie.
@@ -281,7 +287,7 @@
 		// de l'en-tête disparaît et `>_` s'emboîte sous le `+`, du même biseau que deux onglets. L'horloge
 		// rattrape ce recul pour ne pas bouger.
 		joined = !demoBox && tools < 1;
-		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		const rem = rootRem();
 		const overlap = joined ? space(2) + CHAIN_OVERLAP_REM * rem : 0;
 		// Sans arrondi : arrondies au pixel, les marges s'ajoutaient d'un bloc à l'autre et décalaient un bloc
 		// aligné sur une carte.
@@ -425,8 +431,12 @@
 		// Tout de suite, avant l'affichage : à l'image suivante, les blocs se verraient un instant à l'ancienne place.
 		const observer = new ResizeObserver(place);
 		for (const element of [head, ...BLOCKS.map(elementOf)]) if (element) observer.observe(element);
-		// Le bouton d'alerte arrive, ou son texte change : sa forme se rechoisit.
-		const texts = new MutationObserver(place);
+		// Le bouton d'alerte arrive, ou son texte change : sa forme se rechoisit sans remesurer tout l'en-tête.
+		const texts = new MutationObserver(() => {
+			if (!alertHost?.firstElementChild) return;
+			if (lastAlertBox) placeAlert(lastAlertBox.lefts, lastAlertBox.m, lastAlertBox.alertAt);
+			else place();
+		});
 		if (alertHost)
 			texts.observe(alertHost, { childList: true, subtree: true, characterData: true });
 		return () => {

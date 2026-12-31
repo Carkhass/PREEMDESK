@@ -875,9 +875,10 @@
 	}
 }
 
-/* Glitch d'événement sur un panneau, ou d'appui sur un bouton de carte.
-   Petits cadres : tranches franches sous 50 % ; grands cadres (.cw-glitch-tall) : bandes fines,
-   la carte reste visible et ne paraît jamais noire. */
+/* Glitch d'événement sur un panneau, changement de desk ou appui sur un bouton de carte.
+   Petits cadres et socles : tranches franches sous 50 % et dédoublement rouge/cyan ;
+   grands cadres (.cw-glitch-tall) : bandes qui ne masquent jamais plus d'un tiers de la carte,
+   avec le même dédoublement rouge/cyan et des décalages d'au moins 6 px. */
 .cw-glitching {
 	animation: cw-glitch 0.21s steps(1) 1;
 }
@@ -888,23 +889,24 @@
 	0% {
 		transform: none;
 		filter: none;
+		clip-path: none;
 	}
 	10% {
 		transform: translate(-6px, 1px);
 		filter: drop-shadow(3px 0 0 var(--color-red)) drop-shadow(-3px 0 0 var(--color-cyan));
-		clip-path: inset(8% 0 36% 0);
+		clip-path: inset(8% 0 38% 0);
 	}
 	20% {
 		transform: translate(5px, -2px);
-		clip-path: inset(30% 0 14% 0);
+		clip-path: inset(32% 0 16% 0);
 	}
 	30% {
-		transform: translate(-3px, 0);
+		transform: translate(-4px, 0);
 		clip-path: none;
 	}
 	45% {
-		transform: translate(4px, 1px);
-		clip-path: inset(40% 0 6% 0);
+		transform: translate(5px, 1px);
+		clip-path: inset(42% 0 6% 0);
 	}
 	/* La découpe aussi revient : sans elle, la dernière tranche resterait seule à l'écran jusqu'à la fin. */
 	60%,
@@ -914,32 +916,35 @@
 		clip-path: none;
 	}
 }
-/* Grandes cartes : aucun filter (drop-shadow sur toute la surface colorait tout le texte et pesait
-   sur le rendu) ; uniquement des décalages brefs et des bandes fines, retour à none dès 60 %. */
+/* Grandes cartes : bandes bornées à 30 % (jamais plus d'un tiers, jamais de carte noire),
+   dédoublement rouge/cyan et décalages francs d'au moins 6 px, retour à none dès 60 %. */
 @keyframes cw-glitch-tall {
 	0% {
 		transform: none;
+		filter: none;
 		clip-path: none;
 	}
 	10% {
-		transform: translate(-5px, 1px);
-		clip-path: inset(3% 0 11% 0);
+		transform: translate(-7px, 1px);
+		filter: drop-shadow(3px 0 0 var(--color-red)) drop-shadow(-3px 0 0 var(--color-cyan));
+		clip-path: inset(6% 0 24% 0);
 	}
 	20% {
-		transform: translate(4px, -1px);
-		clip-path: inset(9% 0 4% 0);
+		transform: translate(6px, -2px);
+		clip-path: inset(20% 0 10% 0);
 	}
 	30% {
-		transform: translate(-2px, 0);
+		transform: translate(-4px, 0);
 		clip-path: none;
 	}
 	45% {
-		transform: translate(3px, 1px);
-		clip-path: inset(13% 0 2% 0);
+		transform: translate(6px, 1px);
+		clip-path: inset(24% 0 6% 0);
 	}
 	60%,
 	100% {
 		transform: none;
+		filter: none;
 		clip-path: none;
 	}
 }

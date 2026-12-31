@@ -230,22 +230,25 @@ test.describe('avec les sources factices', () => {
 				const frame = () => new Promise((done) => requestAnimationFrame(done));
 				const root = document.documentElement;
 				const wide = root.scrollWidth;
-				/** @type {Animation | undefined} */
-				let slide;
+				/** @type {Animation[]} */
+				let slides = [];
 				document.body.dispatchEvent(
 					new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
 				);
-				for (let i = 0; i < 20 && !slide; i++) {
+				for (let i = 0; i < 20 && !slides.length; i++) {
 					await frame();
-					slide = document
+					slides = document
 						.getAnimations()
-						.find(({ effect }) =>
-							/** @type {KeyframeEffect} */ (effect).target?.matches('.track.sliding')
+						.filter(({ effect }) =>
+							/** @type {KeyframeEffect} */ (effect).target?.matches('.track.sliding > .desk')
 						);
 				}
 				// À mi-course, les deux desks sont à l'écran.
-				slide?.pause();
-				if (slide) slide.currentTime = 60;
+				for (const s of slides) {
+					s.pause();
+					s.currentTime = 60;
+				}
+				const slide = slides[0];
 				// La carte garde sa propre découpe, la même au repos.
 				const titles = [...document.querySelectorAll('.desk:not(.off) .card .title')];
 				const cut = titles.flatMap((title) => {

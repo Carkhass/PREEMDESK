@@ -5,6 +5,18 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Glitch franc à l'arrivée et changement de desk sans changement de géométrie.**
+  - La piste (`.track`) ne change plus de largeur ni de direction pendant le glissement : le desk qui part se superpose
+    (`.desk.leaving`, `position: absolute; inset: 0`) et les deux desks glissent par `transform: translateX` (100 % → 0
+    et 0 → -100 %, inversé dans l'autre sens), avec `contain: layout style` hors édition.
+  - La mise en veille des animations du desk quitté (`.desk.off.sleeping`) et l'écriture de l'URL (`syncDeskUrl`) se font
+    au repos après la fin du glitch ; `rootRem`, `Header` (cache de `placeAlert`), `measurePlateau`, `Services` (`fit`)
+    et les roues crantées ne forcent plus de mise en page ni de démontage au changement de desk.
+  - Le glitch démarre à l'arrivée, dès que la page est fluide (deux images < 50 ms, attente bornée à 300 ms), en
+    animation CSS normale (sans boucle JS ni lecture de géométrie, `cw-glitch-tall` porté par `Panel.svelte`), sur
+    toutes les cartes et leurs cadres intérieurs (socles de Services, groupes du dock), décalé de 35 ms (réduit s'il y a
+    beaucoup de cadres pour finir ~500 ms après l'arrivée). Les grandes cartes (`cw-glitch-tall`) retrouvent le
+    dédoublement rouge/cyan (`drop-shadow`) et des décalages ≥ 6 px avec des bandes ≤ 1/3 (jamais de carte noire).
 - **Tiroir du biomoniteur sur téléphone : bloc « EN CAUSE » entier.** Les maillons de la chaîne d'incident (`HÔTE`,
   `EN CAUSE`, `IMPACTÉS`) passent désormais à la ligne dans le cadre du tiroir (`min-width: 0`, `max-width: 100%`,
   `overflow-wrap: anywhere`), sans débordement ni texte coupé à 390 et 360 px.

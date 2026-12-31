@@ -3,6 +3,7 @@
 	import { formatBytes } from '#lib/format.js';
 	import { glitchCard } from '#lib/fx/glitch.js';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
+	import { rootRem } from '#lib/fx/rem.js';
 	import Matrix from './Matrix.svelte';
 	import { startListDrag } from '#lib/fx/list-drag.js';
 	import { marquee } from '#lib/fx/marquee.js';
@@ -313,11 +314,20 @@
 		const fit = () => {
 			if (element.clientWidth) boardWidth = element.clientWidth;
 			if (element.clientHeight) boardHeight = element.clientHeight;
-			rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+			rem = rootRem();
 			coarse = matchMedia('(pointer: coarse)').matches;
 		};
 		fit();
-		const observer = new ResizeObserver(() => {
+		const observer = new ResizeObserver((entries) => {
+			const rect = entries[0]?.contentRect;
+			if (
+				rect &&
+				Math.round(rect.width) === boardWidth &&
+				Math.round(rect.height) === boardHeight &&
+				rem === rootRem()
+			) {
+				return;
+			}
 			cancelAnimationFrame(raf);
 			raf = requestAnimationFrame(fit);
 		});
