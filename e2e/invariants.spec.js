@@ -201,6 +201,73 @@ test.describe('Règles permanentes de l’interface', () => {
 		}
 	});
 
+	test('changement de vue : Services glitche au même moment sur POULS et sur un desk normal', async ({
+		page
+	}) => {
+		await configure(page, yaml());
+		await page.setViewportSize({ width: 1460, height: 880 });
+		await page.goto('/?desk=pouls');
+		await expect(page.getByText('Svc 7-5').first()).toBeVisible();
+		// Décalé après le glissement, le glitch tombait sur une carte déjà figée :
+		// il doit partir pendant le glissement, au même moment relatif sur chaque desk.
+		/** @param {string} desk */
+		const measure = async (desk) => {
+			await page.evaluate(() => {
+				window.__glitch = new Promise((resolve) => {
+					let kept = false;
+					const end = performance.now() + 900;
+					const frame = () => {
+						if (!kept) {
+							const animations = document.getAnimations();
+							const slide = animations.find(
+								(a) => a.effect?.target?.matches?.('.track') && !('animationName' in a)
+							);
+							const glitch = animations.find(
+								(a) =>
+									String(a.animationName ?? '').startsWith('cw-glitch') &&
+									a.effect?.target?.matches('section.cw-panel') &&
+									a.effect.target
+										.closest('.desk:not(.off)')
+										?.textContent?.includes('Svc 7-5')
+							);
+							if (slide && glitch && slide.startTime != null && glitch.startTime != null) {
+								kept = true;
+								resolve({
+									name: glitch.animationName,
+									offset: Math.round(
+										glitch.startTime + glitch.effect.getTiming().delay - slide.startTime
+									)
+								});
+							}
+						}
+						if (performance.now() < end) requestAnimationFrame(frame);
+					};
+					requestAnimationFrame(frame);
+				});
+			});
+			await goDesk(page, desk);
+			const found = await page.evaluate(() => window.__glitch);
+			await page.waitForTimeout(700);
+			return found;
+		};
+		// Passage à blanc, puis les deux mesures gardées : on part toujours de PRINCIPAL vers POULS.
+		await goDesk(page, 'PRINCIPAL');
+		await page.waitForTimeout(700);
+		await goDesk(page, 'POULS');
+		await page.waitForTimeout(700);
+		const principal = await measure('PRINCIPAL');
+		const pouls = await measure('POULS');
+		expect(principal).not.toBeNull();
+		expect(pouls).not.toBeNull();
+		expect(pouls.name).toBe(principal.name);
+		expect(Math.abs(pouls.offset - principal.offset)).toBeLessThanOrEqual(20);
+		for (const found of [principal, pouls]) {
+			// Le glitch part pendant le glissement de 320 ms, jamais avant ni trop tard.
+			expect(found.offset).toBeGreaterThanOrEqual(0);
+			expect(found.offset).toBeLessThanOrEqual(80);
+		}
+	});
+
 	/**
 	 * Le plus long écart entre deux images pendant `action` et l'animation qui suit.
 	 * @param {import('@playwright/test').Page} page @param {() => Promise<unknown>} action
