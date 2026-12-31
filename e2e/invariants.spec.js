@@ -226,9 +226,8 @@ test.describe('Règles permanentes de l’interface', () => {
 								(a) =>
 									String(a.animationName ?? '').startsWith('cw-glitch') &&
 									a.effect?.target?.matches('section.cw-panel') &&
-									a.effect.target
-										.closest('.desk:not(.off)')
-										?.textContent?.includes('Svc 7-5')
+									a.effect.target.closest('.desk:not(.off)') &&
+									a.effect.target.textContent?.includes('Svc 7-5')
 							);
 							if (slide && glitch && slide.startTime != null && glitch.startTime != null) {
 								kept = true;
@@ -241,6 +240,7 @@ test.describe('Règles permanentes de l’interface', () => {
 							}
 						}
 						if (performance.now() < end) requestAnimationFrame(frame);
+						else resolve(null);
 					};
 					requestAnimationFrame(frame);
 				});

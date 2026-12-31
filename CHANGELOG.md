@@ -15,6 +15,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   recouvrir les onglets, créer de vide en bas d'écran ni faire apparaître de barre de défilement (`overflow-y: clip` sur
   `.scene` pendant le glissement en bureau), reprise propre sur bascules rapides et bascule immédiate sans
   animations / `prefers-reduced-motion`.
+- **Glitch calé sur le glissement.** Au changement de desk, le glitch part en même temps que le glissement : `glitchSections` lit
+  les hauteurs d'un bloc puis décale chaque carte par `animation-delay`, cartes `cw-panel` d'abord. Services glitche au même
+  moment sur POULS que sur les autres desks (100 ms de retard avant).
 - **Glitch de carte sans écran noir ni frange rouge/cyan au changement de vue.** Sur les grandes cartes (`>= 260 px`,
   dont Services), `cw-glitch-tall` joue des bandes fines (15 % masqués au plus) et de brefs décalages sans `filter` sur
   toute la carte, et `goToDesk` ne glitche plus les sections imbriquées déjà dans une carte qui glitche ; les petites

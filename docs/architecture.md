@@ -261,7 +261,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   (bandes fines de `clip-path: inset()` jusqu'à 15 % au plus et petits décalages `transform`, sans `filter` sur la carte
   entière), tandis que les petites cartes gardent `cw-glitch` (tranches bornées sous 50 %) et le logo son `tag-glitch` :
   aucune carte visible ne passe au noir ni ne se teinte en rouge/cyan. Au changement de desk (`goToDesk`), seules les
-  `section` de premier niveau glitchent (une section déjà dans une carte qui glitche ne glitche pas à son tour).
+  `section` de premier niveau glitchent (une section déjà dans une carte qui glitche ne glitche pas à son tour). Au changement de desk, `glitchSections` lit les hauteurs d'un bloc puis décale chaque carte par
+   `animation-delay`, dans la même image que `track.animate`, cartes `cw-panel` d'abord, pour qu'une image sautée ne
+   retarde pas le glitch.
 - **Recherche de l'en-tête** — Sa largeur change d'un coup et les blocs voisins se recalent dans la même image (`place`) : l'animer
   refaisait l'en-tête à chaque image, 250 ms durant. Seul le dessin se déroule (`unroll`) : une valeur, `--unroll`, va de 0
   (repliée) à 1 (ouverte), et la découpe du champ, le glissement des voisins et les fondus en sont tous des `calc()`, donc
