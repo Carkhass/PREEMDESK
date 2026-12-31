@@ -3995,6 +3995,7 @@
 	.incident {
 		display: grid;
 		gap: 0.75rem;
+		min-width: 0;
 	}
 	.incident-row {
 		display: flex;
@@ -4002,12 +4003,16 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.6rem 0.9rem;
+		min-width: 0;
 	}
 	.root-line {
 		display: inline-flex;
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: 0 0.3rem;
+		min-width: 0;
+		max-width: 100%;
+		line-height: 1.2;
 	}
 	.root-why {
 		font-size: 0.7rem;
@@ -4110,18 +4115,23 @@
 		flex-wrap: wrap;
 		align-items: stretch;
 		row-gap: 0.5rem;
+		min-width: 0;
+		max-width: 100%;
 	}
 	.knot {
-		flex: none;
+		flex: 0 1 auto;
+		min-width: 0;
+		max-width: 100%;
 		display: grid;
 		align-content: center;
 		gap: 0.25rem;
 		padding: 0.55rem 0.8rem;
 		background: rgb(0 0 0 / 0.55);
 		box-shadow: inset 0 0 0 1px var(--color-line);
-		font: 700 1.06rem/1 var(--font-display);
+		font: 700 1.06rem/1.15 var(--font-display);
 		letter-spacing: 0.06em;
 		color: var(--color-bright);
+		overflow-wrap: anywhere;
 	}
 	.knot small {
 		font-size: 0.66rem;
@@ -4181,6 +4191,8 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.25rem 0.5rem;
+		min-width: 0;
+		max-width: 100%;
 	}
 	.hit-g small {
 		flex-basis: 100%;
@@ -4189,18 +4201,22 @@
 		padding: 0.375rem 0;
 		font-size: 0.82rem;
 		color: var(--color-ink);
+		overflow-wrap: anywhere;
 	}
 	.hit.down {
 		color: #ff8a8a;
 	}
 	.mini {
 		min-height: var(--hit);
+		max-width: 100%;
 		padding: 0 0.7rem;
-		font: 600 0.94rem/1 var(--font-display);
+		font: 600 0.94rem/1.15 var(--font-display);
 		letter-spacing: 0.04em;
 		color: var(--off);
 		background: rgb(0 0 0 / 0.4);
 		box-shadow: inset 0 0 0 1px #4a2a2a;
+		overflow-wrap: anywhere;
+		text-align: left;
 	}
 	.mini:hover {
 		color: #fff;

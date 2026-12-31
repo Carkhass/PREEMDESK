@@ -420,7 +420,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   `flushSync` en fin d'ouverture (le bas de `.deck` ne remonte jamais au-dessus de sa place finale, et `.scene.bio-sliding`
   pose `overflow-y: clip` au-dessus de 1180 px pendant l'animation seule pour que `.deck` décalé en `transform` ne crée
   jamais de barre de défilement) et filtrage de
-  `fallen` maintenu pendant `.closing` pour que le contenu garde exactement sa taille et sa disposition ; bascules
+  `fallen` maintenu pendant `.closing` pour que le contenu garde exactement sa taille et sa disposition ; les maillons
+  de la chaîne (`.chain`, `.knot`, `.hit`, `.mini`) portent `min-width: 0`, `max-width: 100%` et `overflow-wrap: anywhere`
+  pour passer à la ligne sans jamais sortir du tiroir sur téléphone ; bascules
   rapides reprises depuis la position visuelle courante ; bascule immédiate sans animations ou `prefers-reduced-motion`.
   Au retour, 3 s ouvert et un sursaut. Tous les tracés dans un seul canvas (`Biotrace.svelte`, `frameLoop`, 30
   images par seconde, figé en mode léger) : environ 1 % d'un cœur replié, 5 % déplié sur un incident (Edge sans

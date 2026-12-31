@@ -616,6 +616,61 @@ test.describe('Règles permanentes de l’interface', () => {
 			expect(res.span, `vers ${desk} : durée totale du glitch (ms)`).toBeLessThan(350);
 		}
 	});
+
+	for (const width of [390, 360]) {
+		test(`tiroir du biomoniteur sur téléphone (${width} px) : blocs EN CAUSE, HÔTE et IMPACTÉS entiers dans le cadre`, async ({
+			page
+		}) => {
+			await configure(page, yaml());
+			await page.setViewportSize({ width, height: 844 });
+			await page.goto('/?desk=pouls&alerttest=1', { waitUntil: 'networkidle' });
+			await expect(page.getByText('Svc 7-5').first()).toBeVisible();
+			await expect(page.locator('.bio-drawer.open')).toHaveCount(1);
+
+			const checkKnots = () =>
+				page.evaluate(() => {
+					const plate = document.querySelector('.bio-drawer-plate');
+					if (!plate) return ['tiroir absent'];
+					const pBox = plate.getBoundingClientRect();
+					const issues = [];
+					if (plate.scrollWidth > plate.clientWidth + 1)
+						issues.push(
+							`tiroir scrollWidth=${plate.scrollWidth} > clientWidth=${plate.clientWidth}`
+						);
+					const knots = [...plate.querySelectorAll('.knot')];
+					if (!knots.length) return ['aucun bloc .knot'];
+					for (const knot of knots) {
+						const kBox = knot.getBoundingClientRect();
+						const label = knot.querySelector('small')?.textContent?.trim() || knot.className;
+						if (knot.scrollWidth > knot.clientWidth + 1)
+							issues.push(
+								`${label} : scrollWidth=${knot.scrollWidth} > clientWidth=${knot.clientWidth}`
+							);
+						if (kBox.right > pBox.right + 1)
+							issues.push(
+								`${label} : bord droit ${Math.round(kBox.right)} > tiroir ${Math.round(pBox.right)}`
+							);
+						const style = getComputedStyle(knot);
+						if (style.textOverflow === 'ellipsis') issues.push(`${label} : text-overflow ellipsis`);
+					}
+					return issues;
+				});
+
+			expect(await checkKnots(), `${width}px texte standard`).toEqual([]);
+
+			// Vérifie aussi un nom long sans espace dans EN CAUSE et HÔTE.
+			await page.evaluate(() => {
+				const rootWhy = document.querySelector('.bio-drawer .knot.root .root-why');
+				if (rootWhy)
+					rootWhy.textContent =
+						' · service_sans_espace_tres_long_pour_tester_le_retour_a_la_ligne_0123456789';
+				const hostSpan = document.querySelector('.bio-drawer .knot:not(.root):not(.hits) span');
+				if (hostSpan)
+					hostSpan.textContent = 'machine_sans_espace_tres_longue_pour_tester_le_cadre_0123456789';
+			});
+			expect(await checkKnots(), `${width}px nom long sans espace`).toEqual([]);
+		});
+	}
 });
 
 /** Large exprès (une CI lente, sans carte graphique) : ne signale qu'un vrai gel de la page. */

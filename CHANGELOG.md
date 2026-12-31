@@ -5,6 +5,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Tiroir du biomoniteur sur téléphone : bloc « EN CAUSE » entier.** Les maillons de la chaîne d'incident (`HÔTE`,
+  `EN CAUSE`, `IMPACTÉS`) passent désormais à la ligne dans le cadre du tiroir (`min-width: 0`, `max-width: 100%`,
+  `overflow-wrap: anywhere`), sans débordement ni texte coupé à 390 et 360 px.
 - **Tiroir du biomoniteur fluide (POULS).** Ouverture et fermeture ne passent plus par une transition `grid-template-rows`
   recalculée à chaque image (22 à 26 recalculs par bascule) : glissement GPU en miroir (`transform` et `opacity`, tiroir
   hors flux pendant l'ouverture et la fermeture, entrée dans le flux synchronisée par `flushSync` en fin d'ouverture)
