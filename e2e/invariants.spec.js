@@ -283,6 +283,39 @@ test.describe('Règles permanentes de l’interface', () => {
 		}
 	});
 
+	test('POULS : l’onglet Services reste monté sous les autres onglets, et ses données suivent', async ({
+		page
+	}) => {
+		await configure(page, yaml());
+		await page.setViewportSize({ width: 1460, height: 880 });
+		await page.goto('/?desk=pouls');
+		const home = page.locator('.home');
+		const views = page.getByRole('navigation', { name: 'Vues' });
+		await expect(home.getByText('Svc 7-5').first()).toBeVisible();
+		await home
+			.locator('section')
+			.first()
+			.evaluate((el) => (window.__services = el));
+		await views.getByRole('button', { name: /^ALERTES/ }).click();
+		await expect(home).toHaveAttribute('inert', '');
+		await expect(home.getByText('Svc 7-5').first()).not.toBeVisible();
+		await expect(page.locator('.view-cell .cw-panel').first()).toBeVisible();
+		await views.getByRole('button', { name: /^SERVICES/ }).click();
+		await expect(home.getByText('Svc 7-5').first()).toBeVisible();
+		await expect(home).not.toHaveAttribute('inert', '');
+		const same = await home
+			.locator('section')
+			.first()
+			.evaluate((el) => el === window.__services);
+		expect(same, 'Services n’est pas reconstruit').toBe(true);
+		// Une donnée qui change pendant que Services est caché s'affiche au retour.
+		await views.getByRole('button', { name: /^ALERTES/ }).click();
+		await configure(page, yaml().replace('Svc 7-5', 'Svc neuf'));
+		await expect(home.getByText('Svc neuf').first()).toBeAttached({ timeout: 20_000 });
+		await views.getByRole('button', { name: /^SERVICES/ }).click();
+		await expect(home.getByText('Svc neuf').first()).toBeVisible();
+	});
+
 	test('changement de vue : au ralentissement 4, aucune pose de glitch ne reste affichée plus de 120 ms', async ({
 		page
 	}) => {

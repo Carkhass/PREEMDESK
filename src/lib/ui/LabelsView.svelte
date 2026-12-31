@@ -1039,6 +1039,13 @@
 		}))
 	]);
 	const viewSlot = $derived(shownViews.find((label) => label.slot.key === scene)?.slot);
+
+	const atHome = $derived(scene === 'home' || (scene !== 'cards' && !viewSlot));
+	/** Services déjà ouvert : il reste monté, caché, sous les autres onglets. Le refaire à chaque retour figeait la page. */
+	let homeSeen = $state(false);
+	$effect(() => {
+		if (atHome) homeSeen = true;
+	});
 	// Une vue qui disparaît (desk modifié), ou l'onglet CARTES sur un écran étroit, qui n'en a pas : retour à l'accueil.
 	$effect(() => {
 		if (scene !== 'home' && (scene === 'cards' ? !wide : !viewSlot)) scene = 'home';
@@ -2338,8 +2345,14 @@
 							<BarePanel>{@render card(viewSlot)}</BarePanel>
 						</div>
 					</div>
-				{:else}
-					<div class="home" class:solo={!rail.length || !servicesLabel}>
+				{/if}
+				{#if atHome || (homeSeen && servicesLabel)}
+					<div
+						class="home"
+						class:solo={!rail.length || !servicesLabel}
+						class:asleep={!atHome}
+						inert={!atHome}
+					>
 						{#if servicesLabel}
 							{@const slot = servicesLabel.slot}
 							<div class="scene-cell" style={bounded ? '' : heightOf('services')}>
@@ -2350,7 +2363,7 @@
 								</div>
 							</div>
 						{/if}
-						{#if rail.length}
+						{#if atHome && rail.length}
 							<div class="rail" style="--n:{rail.length}">
 								{#each rail as label (label.slot.key)}
 									<div class="scene-cell">
@@ -3791,6 +3804,7 @@
 	}
 
 	.content {
+		position: relative;
 		flex: 1;
 		min-height: 0;
 		display: flex;
@@ -3807,6 +3821,12 @@
 	}
 	.home.solo {
 		grid-template-columns: minmax(0, 1fr);
+	}
+	/* Caché sans perdre sa mise en page, comme un desk quitté (`.desk.off`). */
+	.home.asleep {
+		position: absolute;
+		inset: 0;
+		content-visibility: hidden;
 	}
 	.rail {
 		min-height: 0;
@@ -3931,6 +3951,10 @@
 		.home {
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-rows: auto;
+		}
+		/* La page défile : la vue cachée ne doit pas y prendre de hauteur. */
+		.home.asleep {
+			display: none;
 		}
 		.rail > :global(*) {
 			flex: none;

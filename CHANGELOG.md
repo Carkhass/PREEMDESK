@@ -17,6 +17,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
     toutes les cartes et leurs cadres intérieurs (socles de Services, groupes du dock), décalé de 35 ms (réduit s'il y a
     beaucoup de cadres pour finir ~500 ms après l'arrivée). Les grandes cartes (`cw-glitch-tall`) retrouvent le
     dédoublement rouge/cyan (`drop-shadow`) et des décalages ≥ 6 px avec des bandes ≤ 1/3 (jamais de carte noire).
+- **POULS : retour instantané sur l’onglet Services.** Il reste monté, caché, sous les autres onglets, au lieu d’être détruit puis
+  reconstruit à chaque retour. Les autres onglets se ferment toujours.
 - **Carte Alertes plus légère.** L'historique des dernières 24 h dessinait un élément par barre et par service (près de
   3 000), recalculés à chaque seconde et à chaque image d'un glitch. Les barres voisines du même état n'en font plus qu'un.
 - **Tiroir du biomoniteur sur téléphone : bloc « EN CAUSE » entier.** Les maillons de la chaîne d'incident (`HÔTE`,

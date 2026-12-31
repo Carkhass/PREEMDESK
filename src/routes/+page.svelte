@@ -1165,7 +1165,7 @@
 				...(toEl?.querySelectorAll(
 					'section.cw-panel, section.bio, section.cw-socle, section.manager'
 				) ?? [])
-			].filter((el) => !el.closest('[popover], dialog, [hidden]'));
+			].filter((el) => !el.closest('[popover], dialog, [hidden], .asleep'));
 		for (const section of visibleSections()) resetGlitch(section);
 
 		const forward = order.indexOf(index) > order.indexOf(from);
