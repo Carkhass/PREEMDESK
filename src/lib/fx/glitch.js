@@ -71,7 +71,7 @@ export function glitchSections(sections) {
 		const animation = el
 			.getAnimations()
 			.find((a) =>
-				String(/** @type {CSSAnimation} */ (a).animationName ?? '').startsWith('cw-glitch'),
+				String(/** @type {CSSAnimation} */ (a).animationName ?? '').startsWith('cw-glitch')
 			);
 		if (!animation) {
 			el.classList.remove('cw-glitching');
@@ -85,7 +85,8 @@ export function glitchSections(sections) {
 	if (!running.length) return;
 	/** @type {number | null} */
 	let last = null;
-	const step = (/** @param {number} now */ now) => {
+	/** @param {number} now */
+	const step = (now) => {
 		const dt = last === null ? 0 : now - last;
 		last = now;
 		let left = false;

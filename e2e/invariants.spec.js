@@ -292,8 +292,7 @@ test.describe('Règles permanentes de l’interface', () => {
 					);
 					if (panel) {
 						const { clipPath, transform } = getComputedStyle(panel);
-						if (clipPath !== 'none' || transform !== 'none')
-							seen.add(clipPath + '|' + transform);
+						if (clipPath !== 'none' || transform !== 'none') seen.add(clipPath + '|' + transform);
 					}
 					if (performance.now() < end) requestAnimationFrame(frame);
 					else resolve(seen.size);
@@ -694,7 +693,9 @@ test.describe('Règles permanentes de l’interface', () => {
 								// la classe est posée d'avance (animation-delay) : on ne compte que le visible
 								const visible =
 									glitching &&
-									(style.clipPath !== 'none' || style.transform !== 'none' || style.filter !== 'none');
+									(style.clipPath !== 'none' ||
+										style.transform !== 'none' ||
+										style.filter !== 'none');
 								if (visible) {
 									if (firstGlitch === null) firstGlitch = now;
 									lastGlitch = now;
