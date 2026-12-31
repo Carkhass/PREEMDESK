@@ -3,10 +3,12 @@ const GLITCH_MS = 210;
 export const TALL_GLITCH_PX = 260;
 /** L'écart entre deux cadres qui glitchent l'un après l'autre : un signal qui se recale. */
 export const GLITCH_STEP_MS = 35;
+// Au plus ce temps d'animation par image affichée, pour ne sauter aucune pose quand la page rame.
+const GLITCH_FRAME_MS = 30;
 
-/** Nettoyage en cours par section ; un second glitch rapproché annule l'ancien minuteur. */
-/** @type {WeakMap<Element, ReturnType<typeof setTimeout>>} */
-const glitchTimers = new WeakMap();
+/** Jeton du dernier appel par section ; un second appel rapproché annule l'ancien défilé. */
+/** @type {WeakMap<Element, object>} */
+const glitchTokens = new WeakMap();
 
 /**
  * Glitch bref d'un seul cadre : les tranches d'un événement caméra, deux fois plus vite.
@@ -43,18 +45,20 @@ export function glitchCard(element) {
 }
 
 /**
- * Glitch en chaîne d'un ensemble de sections : chacune démarre son décalage par `animationDelay`,
- * sans attendre la fin de la précédente ; un second appel rapproché relance la section.
+ * Glitch en chaîne d'un ensemble de sections : chacune démarre son décalage par `animationDelay` ;
+ * une seule boucle d'images avance chaque animation par pas de au plus GLITCH_FRAME_MS, pour que
+ * toutes les poses restent visibles même quand la page rame. Un second appel rapproché annule l'ancien.
  * @param {Element[]} sections
  */
 export function glitchSections(sections) {
 	// Hauteurs lues d'un bloc, avant de toucher aux classes ni aux délais.
 	const heights = sections.map((section) => /** @type {HTMLElement} */ (section).clientHeight);
+	const token = {};
+	const running = [];
 	sections.forEach((section, i) => {
 		const el = /** @type {HTMLElement} */ (section);
-		const previous = glitchTimers.get(section);
-		if (previous) clearTimeout(previous);
 		const delay = 40 + i * GLITCH_STEP_MS;
+		glitchTokens.set(section, token);
 		el.classList.toggle('cw-glitch-tall', heights[i] >= TALL_GLITCH_PX);
 		if (el.classList.contains('cw-glitching')) {
 			el.classList.remove('cw-glitching');
@@ -63,16 +67,38 @@ export function glitchSections(sections) {
 		}
 		el.style.animationDelay = `${delay}ms`;
 		el.classList.add('cw-glitching');
-		glitchTimers.set(
-			section,
-			setTimeout(
-				() => {
-					el.classList.remove('cw-glitching');
-					el.style.animationDelay = '';
-					glitchTimers.delete(section);
-				},
-				delay + GLITCH_MS + 50
-			)
-		);
+		/** @type {CSSAnimation | undefined} */
+		const animation = el
+			.getAnimations()
+			.find((a) => String(a.animationName ?? '').startsWith('cw-glitch'));
+		if (!animation) {
+			el.classList.remove('cw-glitching');
+			el.style.animationDelay = '';
+			glitchTokens.delete(section);
+			return;
+		}
+		animation.pause();
+		running.push({ el, section, delay, animation, t: 0 });
 	});
+	if (!running.length) return;
+	let last = null;
+	const step = (now) => {
+		const dt = last === null ? 0 : now - last;
+		last = now;
+		let left = false;
+		running.forEach((r) => {
+			if (glitchTokens.get(r.section) !== token) return; // un second appel a pris la main
+			left = true;
+			if (r.t < r.delay) r.t = Math.min(r.delay, r.t + dt);
+			else r.t += Math.min(dt, GLITCH_FRAME_MS);
+			r.animation.currentTime = r.t;
+			if (r.t >= r.delay + GLITCH_MS) {
+				r.el.classList.remove('cw-glitching');
+				r.el.style.animationDelay = '';
+				glitchTokens.delete(r.section);
+			}
+		});
+		if (left) requestAnimationFrame(step);
+	};
+	requestAnimationFrame(step);
 }
