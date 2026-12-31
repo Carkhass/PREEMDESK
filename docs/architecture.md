@@ -212,15 +212,16 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   retire l'en-tête et le bandeau. L'ancien format en colonnes (`columns`, `col`, `height`…) se lit encore : il se convertit
   à l'affichage (`fromColumns`) et passe au plateau au premier enregistrement. `layouts.wide` n'est plus lu. Maquette
   d'origine : artifact « Plateau Preemdesk ». L'en-tête se pose en haut ou en bas (`layouts.header.side`, EN-TÊTE HAUT /
-  BAS en édition) : en bas, le bandeau passe en haut et le texte d'alerte critique s'inscrit dans le trait du haut de
-  l'en-tête avec sa liste au-dessus ; la pile d'un écran étroit le garde en haut (avec puce d'alerte à côté des
-  réglages et feuille depuis le bas).
-- **Alerte critique (« Le pouls parle » & puce mobile)** — `src/lib/ui/alert-banner.js` (logique pure testée :
-  formatage selon 1 / 2 / 3+ pannes, titre propre hors panne, correspondance incident → desk via `tileOf` et
-  `CARD_SOURCES`), `src/lib/ui/AlertTab.svelte` (texte centré dans le trait sur ordinateur avec espace permanent de
-  `+15 px` en `rem`, 0 px de décalage des cartes, cible `>= 32 px` / `44 px` en `pointer: coarse`, liste déroulante ou
-  feuille basse sur mobile), `src/lib/ui/MobileAlertChip.svelte` (puce mesurée réduite à `× N` sans seuil fixe en px) et
-  losange rouge hors-flux sur `DeskNav.svelte` quand la carte/tuile en panne se trouve uniquement sur un autre desk.
+  BAS en édition) : en bas, le bandeau passe en haut la liste des alertes s'ouvre au-dessus du
+  bouton ; la pile d'un écran étroit garde l'en-tête en haut.
+- **Alerte critique** — `src/lib/ui/alert-banner.js` (logique pure testée : textes, titre propre hors panne,
+  correspondance incident → desk via `tileOf` et `CARD_SOURCES`) ; `AlertButton.svelte`, seul bouton pour tous les écrans ;
+  `AlertTab.svelte`, le tracé, les effets, le cycle de vie et la liste. `Header.place()` pose le bouton, hors du flux, à
+  gauche de la recherche (ou des desks quand la disposition réglée les colle) : un écart d'au moins la largeur réduite est
+  réservé là en permanence, et la forme la plus large qui tient est choisie (`data-form` : `full`, `count`, `icon`). À
+  1180 px et moins, une case fixe de 3.25rem dans la première ligne. Pas de bouton en kiosque, en édition, ni sur une vue
+  en étiquettes tant que son tiroir des incidents est ouvert (`incidentsShown`). Losange sur `DeskNav.svelte` quand la panne n'est que sur un
+  autre desk.
 - **Rythme des cartes** — Fait : chacune a le sien (`refresh` de la carte, roue crantée, `src/lib/widgets/refresh.js`),
   jamais plus vif que sa source (2 s pour l'Hyperviseur et la BOX) ; au survol de son titre, « ↻ toutes les 5 s · relevé
   il y a 2 s », ou à côté avec `showRefresh`. `refreshRate` reste le défaut des cartes sans rythme à elles.

@@ -112,16 +112,15 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   contraste sur noir (≥ 4,5:1) et la distance OKLab entre elles et avec le rouge, l'orange et le vert d'état.
 - Rouge réservé à ce qui est tombé ou critique ; orange (`--color-warn`) pour ce qui se dégrade. Réglage `effects` :
   `permanent`, ou `state` (points sains fixes, logo animé seulement pendant un incident non vu).
-- Alerte critique : sur ordinateur (`>= 1181 px`), le texte s'inscrit directement dans le trait du pouls sous l'en-tête
-  (`PLEX HORS LIGNE · 2 MIN`, `PLEX · CADDY HORS LIGNE`, `PLEX HORS LIGNE +4` ou titre propre d'une alerte non-panne),
-  avec un espace permanent d'environ +15 px en `rem` entre l'en-tête et les cartes (0 px de décalage à l'arrivée ou au
-  départ, aucun espace supplémentaire sur un desk en étiquettes POULS qui garde son biomoniteur), cible cliquable ≥ 32 px
-  à la souris et ≥ 44 px en `pointer: coarse`, liste déroulante dessous (`VU`, `TOUT VU`, `ALLER`, `FERMER` à la place
-  du bouton) et losange rouge sur l'onglet d'un autre desk portant la carte/tuile en panne. Une fois vue, seuls restent
-  le trait rouge calme et une petite marque pour rouvrir ; à la résolution : vrais battements verts et `PLEX RÉTABLI`
-  (jamais en sourdine), puis fondu. Gyrophare, intrusion, rythme lent et son restent en option. Sur mobile (`<= 1180 px`),
-  puce biseautée `× 1 PLEX` (réduite à `× 1` si la place mesurée manque) à côté des réglages et feuille depuis le bas
-  avec cibles 44 px partout.
+- Alerte critique : un bouton « Touche » dans l'en-tête, le même partout (`AlertButton`) : rouge plein `#ff1a1a`, texte
+  noir, angles coupés de 9 px, tranche en relief, losange `!` noir et chevron dans sa case noire ; survol soulevé, appui
+  enfoncé, focus en contour blanc. Sa place réduite (44 px et ses marges) est tenue avec ou sans panne : rien ne bouge
+  d'un pixel à son arrivée ni à son départ, et il se réduit (nom → compteur → `! 1`) au lieu de pousser ; aucun texte
+  coupé. Sur ordinateur, à gauche de la loupe, ou des desks quand la disposition les lui colle ; à 1180 px et moins,
+  `! 1` (44 × 44 px). Liste dessous (au-dessus, en-tête en bas), en feuille depuis le bas à 1180 px et moins. Vue :
+  fond sombre et `VU` ; rétabli : vert, `PLEX RÉTABLI`, puis fondu (jamais en sourdine). Le trait de l'en-tête reste,
+  seul (tracé ECG), avec le tour rouge ; losange rouge sur l'onglet d'un autre desk portant la panne. Gyrophare,
+  intrusion, rythme lent et son restent en option.
 - Taille de l'interface : `scale`, 80–130 % (défaut 100), multiplie la taille racine.
 - Tout effet coupé si `prefers-reduced-motion` ou réglage `animations: false`.
 - Mode léger (`lightMode`) : fond noir, sans glow ni glitch ni scanlines, plus aucun mouvement. Seules les pastilles d'une
@@ -136,8 +135,8 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   animation (réglage, mode léger, mouvement réduit) ou à `badgeSeconds: 0`, le titre reste seul ; sans glitchs, le
   relais se fait d'un coup.
   Tout se centre sur une même hauteur, soulignée 0.75rem plus bas d'un liseré fin à l'accent. Le titre et l'horloge
-  font 2.2rem ; le badge 3.5rem, la hauteur du titre et de sa ligne de version réunis (moins sur écran bas, voir Grille). La recherche se replie en `>_` et s'ouvre au clic, avec `/` ou Ctrl+K. Le trait d'alerte critique s'inscrit dans cet interstice permanent sans rien couvrir. Sous 1180 px, deux lignes : le titre et l'horloge, puis les desks, la recherche
-  repliée, la puce d'alerte éventuelle et les réglages (sans déplacer le logo ni les boutons). Sous 640 px, l'horloge
+  font 2.2rem ; le badge 3.5rem, la hauteur du titre et de sa ligne de version réunis (moins sur écran bas, voir Grille). La recherche se replie en `>_` et s'ouvre au clic, avec `/` ou Ctrl+K. Le tracé d'alerte critique passe sur ce liseré. Sous 1180 px, deux lignes : le titre, la case du bouton d'alerte et
+  l'horloge, puis les desks, la recherche repliée et les réglages. Sous 640 px, l'horloge
   disparaît (celle du téléphone suffit) et la recherche ouverte prend une ligne entière avec les réglages.
 - Desktop : le plateau, hauteur `100vh` moins en-tête et bandeau, écart `--gap` de 0.75rem (`GAP_REM`), voir Grille.
 - Taille racine : 16 px (1080p) · 14 px (≤1700 px de large ou ≤1050 px de haut) ·
@@ -200,7 +199,7 @@ la place automatique. L'en-tête tient sur une ligne.
 
 L'en-tête se pose en haut ou en bas de l'écran (`layouts.header.side`, EN-TÊTE HAUT / BAS dans la barre d'édition, pour tous
 les desks). En bas, la page se retourne : le bandeau passe en haut, le trait de l'en-tête au-dessus de lui, du côté des cartes,
-et le texte d'alerte critique s'inscrit dans ce trait du haut avec sa liste ouverte au-dessus ; le tracé de l'alerte passe entre
+la liste des alertes s'ouvre au-dessus du bouton, et le tracé de l'alerte passe entre
 les cartes et l'en-tête. La pile d'un écran étroit défile : son en-tête reste en haut.
 
 Une étiquette joint ses deux termes par `//` sans espace, comme le logo : HYPERVISEUR//PVE-GARAGE, ICE//RÉSEAU. Chaque

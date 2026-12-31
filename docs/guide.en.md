@@ -535,20 +535,12 @@ notify:
 Options per destination: `min: critical` (critical only), `remind: 6` (repeat ongoing alerts every 6 h, never muted
 ones), and `quiet: 23-7` (hold non-critical alerts overnight and send a single summary at wake-up).
 
-- **Critical alert in the pulse line & mobile chip.** On desktop, critical alerts appear directly inside the header
-  pulse line (`PLEX OFFLINE · 2 MIN`, `VIEW 2 NETWORK →` with a red diamond on another desk's tab when the failing card
-  or service tile lives elsewhere); clicking opens the incident list (`SEEN`, `MARK ALL`, `GO TO`), and resolution shows
-  a green `PLEX RECOVERED` pulse (never when muted). On mobile, a compact chip (`× 1 PLEX` or `× 1` when space is tight)
-  sits beside the settings button and opens a bottom sheet with 44 px touch targets. Label-view desks (PULSE) keep their
-  biomonitor and incident drawer without adding extra header spacing.
-
-## Page Access
-
-Protect Preemdesk before anything is served using a password (set in **Settings › ADMIN › PAGE PASSWORD** as an
-`scrypt` hash `PREEMDESK_AUTH_PASSWORD_HASH`, generated with `npm run hash-password`, or passed as
-`PREEMDESK_AUTH_PASSWORD`; 30-day session, rate-limited after 5 failures), an auth-proxy header (`auth.header`, trusted
-**only** from IPs declared in `zones.proxies`), or both.
-
+- **Alert button & effects** (ECG trace, red edges, beacon, sound…): a critical outage brings up a red button in the
+  header, left of the magnifier (`! 1 PLEX`, `! 5 OUTAGES`, `→2` when the failure is on another desk, whose tab gets a
+  diamond). It opens the list (`SEEN`, `MARK ALL`, `GO TO`) and closes it from the same spot, as does `Esc`. Nothing
+  moves when it arrives. On mobile it shrinks to `! 1` and opens a bottom sheet. Settings panel, Alerts: TEST raises a
+  fake incident with the effects previewed; SEEN stops it. `?alerttest=1` in the address does the same, e.g. on a wall
+  screen. On a label desk (PULSE), the incident drawer already shows them: the button only appears when it is folded.
 - `auth.zones`: `outside` (default—LAN displays stay frictionless) or `all`.
 - `auth.edit`: `lan` (default) or `admin` (require an active `/settings` admin session even on LAN for layout, notes,
   mutes, wallpapers, and PTZ).
