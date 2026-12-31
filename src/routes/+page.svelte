@@ -24,7 +24,7 @@
 	import { preview } from '#lib/theme/preview.svelte.js';
 	import Background from '#lib/theme/Background.svelte';
 	import AlertTab from '#lib/ui/AlertTab.svelte';
-	import MobileAlertChip from '#lib/ui/MobileAlertChip.svelte';
+	import AlertButton from '#lib/ui/AlertButton.svelte';
 	import { formatPulseBanner, locateIncidentDesks } from '#lib/ui/alert-banner.js';
 	import OnboardingCoach from '#lib/ui/OnboardingCoach.svelte';
 	import OnboardingScreen from '#lib/ui/OnboardingScreen.svelte';
@@ -516,12 +516,13 @@
 		appearance.effects === 'state' && !incidents.some((/** @type {any} */ i) => !i.seen)
 	);
 
-	// État partagé entre le trait d'alerte (ordinateur) et la puce d'en-tête (mobile).
+	// État partagé entre la liste (`AlertTab`) et le bouton d'en-tête (`AlertButton`).
 	let alertOpen = $state(false);
 	let alertPhase = $state(/** @type {'none' | 'live' | 'seen' | 'back'} */ ('none'));
 	let alertLastSubject = $state('');
+	let alertLeaving = $state(false);
 	/** @type {HTMLButtonElement | undefined} */
-	let mobileAlertTrigger = $state();
+	let alertTrigger = $state();
 	const widgetSourceKinds = Object.fromEntries(
 		Object.entries(CARD_SOURCES).map(([type, spec]) => [type, spec.kinds])
 	);
@@ -2911,15 +2912,23 @@
 			widgetSources: widgetSourceKinds
 		})
 	);
-	const mobileAlertBanner = $derived(
+	const alertBanner = $derived(
 		formatPulseBanner(incidents, now, {
 			phase: alertPhase,
 			lastSubject: alertLastSubject,
 			singleOtherDesk: alertDeskLoc.singleOtherDesk
 		})
 	);
-	const alertTabless = $derived(editing || !!deskViews[current]?.labels || !!data.kiosk);
-	const hasPulseBar = $derived(!data.kiosk && !deskViews[current]?.labels && !showOnboarding);
+	/** Le biomoniteur d'une vue en étiquettes a son propre tracé. */
+	const alertPulseless = $derived(!!deskViews[current]?.labels && bioOf(deskViews[current]));
+	/** Les vues en étiquettes dont le tiroir des incidents est ouvert. @type {Record<string, boolean>} */
+	let incidentsShown = $state({});
+	// Pas de bouton quand l'alerte est déjà à l'écran.
+	const alertTabless = $derived(
+		editing ||
+			!!data.kiosk ||
+			(!!deskViews[current]?.labels && incidentsShown[deskViews[current].id])
+	);
 
 	const rootStyle = $derived(
 		`${themeVars(appearance)};${cardVars(appearance)};${paceVars(appearance)};--glow:${appearance.glowLevel / 100};--gap:${GAP_REM}rem`
@@ -3177,7 +3186,7 @@
 
 		{#if data.assistant}<AssistantPanel />{/if}
 
-		<div class="shell" class:kiosk={data.kiosk} class:has-pulse-bar={hasPulseBar} bind:this={shell}>
+		<div class="shell" class:kiosk={data.kiosk} bind:this={shell}>
 			{#if !data.kiosk}
 				<Header
 					title={data.title}
@@ -3241,16 +3250,21 @@
 							/>
 						{/if}
 					{/snippet}
-					{#snippet alertChip()}
+					{#snippet alertButton()}
 						{#if !alertTabless}
-							<MobileAlertChip
+							<AlertButton
 								phase={alertPhase}
 								open={alertOpen}
-								count={mobileAlertBanner.mobileCount}
-								name={mobileAlertBanner.mobileName}
-								backText={mobileAlertBanner.text}
+								count={alertBanner.mobileCount}
+								name={alertBanner.mobileName}
+								backText={alertBanner.text}
+								elapsed={alertBanner.elapsed}
+								desk={alertBanner.jumpDesk === null
+									? null
+									: (alertDeskLoc.singleOtherDesk?.num ?? null)}
+								leaving={alertLeaving}
 								still={!appearance.animations}
-								bind:triggerEl={mobileAlertTrigger}
+								bind:triggerEl={alertTrigger}
 								ontoggle={() => (alertOpen = !alertOpen)}
 							/>
 						{/if}
@@ -3437,6 +3451,10 @@
 											homeKeys={view.labels.home}
 											available={data.edit.available}
 											bind:vital={() => bioOf(view), (on) => (chosenBio[view.id] = on)}
+											bind:incidentsShown={
+												() => incidentsShown[view.id] ?? false,
+												(shown) => (incidentsShown[view.id] = shown)
+											}
 											showDock={view.labels.dock}
 											propsOf={widgetProps}
 											card={labelCard}
@@ -3563,18 +3581,18 @@
 		onsee={seeIncidents}
 		ongoto={goToDesk}
 		incidentDesks={alertDeskLoc.byIncident}
-		singleOtherDesk={alertDeskLoc.singleOtherDesk}
 		{hushed}
 		zoomed={table !== null}
 		low={headerLow && !data.kiosk}
 		dockTop={editing ? barHeight : 0}
 		tabless={alertTabless}
-		pulseless={!!deskViews[current]?.labels && bioOf(deskViews[current])}
+		pulseless={alertPulseless}
 		kiosk={!!data.kiosk}
 		bind:open={alertOpen}
 		bind:phase={alertPhase}
 		bind:lastSubject={alertLastSubject}
-		mobileTrigger={mobileAlertTrigger}
+		bind:leaving={alertLeaving}
+		trigger={alertTrigger}
 	/>
 
 	{#if coachStep}
@@ -3780,18 +3798,6 @@
 		flex-direction: column;
 		gap: 1rem;
 		padding: 1rem 1.25rem;
-	}
-	/* Espace permanent (+15 px env. en rem) entre l'en-tête et les cartes sur les desks où le pouls
-	   peut parler : les cartes ne bougent jamais à l'arrivée ou au départ d'une alerte. */
-	@media (min-width: 1181px) {
-		.shell.has-pulse-bar {
-			gap: calc(1rem + max(15px, 0.94rem));
-		}
-		@media (pointer: coarse) {
-			.shell.has-pulse-bar {
-				gap: calc(1rem + max(23px, 1.45rem));
-			}
-		}
 	}
 	/* Carte figée : l'information reste lisible, mais ne se fait plus passer pour du direct. */
 	.slot {

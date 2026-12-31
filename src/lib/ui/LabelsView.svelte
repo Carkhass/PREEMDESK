@@ -42,6 +42,7 @@
 	 *   homeKeys?: string[],
 	 *   available?: string[],
 	 *   vital?: boolean,
+	 *   incidentsShown?: boolean,
 	 *   showDock?: boolean,
 	 *   propsOf: (key: string) => any,
 	 *   card: import('svelte').Snippet<[any]>,
@@ -72,6 +73,7 @@
 		homeKeys,
 		available = [],
 		vital = $bindable(true),
+		incidentsShown = $bindable(false),
 		showDock = true,
 		propsOf,
 		card,
@@ -841,6 +843,10 @@
 	const bioOpen = $derived(
 		drawerCount ? drawerOpen : vital && (unfolded || recovering) && bio.leads.length > 0
 	);
+	// Tiroir des incidents à l'écran : l'en-tête n'a alors pas besoin de son bouton d'alerte.
+	$effect(() => {
+		incidentsShown = bioOpen && drawerCount > 0;
+	});
 	/** Garde le canvas multi-tracés monté le temps de l'enroulé (220 ms), puis coupe sa boucle. */
 	let bioMounted = $state(false);
 	$effect(() => {

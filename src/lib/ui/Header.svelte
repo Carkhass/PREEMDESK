@@ -30,7 +30,7 @@
 	 *   editOff?: boolean,
 	 *   editing?: boolean,
 	 *   nav?: import('svelte').Snippet,
-	 *   alertChip?: import('svelte').Snippet,
+	 *   alertButton?: import('svelte').Snippet,
 	 *   places?: Partial<Record<'logo' | 'desks' | 'tools' | 'clock', number | null>> | null,
 	 *   snapLines?: () => { starts: number[], ends: number[] },
 	 *   onplace?: (block: 'logo' | 'desks' | 'tools' | 'clock', value: number | null) => void,
@@ -63,7 +63,7 @@
 		editOff = false,
 		editing = false,
 		nav,
-		alertChip,
+		alertButton,
 		places = null,
 		outside = false,
 		snapLines = () => ({ starts: [], ends: [] }),
@@ -104,6 +104,8 @@
 	let clockBox = $state();
 	/** @type {HTMLElement | undefined} */
 	let demoBox = $state();
+	/** @type {HTMLElement | undefined} */
+	let alertHost = $state();
 	/** @type {HTMLInputElement | undefined} */
 	let searchInput = $state();
 	let searchFocused = $state(false);
@@ -122,6 +124,9 @@
 	let joined = $state(false);
 	/** Le chevauchement de deux maillons d'une chaîne (`cw-chain-item`, `margin-left`). */
 	const CHAIN_OVERLAP_REM = 0.28;
+
+	/** La forme la plus large du bouton d'alerte, en rem. */
+	const ALERT_MAX_REM = 22;
 
 	/** @param {(typeof BLOCKS)[number]} block */
 	const elementOf = (block) =>
@@ -145,7 +150,7 @@
 	 * Ce qu'il faut pour placer les blocs : la largeur de l'en-tête, celle de chaque bloc, l'écart qui
 	 * les sépare, et la place où chacun se range de lui-même.
 	 */
-	function measure() {
+	function measure(alertAt = 2) {
 		const elements = BLOCKS.map(elementOf);
 		if (!head || !wideScreen || elements.some((element) => !element)) return null;
 		const width = exactWidth(head);
@@ -153,13 +158,50 @@
 		const widths = elements.map((element) => exactWidth(/** @type {HTMLElement} */ (element)));
 		// Le badge de démonstration se tient entre les desks et la recherche.
 		const demo = demoBox ? demoBox.offsetWidth + gap : 0;
+		// Le bouton d'alerte garde sa place réduite (44 px et ses marges) devant le bloc `alertAt`, avec ou
+		// sans panne : rien ne bouge à son arrivée ni à son départ.
+		const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+		const reserve = Math.max(2.75 * rem, 44) + 0.75 * rem;
 		/** L'écart avant le bloc `i`. @param {number} i */
-		const space = (i) => gap + (i === 2 ? demo : 0);
+		const space = (i) => (i === alertAt ? Math.max(gap, reserve) : gap) + (i === 2 ? demo : 0);
 		const natural = [0, widths[0] + gap, 0, width - widths[3]];
 		natural[2] = natural[3] - gap - widths[2];
 		// Ce que les autres blocs laissent aux desks : au-delà, leurs onglets passent à la ligne.
 		deskRoom = width - widths[0] - widths[2] - widths[3] - space(1) - space(2) - space(3);
-		return { width, widths, space, natural };
+		return { width, widths, space, natural, gap, demo, rem };
+	}
+
+	/**
+	 * La recherche réglée contre les desks ne laisse pas de vide devant elle : le bouton d'alerte passe
+	 * alors devant les desks.
+	 */
+	function layout() {
+		const m = measure();
+		if (!m || (places?.desks == null && places?.tools == null)) return m && { m, alertAt: 2 };
+		const wanted = wantedOf(m);
+		const glued = wanted[2] - wanted[1] - m.widths[1] - m.demo <= m.gap + 1;
+		return glued ? { m: /** @type {typeof m} */ (measure(1)), alertAt: 1 } : { m, alertAt: 2 };
+	}
+
+	/**
+	 * Pose le bouton d'alerte à gauche de son bloc, dans la forme la plus large qui tient.
+	 * @param {number[]} lefts
+	 * @param {NonNullable<ReturnType<typeof measure>>} m
+	 * @param {number} alertAt
+	 */
+	function placeAlert(lefts, m, alertAt) {
+		if (!alertHost || !toolsSlot) return;
+		const free =
+			lefts[alertAt] - lefts[alertAt - 1] - m.widths[alertAt - 1] - (alertAt === 2 ? m.demo : 0);
+		alertHost.style.setProperty('--al-x', `${lefts[alertAt] - 0.4 * m.rem}px`);
+		alertHost.style.setProperty('--al-y', `${toolsSlot.offsetTop + toolsSlot.offsetHeight / 2}px`);
+		const button = /** @type {HTMLElement | null} */ (alertHost.firstElementChild);
+		if (!button) return;
+		const max = Math.min(free - 0.75 * m.rem, ALERT_MAX_REM * m.rem);
+		for (const form of ['full', 'count', 'icon']) {
+			button.dataset.form = form;
+			if (button.offsetWidth <= max) break;
+		}
 	}
 
 	/**
@@ -223,13 +265,17 @@
 	 * les réglages contre l'horloge, l'horloge à droite.
 	 */
 	function place() {
-		const m = measure();
-		if (!m) {
+		const found = layout();
+		if (!found) {
 			margins = null;
 			return;
 		}
+		const { m, alertAt } = found;
 		const lefts = arrange(wantedOf(m), m);
-		const { widths, space } = m;
+		placeAlert(lefts, m, alertAt);
+		const { widths } = m;
+		// Les marges partent de l'écart que le flux insère vraiment : la réserve du bouton d'alerte en fait partie.
+		const space = (/** @type {number} */ i) => m.gap + (i === 2 ? m.demo : 0);
 		const tools = lefts[2] - (lefts[1] + widths[1] + space(2));
 		// Collée aux desks (et sans badge de démo entre eux), la recherche rejoint leur chaîne : l'écart
 		// de l'en-tête disparaît et `>_` s'emboîte sous le `+`, du même biseau que deux onglets. L'horloge
@@ -379,9 +425,14 @@
 		// Tout de suite, avant l'affichage : à l'image suivante, les blocs se verraient un instant à l'ancienne place.
 		const observer = new ResizeObserver(place);
 		for (const element of [head, ...BLOCKS.map(elementOf)]) if (element) observer.observe(element);
+		// Le bouton d'alerte arrive, ou son texte change : sa forme se rechoisit.
+		const texts = new MutationObserver(place);
+		if (alertHost)
+			texts.observe(alertHost, { childList: true, subtree: true, characterData: true });
 		return () => {
 			query.removeEventListener('change', sync);
 			observer.disconnect();
+			texts.disconnect();
 		};
 	});
 
@@ -439,7 +490,7 @@
 		const held = BLOCKS.indexOf(block);
 		// Le logo emmène les desks collés à lui, l'horloge la recherche collée à elle ; l'inverse non :
 		// tirés seuls, les desks ou la recherche se détachent, et ne poussent leur voisin qu'au contact.
-		const start = measure();
+		const start = layout()?.m;
 		const startLefts = start ? arrange(wantedOf(start), start) : [];
 		const glued = new Set([held]);
 		if (start) {
@@ -953,6 +1004,9 @@
 
 	{#if demoLabel}<span class="demo font-mono text-micro" bind:this={demoBox}>{demoLabel}</span>{/if}
 
+	<!-- Hors du flux sur ordinateur ; à 1180 px et moins, une case toujours réservée. -->
+	<div class="alert-host" bind:this={alertHost} inert={arranging}>{@render alertButton?.()}</div>
+
 	<div
 		class="chain-slot tools-slot head-block"
 		class:moving={moving === 'tools'}
@@ -1041,7 +1095,6 @@
 			{/if}
 		</div>
 
-		<div class="mob-alert-host" inert={arranging}>{@render alertChip?.()}</div>
 		<div class="actions cw-chain" inert={arranging}>
 			{#if assistantPanel.available}
 				<button
@@ -1572,8 +1625,14 @@
 	.search-chain {
 		margin-right: -1rem;
 	}
-	.mob-alert-host {
-		display: none;
+	@media (min-width: 1181px) {
+		.alert-host {
+			position: absolute;
+			top: var(--al-y, 50%);
+			left: var(--al-x, 0);
+			z-index: 30;
+			translate: -100% -50%;
+		}
 	}
 	.actions > :first-child {
 		margin-left: -0.28rem;
@@ -1768,15 +1827,18 @@
 		.identity {
 			min-height: 44px;
 		}
-		/* Sur tablette (641-1180 px), la puce d'alerte s'insère sur la rangée 1 entre le logo et
-		   l'horloge : la rangée 2 (desks, recherche, réglages) et les cartes ne bougent jamais de 0 px. */
-		.mob-alert-host:not(:empty) {
-			display: inline-flex;
+		/* Le bouton d'alerte tient sa case sur la première ligne, vide ou non : ni le titre ni les
+		   boutons ne bougent à son arrivée. */
+		.alert-host {
+			display: flex;
+			flex: none;
+			justify-content: flex-end;
 			align-items: center;
-			order: 0;
+			width: 3.25rem;
+			min-height: 44px;
 			margin-left: auto;
 		}
-		.head:has(.mob-alert-host:not(:empty)) .clock-block {
+		.clock-block {
 			margin-left: 0;
 		}
 		.demo {
@@ -1793,9 +1855,6 @@
 		/* Le champ, dessiné à sa largeur d'ouverture, ne donne pas de défilement à la page. */
 		.head:global(.unrolling) {
 			overflow-x: clip;
-		}
-		.clock-block {
-			margin-left: auto;
 		}
 		.title,
 		.time {
@@ -1843,27 +1902,17 @@
 		.version:not(:has(.outside)) {
 			display: none;
 		}
-		.mob-alert-host:not(:empty) {
-			order: 0;
-			margin-left: auto;
-		}
 		.actions {
 			order: 0;
-			margin-left: auto;
+			margin-left: 0;
 			min-height: 44px;
 			align-items: center;
-		}
-		.mob-alert-host:not(:empty) + .actions {
-			margin-left: 0;
 		}
 		/* Trop de desks pour une ligne : ils passent à la suivante, aucun ne se coupe au bord. */
 		.head :global(.desks) {
 			flex: 1 1 100%;
 			flex-wrap: wrap;
 			row-gap: 0.4rem;
-		}
-		.mob-alert-host {
-			display: none;
 		}
 		.actions > :first-child {
 			margin-left: 0;

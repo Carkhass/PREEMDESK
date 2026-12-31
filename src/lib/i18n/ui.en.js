@@ -4077,7 +4077,8 @@ export const UI_EN = {
 	'vue Git invalide : attendu auto, tiles, table ou detail':
 		'invalid Git view: expected auto, tiles, table or detail',
 
-	// Alerte critique dans le trait du pouls & puce mobile
+	// Bouton d'alerte de l'en-tête
+	PANNES: 'OUTAGES',
 	'alerte critique': 'critical alert',
 	'{name} HORS LIGNE': '{name} OFFLINE',
 	'{a} · {b} HORS LIGNE': '{a} · {b} OFFLINE',
