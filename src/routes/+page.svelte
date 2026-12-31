@@ -1003,11 +1003,11 @@
 	 */
 	const plateauOn = $derived.by(() => plateauWanted && Boolean(deskViews[current]?.onBoard));
 	/**
-	 * L'en-tête en bas : le bandeau passe en haut, l'onglet d'alerte monte du bas. Seulement sur le
-	 * plateau : la pile d'un écran étroit défile, et son en-tête reste en haut.
+	 * L'en-tête en bas : le bandeau passe en haut, l'onglet d'alerte monte du bas. Pas dans la pile d'un
+	 * écran étroit : elle défile, et son en-tête reste en haut.
 	 */
-	const headerLow = $derived(
-		plateauOn && (editing ? draft?.header?.side : data.layouts.header?.side) === 'bottom'
+	const headerLow = $derived.by(
+		() => !stacked && (editing ? draft?.header?.side : data.layouts.header?.side) === 'bottom'
 	);
 
 	/**
@@ -3785,19 +3785,11 @@
 	   peut parler : les cartes ne bougent jamais à l'arrivée ou au départ d'une alerte. */
 	@media (min-width: 1181px) {
 		.shell.has-pulse-bar {
-			padding-block: 0.55rem;
 			gap: calc(1rem + max(15px, 0.94rem));
 		}
 		@media (pointer: coarse) {
 			.shell.has-pulse-bar {
-				padding-block: 0.45rem;
 				gap: calc(1rem + max(23px, 1.45rem));
-			}
-			.shell.has-pulse-bar > :global(.head:not(.low)) {
-				padding-bottom: max(16px, 1rem);
-			}
-			.shell.has-pulse-bar > :global(.head.low) {
-				padding-top: max(16px, 1rem);
 			}
 		}
 	}

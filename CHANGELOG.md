@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **En-tête à la même place partout.** Il n'est plus 7 à 9 px plus haut sur les desks que sur la vue en étiquettes (POULS),
+  et, réglé en bas, il y reste aussi sur la vue en étiquettes.
 - **Alerte critique « Le pouls parle » (ordinateur) & puce mobile.**
   - Sur ordinateur (`>= 1181 px`), l'alerte critique remplace l'ancien onglet `ALERTE n` par un texte inscrit directement
     dans le trait du pouls (`PLEX HORS LIGNE · 2 MIN`, `PLEX · CADDY HORS LIGNE`, `PLEX HORS LIGNE +4`, ou le titre

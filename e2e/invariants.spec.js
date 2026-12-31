@@ -68,8 +68,11 @@ test.describe('Règles permanentes de l’interface', () => {
 	test.beforeAll(async ({ request }) => {
 		original = await (await request.get(`${FAKE}/config`)).text();
 	});
-	test.afterAll(async ({ request }) => {
-		if (original) await request.put(`${FAKE}/config`, { data: original });
+	test.afterAll(async ({ browser }) => {
+		const page = await browser.newPage();
+		// Rechargée avant de rendre la main : la suite suivante la lit tout de suite.
+		if (original) await configure(page, original);
+		await page.close();
 	});
 
 	/**
