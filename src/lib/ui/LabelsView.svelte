@@ -4,7 +4,7 @@
 	import BlackBox from '#lib/widgets/alerts/BlackBox.svelte';
 	import HistoryDialog from '#lib/widgets/alerts/HistoryDialog.svelte';
 	import { watchBoxes } from '#lib/widgets/alerts/boxes.svelte.js';
-	import { flushSync, untrack } from 'svelte';
+	import { flushSync, tick, untrack } from 'svelte';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import BarePanel from '#lib/ui/BarePanel.svelte';
 	import Biotrace from '#lib/ui/Biotrace.svelte';
@@ -16,7 +16,7 @@
 	import { decode } from '#lib/fx/decode.js';
 	import { playUi } from '#lib/fx/ui-sound.js';
 	import { elapsedLabel } from '#lib/freshness.js';
-	import { glitchCard, glitchSection } from '#lib/fx/glitch.js';
+	import { glitchCard, glitchSection, waitSmooth } from '#lib/fx/glitch.js';
 	import { SOURCES } from '#lib/sources/index.js';
 	import { CARD_SIZES, PLATEAU_CELL_REM } from '#lib/widgets/plateau.js';
 	import { sceneLayout } from '#lib/widgets/scene.js';
@@ -1075,6 +1075,21 @@
 			if (jacking === key) jacking = '';
 		}, 420);
 	}
+	/**
+	 * Change d'onglet : ce qui arrive glitche une fois, dès que la page est fluide.
+	 * @param {string} id
+	 */
+	async function openTab(id) {
+		if (scene === id) return;
+		playUi('tab');
+		scene = id;
+		if (!animated) return;
+		await tick();
+		await waitSmooth();
+		if (scene !== id) return;
+		for (const cell of deckEl?.querySelectorAll('.content > :not(.asleep) .scene-card') ?? [])
+			glitchCard(cell.querySelector('section'));
+	}
 	/** @param {string} key */
 	function close(key) {
 		open = open.filter((other) => other !== key);
@@ -2072,10 +2087,7 @@
 						type="button"
 						class="tab"
 						aria-current={scene === tab.id ? 'page' : undefined}
-						onclick={() => {
-							if (scene !== tab.id) playUi('tab');
-							scene = tab.id;
-						}}
+						onclick={() => openTab(tab.id)}
 						>{tab.label}{#if tab.badge}<span class="bd font-mono {tab.badge.level}"
 								>{tab.badge.text}</span
 							>{/if}</button
@@ -2118,7 +2130,7 @@
 						type="button"
 						class="tab cardtab"
 						aria-current={scene === 'cards' ? 'page' : undefined}
-						onclick={() => (scene = 'cards')}
+						onclick={() => openTab('cards')}
 						>◆ {t('CARTES')}<span class="bd font-mono">{open.length}</span></button
 					>
 					<button

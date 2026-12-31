@@ -316,6 +316,65 @@ test.describe('Règles permanentes de l’interface', () => {
 		await expect(home.getByText('Svc neuf').first()).toBeVisible();
 	});
 
+	test('POULS : la carte qui arrive glitche une fois au changement d’onglet', async ({ page }) => {
+		await configure(page, yaml());
+		await page.setViewportSize({ width: 1460, height: 880 });
+		await page.goto('/?desk=pouls');
+		await expect(page.locator('.home').getByText('Svc 7-5').first()).toBeVisible();
+		await page.evaluate(() => {
+			window.__glitched = new Set();
+			new MutationObserver((list) => {
+				for (const { target } of list) {
+					if (!target.classList.contains('cw-glitching')) continue;
+					if (target.closest('.view-cell')) window.__glitched.add('vue');
+					if (target.closest('.home')) window.__glitched.add('services');
+				}
+			}).observe(document.querySelector('.deck'), {
+				subtree: true,
+				attributeFilter: ['class']
+			});
+		});
+		const views = page.getByRole('navigation', { name: 'Vues' });
+		const glitched = () => page.evaluate(() => [...window.__glitched]);
+		await views.getByRole('button', { name: /^ALERTES/ }).click();
+		await expect.poll(glitched).toEqual(['vue']);
+		await expect(page.locator('.deck .cw-glitching')).toHaveCount(0);
+		await views.getByRole('button', { name: /^SERVICES/ }).click();
+		await expect.poll(glitched).toEqual(['vue', 'services']);
+		await expect(page.locator('.deck .cw-glitching')).toHaveCount(0);
+	});
+
+	test('Galerie : l’image est réduite à la taille de sa carte, et nette quand la carte grandit', async ({
+		page
+	}) => {
+		await configure(
+			page,
+			'title: LAB\nlocale: fr-FR\nservices:\n  - group: G\n    items: [{ name: Svc, href: "http://127.0.0.1:9" }]\nlayouts:\n  desktop:\n    widgets: [{ type: gallery, col: 1 }]\n    columns: [1fr, 1fr, 1fr, 1fr]\n'
+		);
+		await page.setViewportSize({ width: 1460, height: 880 });
+		await page.goto('/');
+		const picture = page.locator('.picture canvas');
+		await expect(picture).toBeVisible();
+		await expect(picture).toHaveAttribute('aria-label', /./);
+		const size = () =>
+			picture.evaluate((el) => ({ drawn: el.width, box: el.clientWidth, high: el.clientHeight }));
+		const small = await size();
+		expect(small.drawn).toBeGreaterThanOrEqual(small.box);
+		expect(small.drawn).toBeLessThan(Math.max(small.box, small.high * 1.8) + 320);
+		const [r, g, b] = await picture.evaluate((el) => {
+			const d = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+			return [0, 1, 2].map((c) => d.reduce((sum, v, i) => (i % 4 === c ? sum + v : sum), 0));
+		});
+		expect(r + g + b, 'l’image est bien dessinée').toBeGreaterThan(0);
+		await page.setViewportSize({ width: 2560, height: 1440 });
+		await expect
+			.poll(async () => {
+				const { drawn, box } = await size();
+				return drawn > small.drawn && drawn >= box;
+			})
+			.toBe(true);
+	});
+
 	test('changement de vue : au ralentissement 4, aucune pose de glitch ne reste affichée plus de 120 ms', async ({
 		page
 	}) => {

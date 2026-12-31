@@ -1,3 +1,27 @@
+<script module>
+	/** Les dernières images réduites, gardées pour qu'une carte remontée les montre aussitôt. @type {Map<string, ImageBitmap>} */
+	const kept = new Map();
+	const KEPT_MAX = 6;
+
+	/**
+	 * Une image réduite à la taille de sa carte, hors du fil d'affichage : entière, une photo 5K occupe
+	 * 60 Mo de mémoire graphique et fige la page le temps d'y être envoyée.
+	 * @param {string} src
+	 * @param {number} width
+	 */
+	async function reduce(src, width) {
+		const response = await fetch(src);
+		if (!response.ok) throw new Error(String(response.status));
+		const picture = await createImageBitmap(await response.blob(), {
+			resizeWidth: width,
+			resizeQuality: 'high'
+		});
+		kept.set(`${width} ${src}`, picture);
+		if (kept.size > KEPT_MAX) kept.delete(/** @type {string} */ (kept.keys().next().value));
+		return picture;
+	}
+</script>
+
 <script>
 	import { getContext, untrack } from 'svelte';
 	import { locale, t } from '#lib/i18n/t.js';
@@ -37,8 +61,19 @@
 
 	/** L'image à l'écran : la suivante ne la remplace qu'une fois chargée. @type {Shown | undefined} */
 	let shown = $state();
+	/** @type {ImageBitmap | undefined} */
+	let picture = $state.raw();
 	/** @type {HTMLElement | undefined} */
 	let stage = $state();
+	/** Taille de l'image à l'écran, en px : toute la carte, plus grande que son contenu. */
+	let extent = $state({ width: 0, height: 0 });
+	/** Largeur de l'image à préparer : de quoi couvrir la carte (16:9 au moins), par paliers pour ne pas la refaire à chaque pixel. */
+	const pictureWidth = $derived(
+		Math.min(
+			2560,
+			Math.ceil((Math.max(extent.width, extent.height * 1.8) * devicePixelRatio) / 320) * 320
+		)
+	);
 	const wantedSrc = $derived(wanted ? srcOf(wanted) : '');
 	$effect(() => {
 		const src = wantedSrc;
@@ -47,20 +82,22 @@
 			shown = undefined;
 			return;
 		}
+		if (!pictureWidth) return;
 		let left = false;
-		const loader = new Image();
-		loader.src = src;
-		loader.decode().then(
-			() => {
-				if (left) return;
-				const changed = shown && shown.id !== next.id;
-				shown = next;
-				if (changed && stage) glitchSection(stage);
-			},
-			() => {
+		/** @param {ImageBitmap} ready */
+		const show = (ready) => {
+			if (left) return;
+			const changed = shown && shown.id !== next.id;
+			picture = ready;
+			shown = next;
+			if (changed && stage) glitchSection(stage);
+		};
+		const ready = kept.get(`${pictureWidth} ${src}`);
+		if (ready) untrack(() => show(ready));
+		else
+			reduce(src, pictureWidth).then(show, () => {
 				if (!left) broken = [...broken, next.id];
-			}
-		);
+			});
 		return () => {
 			left = true;
 		};
@@ -70,6 +107,14 @@
 		void listed;
 		broken = [];
 	});
+
+	/** @param {HTMLCanvasElement} canvas */
+	function draw(canvas) {
+		if (!picture) return;
+		canvas.width = picture.width;
+		canvas.height = picture.height;
+		canvas.getContext('2d')?.drawImage(picture, 0, 0);
+	}
 
 	/** @param {string} day */
 	const dayLabel = (day) =>
@@ -153,11 +198,12 @@
 		onfocusin={() => rotation.hold(true)}
 		onfocusout={() => rotation.hold(false)}
 	>
+		<i class="extent" bind:clientWidth={extent.width} bind:clientHeight={extent.height}></i>
 		{#if shown}
 			<div class="stage" bind:this={stage}>
 				<div class="scene" class:told={!!shown.text}>
 					<div class="picture">
-						<img src={srcOf(shown)} alt={shown.title} />
+						<canvas role="img" aria-label={shown.title} {@attach draw}></canvas>
 						<svg class="aim" viewBox="0 0 200 200" aria-hidden="true">
 							<circle cx="100" cy="100" r="78" />
 							<circle class="dots" cx="100" cy="100" r="94" />
@@ -241,6 +287,11 @@
 	:global(.plateau-cell) .room {
 		min-height: 0;
 	}
+	.extent {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
 	.stage {
 		position: absolute;
 		/* Dans le trait de la carte, qui reste visible autour de l'image. */
@@ -268,7 +319,7 @@
 		position: absolute;
 		inset: 0;
 	}
-	img {
+	canvas {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
@@ -390,7 +441,7 @@
 			position: relative;
 			clip-path: polygon(0 0, 100% 0, 100% calc(100% - 1.5rem), 0 100%);
 		}
-		.told img {
+		.told canvas {
 			position: absolute;
 			inset: 0;
 		}

@@ -19,6 +19,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
     dédoublement rouge/cyan (`drop-shadow`) et des décalages ≥ 6 px avec des bandes ≤ 1/3 (jamais de carte noire).
 - **POULS : retour instantané sur l’onglet Services.** Il reste monté, caché, sous les autres onglets, au lieu d’être détruit puis
   reconstruit à chaque retour. Les autres onglets se ferment toujours.
+- **POULS : plus d’à-coup au retour sur Services.** La Galerie envoyait sa photo entière à la carte graphique à chaque retour. Elle
+  est maintenant réduite à la taille de la carte, hors du fil d’affichage, et les six dernières restent prêtes.
+- **POULS : un glitch au changement d’onglet.** Les cartes qui arrivent glitchent une fois, comme au changement de desk.
 - **Carte Alertes plus légère.** L'historique des dernières 24 h dessinait un élément par barre et par service (près de
   3 000), recalculés à chaque seconde et à chaque image d'un glitch. Les barres voisines du même état n'en font plus qu'un.
 - **Tiroir du biomoniteur sur téléphone : bloc « EN CAUSE » entier.** Les maillons de la chaîne d'incident (`HÔTE`,
