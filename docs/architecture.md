@@ -447,9 +447,11 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   (`labelCard`, `placeOf` dans la page). L'accueil se choisit aussi dans cette roue (ACCUEIL) : Services d'office (même vide, sans mock sur une instance réelle), Liens d'office s'il y a des favoris, Notes s'il n'y a pas de météo (`homeCards`, `layout.js`) ; décochée, une carte de l'accueil s'efface (`labels.hide`) ; cochée, celle que le desk n'a pas s'y pose (`labelCard`), sans passer par un autre desk. En anglais (P5) : BIOMONITOR.
   Refonte POULS (23 déc. 2026) : dock unifié en une seule carte `.cw-panel` sur 1 colonne (`minmax(17.5rem, 20.5rem)`) avec onglets `HÔTE` / `RUBRIQUE` biseautés à 45° soudés en tête et socles `.cw-socle` internes (machines seules regroupées dans `MACHINES`, puces cliquables sans préfixes redondants ; aucune alerte ni encart « À surveiller » dans le dock tant que le biomoniteur est actif) ; barre d'onglets de la scène soudée à 45° au haut de la carte active (`labels.tabs`, défaut `SERVICES` + `alerts` + `terminal`, bouton `+` et menu **SCÈNE → Onglets** proposant toutes les cartes compatibles configurées et les ajoutant via `labelCard` sans obliger à les poser sur un autre desk) ; menu déroulant cochable **SCÈNE → Accueil** (`labels.home`) incluant les cartes compactes compatibles dont `ups` (Onduleur).
   L’onglet Services de POULS reste monté sous les autres (`.home.asleep`, `content-visibility: hidden` et `inert`) dès sa première
-  ouverture ; sous 1181 px, `display: none`. Les autres vues et la colonne de droite se démontent : caméras et terminal
-  travailleraient cachés pour rien.
+  ouverture, colonne de droite comprise (la refaire au retour tombait en plein glitch), animations en pause ; sous 1181 px,
+  `display: none`. Les autres vues, et une carte Caméras de la colonne, se démontent : caméras et terminal travailleraient cachés pour rien.
   Au changement d’onglet (`openTab`), les cartes qui arrivent glitchent une fois la page fluide (`waitSmooth`, `glitchCard`).
+  Une ombre portée ne se voit pas sous le fond opaque d’une carte : son contenu, transparent, porte donc aussi le
+  dédoublement (`cw-glitch-split`), sauf dans Services, dont les socles ont déjà le leur.
   Deux seuils de largeur, à changer ensemble dans le CSS et le script de `LabelsView.svelte` : sous 961 px, dock et scène
   s'empilent (`wide`) ; sous 1181 px, la page défile et la grille calculée d'après la hauteur ne sert plus (`bounded`), car
   cette hauteur dépendrait des cartes qu'elle mesure. Jusqu'à 1180 px, les cartes ont donc une hauteur minimale, pas fixe.

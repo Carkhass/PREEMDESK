@@ -296,6 +296,10 @@ test.describe('Règles permanentes de l’interface', () => {
 			.locator('section')
 			.first()
 			.evaluate((el) => (window.__services = el));
+		await home
+			.locator('.rail section')
+			.first()
+			.evaluate((el) => (window.__rail = el));
 		await views.getByRole('button', { name: /^ALERTES/ }).click();
 		await expect(home).toHaveAttribute('inert', '');
 		await expect(home.getByText('Svc 7-5').first()).not.toBeVisible();
@@ -308,6 +312,11 @@ test.describe('Règles permanentes de l’interface', () => {
 			.first()
 			.evaluate((el) => el === window.__services);
 		expect(same, 'Services n’est pas reconstruit').toBe(true);
+		const sameRail = await home
+			.locator('.rail section')
+			.first()
+			.evaluate((el) => el === window.__rail);
+		expect(sameRail, 'la colonne de droite non plus').toBe(true);
 		// Une donnée qui change pendant que Services est caché s'affiche au retour.
 		await views.getByRole('button', { name: /^ALERTES/ }).click();
 		await configure(page, yaml().replace('Svc 7-5', 'Svc neuf'));
@@ -323,6 +332,17 @@ test.describe('Règles permanentes de l’interface', () => {
 		await expect(page.locator('.home').getByText('Svc 7-5').first()).toBeVisible();
 		await page.evaluate(() => {
 			window.__glitched = new Set();
+			window.__cyan = new Set();
+			// Le dédoublement doit être porté par un cadre au fond transparent : sous un fond opaque, il ne se voit pas.
+			const watch = () => {
+				for (const el of document.querySelectorAll(
+					'.deck .cw-glitching:is(.cw-socle, .manager), .deck .cw-glitching > .panel-body > *'
+				))
+					if (getComputedStyle(el).filter.includes('rgb(58, 214, 224)'))
+						window.__cyan.add(el.closest('.home') ? 'services' : 'vue');
+				requestAnimationFrame(watch);
+			};
+			watch();
 			new MutationObserver((list) => {
 				for (const { target } of list) {
 					if (!target.classList.contains('cw-glitching')) continue;
@@ -336,11 +356,14 @@ test.describe('Règles permanentes de l’interface', () => {
 		});
 		const views = page.getByRole('navigation', { name: 'Vues' });
 		const glitched = () => page.evaluate(() => [...window.__glitched]);
+		const cyan = () => page.evaluate(() => [...window.__cyan]);
 		await views.getByRole('button', { name: /^ALERTES/ }).click();
 		await expect.poll(glitched).toEqual(['vue']);
+		await expect.poll(cyan).toEqual(['vue']);
 		await expect(page.locator('.deck .cw-glitching')).toHaveCount(0);
 		await views.getByRole('button', { name: /^SERVICES/ }).click();
 		await expect.poll(glitched).toEqual(['vue', 'services']);
+		await expect.poll(cyan).toEqual(['vue', 'services']);
 		await expect(page.locator('.deck .cw-glitching')).toHaveCount(0);
 	});
 

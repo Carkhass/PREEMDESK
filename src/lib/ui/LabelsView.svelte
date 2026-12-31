@@ -2375,9 +2375,10 @@
 								</div>
 							</div>
 						{/if}
-						{#if atHome && rail.length}
+						{#if rail.length}
 							<div class="rail" style="--n:{rail.length}">
-								{#each rail as label (label.slot.key)}
+								<!-- Une caméra cachée tirerait ses images pour rien : elle seule se démonte. -->
+								{#each rail.filter((label) => atHome || label.slot.type !== 'cameras') as label (label.slot.key)}
 									<div class="scene-cell">
 										<div class="scene-card">{@render card(label.slot)}</div>
 									</div>
@@ -3839,6 +3840,12 @@
 		position: absolute;
 		inset: 0;
 		content-visibility: hidden;
+	}
+	/* Comme un desk en veille : ses animations n'avancent plus. */
+	.home.asleep :global(*),
+	.home.asleep :global(*::before),
+	.home.asleep :global(*::after) {
+		animation-play-state: paused !important;
 	}
 	.rail {
 		min-height: 0;

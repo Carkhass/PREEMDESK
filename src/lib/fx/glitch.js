@@ -58,7 +58,7 @@ export function glitchCard(element) {
 	if (!card) return;
 	glitchSection(card);
 	card
-		.querySelectorAll('section')
+		.querySelectorAll('section.cw-socle, section.manager')
 		.forEach((inner, i) => setTimeout(() => glitchSection(inner), (i + 1) * GLITCH_STEP_MS));
 }
 

@@ -21,7 +21,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   reconstruit à chaque retour. Les autres onglets se ferment toujours.
 - **POULS : plus d’à-coup au retour sur Services.** La Galerie envoyait sa photo entière à la carte graphique à chaque retour. Elle
   est maintenant réduite à la taille de la carte, hors du fil d’affichage, et les six dernières restent prêtes.
-- **POULS : un glitch au changement d’onglet.** Les cartes qui arrivent glitchent une fois, comme au changement de desk.
+- **POULS : un glitch au changement d’onglet.** Les cartes qui arrivent glitchent une fois, comme au changement de desk, avec le même
+  dédoublement cyan/rouge, y compris sur le texte d’une grande carte seule (ALERTES), où le fond opaque le cachait.
+- **POULS : la colonne de droite reste montée avec Services.** Météo, notes et galerie ne sont plus reconstruites pendant le glitch du retour.
 - **Carte Alertes plus légère.** L'historique des dernières 24 h dessinait un élément par barre et par service (près de
   3 000), recalculés à chaque seconde et à chaque image d'un glitch. Les barres voisines du même état n'en font plus qu'un.
 - **Tiroir du biomoniteur sur téléphone : bloc « EN CAUSE » entier.** Les maillons de la chaîne d'incident (`HÔTE`,

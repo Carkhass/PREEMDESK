@@ -885,6 +885,26 @@
 .cw-glitching.cw-glitch-tall {
 	animation-name: cw-glitch-tall;
 }
+/* POULS : une grande carte seule a un fond opaque, qui cache l'ombre sous son texte. Son contenu, lui, est transparent :
+   il porte le dédoublement, comme les socles de Services (qui ont déjà le leur). Pas `.panel-body` lui-même : en
+   `display: contents`, il ne peint rien. */
+.scene-card .cw-glitching.cw-glitch-tall:not(.no-glitch *) > .head,
+.scene-card
+	.cw-glitching.cw-glitch-tall:not(.no-glitch *)
+	> .panel-body:not(:has(.cw-socle, .manager))
+	> * {
+	animation: cw-glitch-split 0.21s steps(1) 1;
+	animation-delay: inherit;
+}
+@keyframes cw-glitch-split {
+	10% {
+		filter: drop-shadow(3px 0 0 var(--color-red)) drop-shadow(-3px 0 0 var(--color-cyan));
+	}
+	60%,
+	100% {
+		filter: none;
+	}
+}
 @keyframes cw-glitch {
 	0% {
 		transform: none;
