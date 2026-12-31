@@ -351,7 +351,7 @@ test.describe('Preemdesk E2E', () => {
 			await page.goto('/?demo=1&desk=reseau&alerttest=1');
 			// Le bandeau de la démo éloigne les cartes : sans lui, comme chez un utilisateur.
 			await page.addStyleTag({ content: '.welcome-banner { display: none !important }' });
-			const trigger = page.locator('.pulse-anchor .pulse-btn');
+			const trigger = page.locator('.head .alert-host .al');
 			await expect(trigger).toBeVisible();
 			await expect(page.locator('.plateau-cell').first()).toBeVisible();
 			await trigger.evaluate((element) =>
@@ -370,7 +370,13 @@ test.describe('Preemdesk E2E', () => {
 									...document.querySelectorAll('.plateau-cell, .desk-btn, .head .gear')
 								].filter((other) => {
 									const r = other.getBoundingClientRect();
-									return r.width && r.top < box.bottom - 0.5 && r.bottom > box.top + 0.5;
+									return (
+										r.width &&
+										r.top < box.bottom - 0.5 &&
+										r.bottom > box.top + 0.5 &&
+										r.left < box.right - 0.5 &&
+										r.right > box.left + 0.5
+									);
 								});
 								return under.length;
 							}),

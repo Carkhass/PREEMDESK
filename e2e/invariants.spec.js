@@ -94,8 +94,7 @@ test.describe('Règles permanentes de l’interface', () => {
 			]) {
 				document.querySelectorAll(selector).forEach((el, i) => {
 					const { x, y, width, height } = el.getBoundingClientRect();
-					// La largeur du logo se resserre exprès au téléphone, quand la puce d'alerte arrive.
-					const box = [x, y + scrollY, selector.endsWith('.identity') ? 0 : width, height];
+					const box = [x, y + scrollY, width, height];
 					if (width) boxes[`${selector} #${i}`] = box;
 				});
 			}
@@ -156,6 +155,8 @@ test.describe('Règles permanentes de l’interface', () => {
 			await configure(page, yaml('bottom'));
 			await page.setViewportSize({ width: 1460, height: 880 });
 			await page.goto('/?desk=pouls');
+			// Le serveur rend l'en-tête en haut : la référence se prend une fois la page en place.
+			await expect(page.locator('.head.low')).toBeVisible();
 			const want = await headerBoxes(page);
 			for (const desk of DESKS.slice(1)) {
 				await goDesk(page, desk);

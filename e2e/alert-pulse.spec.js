@@ -120,12 +120,12 @@ test.describe('Alerte critique « Le pouls parle » (ordinateur)', () => {
 			];
 			await expect(async () => {
 				await refreshAlerts(page);
-				await expect(page.locator('.pulse-anchor .pulse-btn')).toBeVisible({ timeout: 1500 });
+				await expect(page.locator('.head .alert-host .al')).toBeVisible({ timeout: 1500 });
 			}).toPass({ timeout: 10_000 });
 
-			const trigger = page.locator('.pulse-anchor .pulse-btn');
-			await expect(trigger).toContainText(/Plex HORS LIGNE/i);
-			await expect(trigger).toContainText(/2 min/i);
+			const trigger = page.locator('.head .alert-host .al');
+			await expect(trigger).toContainText(/1\s*Plex/i);
+			await expect(trigger).toHaveAttribute('aria-label', /Plex.*2 min/i);
 
 			// Position PENDANT l'alerte : 0 px de décalage !
 			const topDuring = await page
@@ -162,6 +162,8 @@ test.describe('Alerte critique « Le pouls parle » (ordinateur)', () => {
 			await expect(card).toBeVisible();
 			await expect(trigger).toHaveAttribute('aria-expanded', 'true');
 			await expect(trigger).toContainText('FERMER');
+			await page.keyboard.press('Tab');
+			expect(await card.evaluate((el) => el.contains(document.activeElement))).toBe(true);
 
 			await page.keyboard.press('Escape');
 			await expect(card).toHaveCount(0);
@@ -172,8 +174,9 @@ test.describe('Alerte critique « Le pouls parle » (ordinateur)', () => {
 			await card.getByRole('button', { name: 'VU', exact: true }).click();
 			await expect(page.locator('.alert-root .seen-line')).toBeVisible({ timeout: 5000 });
 			await page.keyboard.press('Escape');
-			await expect(page.locator('.pulse-anchor .seen-pip')).toBeVisible({ timeout: 5000 });
-			// Cliquer la marque rouvre la liste
+			await expect(trigger).toHaveClass(/is-seen/, { timeout: 5000 });
+			await expect(trigger).toContainText('VU');
+			// Cliquer le bouton « vue » rouvre la liste
 			await trigger.click();
 			await expect(card).toBeVisible();
 			await page.keyboard.press('Escape');
@@ -228,13 +231,11 @@ test.describe('Alerte critique « Le pouls parle » (ordinateur)', () => {
 		);
 		expect(widthAfter).toBe(widthBefore);
 
-		// Bouton « VOIR … RÉSEAU → » dans le trait du pouls
-		const jumpBtn = page.locator('.pulse-anchor .pulse-jump');
-		await expect(jumpBtn).toBeVisible();
-		await expect(jumpBtn).toContainText(/VOIR.*RÉSEAU/i);
+		// Le bouton dit sur quel desk est la panne
+		await expect(page.locator('.head .alert-host .al')).toContainText('→2');
 
 		// Ouverture de la liste puis clic sur ALLER bascule sur RÉSEAU (et le losange disparaît)
-		await page.locator('.pulse-anchor .pulse-btn').click();
+		await page.locator('.head .alert-host .al').click();
 		const goBtn = page.locator('#alert-card').getByRole('button', { name: 'ALLER' });
 		await expect(goBtn).toBeVisible();
 		await goBtn.click();
@@ -242,12 +243,141 @@ test.describe('Alerte critique « Le pouls parle » (ordinateur)', () => {
 		await expect(reseauTab.locator('.desk-alert-pip')).toHaveCount(0);
 	});
 
+	test('dispositions d’en-tête : 0 px, aucun recouvrement, texte jamais coupé, liste à l’écran', async ({
+		page
+	}) => {
+		test.setTimeout(240_000);
+		const alertsBox = { current: /** @type {any[]} */ ([]) };
+		await mockAlerts(page, alertsBox);
+		const outage = {
+			id: 'source:plex',
+			title: 'SAUVEGARDE-PHOTOS-ARCHIVE ne répond plus',
+			meta: 'injoignable',
+			severity: 'critical',
+			ageMs: 60_000
+		};
+
+		for (const header of [
+			'',
+			'side: bottom',
+			'desks: 0.5, tools: 0.5',
+			'desks: 0, tools: 0',
+			'desks: 1, tools: 1',
+			'logo: 0.4',
+			'clock: 0.4',
+			'side: bottom, desks: 0.5, tools: 0.5'
+		]) {
+			await configure(
+				page,
+				header ? BASE_YAML.replace('layouts:\n', `layouts:\n  header: { ${header} }\n`) : BASE_YAML
+			);
+			for (const [width, height] of [
+				[1200, 800],
+				[1460, 880],
+				[2560, 1440]
+			]) {
+				const where = `${header || 'sans réglage'} @ ${width}`;
+				alertsBox.current = [];
+				await page.setViewportSize({ width, height });
+				await page.goto('/?desk=main');
+				await expect(page.locator('.plateau-cell').first()).toBeVisible();
+				const snap = () =>
+					page.evaluate(async () => {
+						await document.fonts.ready;
+						await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+						return [
+							...document.querySelectorAll(
+								'.head .identity, .head .desk-btn, .head .search, .head .gear, .head .clock-block, .plateau-cell'
+							)
+						].map((el) => {
+							const r = el.getBoundingClientRect();
+							return [r.x, r.y, r.width, r.height].map(Math.round).join();
+						});
+					});
+				const before = await snap();
+
+				alertsBox.current = [outage];
+				const button = page.locator('.head .alert-host .al');
+				await expect(async () => {
+					await refreshAlerts(page);
+					await expect(button).toBeVisible({ timeout: 1500 });
+				}).toPass({ timeout: 10_000 });
+				expect(await snap(), `${where} : rien ne bouge à l’arrivée`).toEqual(before);
+
+				const check = await button.evaluate((el) => {
+					const box = el.getBoundingClientRect();
+					const hits = [
+						...document.querySelectorAll(
+							'.head .identity, .head .desk-btn, .head .search, .head .gear, .head .clock-block, .plateau-cell'
+						)
+					].filter((other) => {
+						const r = other.getBoundingClientRect();
+						return (
+							r.width > 0 &&
+							r.top < box.bottom - 0.5 &&
+							r.bottom > box.top + 0.5 &&
+							r.left < box.right - 0.5 &&
+							r.right > box.left + 0.5
+						);
+					});
+					return {
+						hits: hits.map((other) => other.className),
+						inside: box.left >= 0 && box.right <= innerWidth,
+						cut: [...el.querySelectorAll('*')].some(
+							(child) => child.clientWidth && child.scrollWidth > child.clientWidth + 1
+						),
+						height: box.height
+					};
+				});
+				expect(check.hits, `${where} : recouvrement`).toEqual([]);
+				expect(check.inside, `${where} : dans l’écran`).toBe(true);
+				expect(check.cut, `${where} : texte coupé`).toBe(false);
+				expect(check.height, `${where} : cible`).toBeGreaterThanOrEqual(31.5);
+
+				await button.click();
+				const card = page.locator('#alert-card');
+				await expect(card).toBeVisible();
+				await card.evaluate((el) =>
+					Promise.all(el.getAnimations().map((animation) => animation.finished))
+				);
+				const list = await card.boundingBox();
+				const trigger = await button.boundingBox();
+				expect(list.x, `${where} : liste à gauche`).toBeGreaterThanOrEqual(0);
+				expect(list.x + list.width, `${where} : liste à droite`).toBeLessThanOrEqual(width);
+				expect(list.y, `${where} : liste en haut`).toBeGreaterThanOrEqual(0);
+				expect(list.y + list.height, `${where} : liste en bas`).toBeLessThanOrEqual(height);
+				if (header.includes('bottom'))
+					expect(list.y + list.height, `${where} : au-dessus`).toBeLessThanOrEqual(trigger.y);
+				else expect(list.y, `${where} : en dessous`).toBeGreaterThanOrEqual(trigger.y);
+				// Refermée au même endroit, au clic.
+				await button.click();
+				await expect(card).toHaveCount(0);
+				expect(await button.boundingBox(), `${where} : même endroit`).toEqual(trigger);
+			}
+		}
+	});
+
+	test('vue en étiquettes : le bouton n’apparaît que tiroir des incidents replié', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 1460, height: 880 });
+		await page.goto('/?desk=pouls&alerttest=1');
+		const toggle = page.locator('.bio-toggle');
+		const button = page.locator('.alert-host .al');
+		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+		await expect(button).toHaveCount(0);
+		await toggle.click();
+		await expect(button).toBeVisible();
+		await toggle.click();
+		await expect(button).toHaveCount(0);
+	});
+
 	test('en-tête en bas et mode édition : aucun recouvrement', async ({ page }) => {
 		const lowYaml = BASE_YAML.replace('layouts:\n', 'layouts:\n  header: { side: bottom }\n');
 		await configure(page, lowYaml);
 		await page.setViewportSize({ width: 1460, height: 880 });
 		await page.goto('/?desk=main&alerttest=1');
-		const trigger = page.locator('.pulse-anchor .pulse-btn');
+		const trigger = page.locator('.head .alert-host .al');
 		await expect(trigger).toBeVisible();
 
 		// Vérifie zéro recouvrement avec les cartes au-dessus et les onglets en dessous
@@ -256,7 +386,13 @@ test.describe('Alerte critique « Le pouls parle » (ordinateur)', () => {
 			return [...document.querySelectorAll('.plateau-cell, .desk-btn, .head .gear')].filter(
 				(other) => {
 					const r = other.getBoundingClientRect();
-					return r.width > 0 && r.top < box.bottom - 0.5 && r.bottom > box.top + 0.5;
+					return (
+						r.width > 0 &&
+						r.top < box.bottom - 0.5 &&
+						r.bottom > box.top + 0.5 &&
+						r.left < box.right - 0.5 &&
+						r.right > box.left + 0.5
+					);
 				}
 			).length;
 		});
@@ -266,7 +402,7 @@ test.describe('Alerte critique « Le pouls parle » (ordinateur)', () => {
 		const editBtn = page.locator('.head .gear.edit');
 		if (await editBtn.count()) {
 			await editBtn.click();
-			await expect(page.locator('.pulse-anchor')).toHaveCount(0);
+			await expect(page.locator('.alert-host .al')).toHaveCount(0);
 		}
 	});
 });
@@ -290,7 +426,7 @@ test.describe('Alerte critique mobile (Maquette C : 390×844 et 360×780)', () =
 		if (original) await configure(page, original);
 	});
 
-	test('puce dans l’en-tête sans déplacer logo ni boutons, réduction mesurée à × N, feuille basse 44 px', async ({
+	test('téléphone : « ! 1 » dans sa place réservée, logo et boutons immobiles, feuille basse 44 px', async ({
 		page
 	}) => {
 		const alertsBox = { current: /** @type {any[]} */ ([]) };
@@ -324,10 +460,10 @@ test.describe('Alerte critique mobile (Maquette C : 390×844 et 360×780)', () =
 			];
 			await expect(async () => {
 				await refreshAlerts(page);
-				await expect(page.locator('.mob-alert-chip')).toBeVisible({ timeout: 1500 });
+				await expect(page.locator('.head .alert-host .al')).toBeVisible({ timeout: 1500 });
 			}).toPass({ timeout: 10_000 });
 
-			const chip = page.locator('.mob-alert-chip');
+			const chip = page.locator('.head .alert-host .al');
 			await expect(chip).toContainText('1');
 
 			// Cible >= 44 px
@@ -417,7 +553,7 @@ test.describe('Alerte critique mobile (Maquette C : 390×844 et 360×780)', () =
 			alertsBox.current = oneOutage;
 			await expect(async () => {
 				await refreshAlerts(page);
-				await expect(page.locator('.mob-alert-chip')).toBeVisible({ timeout: 1500 });
+				await expect(page.locator('.head .alert-host .al')).toBeVisible({ timeout: 1500 });
 			}).toPass({ timeout: 10_000 });
 			await page.waitForTimeout(250);
 
@@ -461,7 +597,7 @@ test.describe('Alerte critique mobile (Maquette C : 390×844 et 360×780)', () =
 			await page.goto('/?desk=main');
 			await expect(async () => {
 				await refreshAlerts(page);
-				await expect(page.locator('.mob-alert-chip')).toBeVisible({ timeout: 1500 });
+				await expect(page.locator('.head .alert-host .al')).toBeVisible({ timeout: 1500 });
 			}).toPass({ timeout: 10_000 });
 			await page.waitForTimeout(200);
 			const logo = await page.evaluate(() => {
@@ -490,7 +626,7 @@ test.describe('Alerte critique mobile (Maquette C : 390×844 et 360×780)', () =
 			await page.goto('/?desk=main');
 			await expect(async () => {
 				await refreshAlerts(page);
-				await expect(page.locator('.mob-alert-chip')).toBeVisible({ timeout: 1500 });
+				await expect(page.locator('.head .alert-host .al')).toBeVisible({ timeout: 1500 });
 			}).toPass({ timeout: 10_000 });
 			// Attend que la salutation laisse place au titre puis que autoScroll active `.run` et fasse bouger le texte
 			await expect(page.locator('.head .title-face .title.run')).toBeVisible({ timeout: 8000 });
@@ -559,7 +695,7 @@ test.describe('Défaut 1 : mode kiosque (?kiosk=1)', () => {
 		}).toPass({ timeout: 10_000 });
 
 		// Aucun texte ni bouton en mode kiosque
-		await expect(page.locator('.pulse-anchor')).toHaveCount(0);
+		await expect(page.locator('.alert-host .al')).toHaveCount(0);
 		// Le trait est calé tout en haut sans toucher aucune carte
 		const check = await page.evaluate(() => {
 			const line = document.querySelector('.alert-root .flatline')?.getBoundingClientRect();

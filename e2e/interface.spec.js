@@ -924,7 +924,7 @@ test.describe('avec les sources factices', () => {
 		}).toPass();
 		await expect(drawer.locator('.root-why')).toContainText('4 touchés');
 		await expect(drawer.locator('.hit')).toHaveCount(4);
-		await expect(page.getByText('gluetun tombé, 4 services touchés').first()).toBeVisible();
+		await expect(page.getByRole('alert')).toContainText('gluetun tombé, 4 services touchés');
 		await expect(page.locator('.inc-h .v')).toHaveText('4 touchés');
 	});
 
