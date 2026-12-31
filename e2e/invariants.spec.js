@@ -374,35 +374,35 @@ test.describe('Règles permanentes de l’interface', () => {
 				};
 			});
 		for (const target of ['POULS', 'PRINCIPAL']) {
-		const before = await readSizes();
-		const duringPromise = page.evaluate(
-			() =>
-				new Promise((resolve) => {
-					const track = /** @type {HTMLElement} */ (document.querySelector('.track'));
-					const obs = new MutationObserver(() => {
-						if (!track.classList.contains('sliding')) return;
-						obs.disconnect();
-						const desks = [...document.querySelectorAll('.track > .desk')].map((el) => ({
-							w: Math.round(el.getBoundingClientRect().width),
-							h: Math.round(el.getBoundingClientRect().height)
-						}));
-						resolve({
-							track: {
-								w: Math.round(track.getBoundingClientRect().width),
-								h: Math.round(track.getBoundingClientRect().height)
-							},
-							desks
+			const before = await readSizes();
+			const duringPromise = page.evaluate(
+				() =>
+					new Promise((resolve) => {
+						const track = /** @type {HTMLElement} */ (document.querySelector('.track'));
+						const obs = new MutationObserver(() => {
+							if (!track.classList.contains('sliding')) return;
+							obs.disconnect();
+							const desks = [...document.querySelectorAll('.track > .desk')].map((el) => ({
+								w: Math.round(el.getBoundingClientRect().width),
+								h: Math.round(el.getBoundingClientRect().height)
+							}));
+							resolve({
+								track: {
+									w: Math.round(track.getBoundingClientRect().width),
+									h: Math.round(track.getBoundingClientRect().height)
+								},
+								desks
+							});
 						});
-					});
-					obs.observe(track, { attributeFilter: ['class'] });
-				})
-		);
-		await goDesk(page, target);
-		const during = await duringPromise;
-		const after = await readSizes();
-		expect(during, 'pendant le glissement').toEqual(before);
-		expect(after, 'après le glissement').toEqual(before);
-		await page.waitForTimeout(900);
+						obs.observe(track, { attributeFilter: ['class'] });
+					})
+			);
+			await goDesk(page, target);
+			const during = await duringPromise;
+			const after = await readSizes();
+			expect(during, 'pendant le glissement').toEqual(before);
+			expect(after, 'après le glissement').toEqual(before);
+			await page.waitForTimeout(900);
 		}
 	});
 
