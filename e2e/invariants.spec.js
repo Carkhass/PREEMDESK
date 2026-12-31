@@ -300,15 +300,208 @@ test.describe('Règles permanentes de l’interface', () => {
 			expect(worst, `${name} : image la plus longue (ms)`).toBeLessThan(MAX_FRAME_MS);
 		}
 	});
+
+	for (const [width, height] of [
+		[1460, 880],
+		[390, 844]
+	]) {
+		test(`tiroir du biomoniteur image par image (${width}×${height})`, async ({ page }) => {
+			await configure(page, yaml());
+			await page.setViewportSize({ width, height });
+			await page.goto('/?desk=pouls&alerttest=1', { waitUntil: 'networkidle' });
+			await expect(page.getByText('Svc 7-5').first()).toBeVisible();
+			const toggle = page.locator('.bio-toggle');
+			await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+			await expect(page.locator('.bio-drawer.open')).toHaveCount(1);
+
+			const measureState = () =>
+				page.evaluate(() => {
+					const drawer = document.querySelector('.bio-drawer');
+					const body = document.querySelector('.bio-drawer-body');
+					const tabs = document.querySelector('.deck .tabs');
+					const deck = document.querySelector('.deck');
+					if (!drawer || !body || !tabs || !deck) return null;
+					const d = drawer.getBoundingClientRect();
+					const b = body.getBoundingClientRect();
+					const tb = tabs.getBoundingClientRect();
+					const dk = deck.getBoundingClientRect();
+					return {
+						drawerTop: d.top,
+						bodyW: b.width,
+						bodyH: b.height,
+						drawerBottom: b.bottom,
+						tabsTop: tb.top,
+						deckBottom: dk.bottom
+					};
+				});
+
+			/** @param {number} durationMs @param {() => Promise<unknown>} action */
+			const recordFrames = async (durationMs, action) => {
+				await page.evaluate((ms) => {
+					const frames = [];
+					const start = performance.now();
+					window.__bioFrames = new Promise((done) => {
+						const tick = () => {
+							const now = performance.now();
+							const drawer = document.querySelector('.bio-drawer');
+							const body = document.querySelector('.bio-drawer-body');
+							const tabs = document.querySelector('.deck .tabs');
+							const deck = document.querySelector('.deck');
+							if (drawer && body && tabs && deck) {
+								const d = drawer.getBoundingClientRect();
+								const b = body.getBoundingClientRect();
+								const tb = tabs.getBoundingClientRect();
+								const dk = deck.getBoundingClientRect();
+								const visible = getComputedStyle(drawer).visibility === 'visible';
+								frames.push({
+									t: now - start,
+									visible,
+									drawerTop: d.top,
+									drawerBottom: b.bottom,
+									bodyW: b.width,
+									bodyH: b.height,
+									tabsTop: tb.top,
+									deckBottom: dk.bottom
+								});
+							}
+							if (now - start < ms) requestAnimationFrame(tick);
+							else done(frames);
+						};
+						requestAnimationFrame(tick);
+					});
+				}, durationMs);
+				await action();
+				return page.evaluate(() => window.__bioFrames);
+			};
+
+			await page.evaluate(async () => {
+				await document.fonts.ready;
+				await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+			});
+			const openRef = await measureState();
+			expect(openRef).not.toBeNull();
+			if (!openRef) return;
+
+			// 1. Fermeture : contenu à taille constante, jamais sur les onglets, mouvement monotone vers le haut.
+			const closeFrames = await recordFrames(420, () => toggle.click());
+			await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+			const closeIssues = [];
+			let prevTabs = Infinity;
+			let prevBottom = Infinity;
+			for (const f of closeFrames) {
+				if (f.visible && f.drawerBottom > f.drawerTop + 1) {
+					if (f.drawerBottom > f.tabsTop + 1)
+						closeIssues.push(
+							`t=${Math.round(f.t)}ms bas tiroir ${Math.round(f.drawerBottom)} > onglets ${Math.round(f.tabsTop)}`
+						);
+					if (Math.abs(f.bodyH - openRef.bodyH) > 1.5 || Math.abs(f.bodyW - openRef.bodyW) > 1.5)
+						closeIssues.push(
+							`t=${Math.round(f.t)}ms taille tiroir ${Math.round(f.bodyW)}×${Math.round(f.bodyH)} ≠ ${Math.round(openRef.bodyW)}×${Math.round(openRef.bodyH)}`
+						);
+					if (f.drawerBottom > prevBottom + 1.5)
+						closeIssues.push(
+							`t=${Math.round(f.t)}ms tiroir à rebours ${Math.round(prevBottom)} → ${Math.round(f.drawerBottom)}`
+						);
+					prevBottom = f.drawerBottom;
+				}
+				if (f.tabsTop > prevTabs + 1.5)
+					closeIssues.push(
+						`t=${Math.round(f.t)}ms onglets à rebours ${Math.round(prevTabs)} → ${Math.round(f.tabsTop)}`
+					);
+				prevTabs = f.tabsTop;
+			}
+			expect(closeIssues, 'fermeture').toEqual([]);
+
+			// 2. Ouverture : contenu à taille constante, jamais sur les onglets, bas de .deck jamais au-dessus de sa place finale, mouvement monotone vers le bas.
+			const closedRef = await measureState();
+			expect(closedRef).not.toBeNull();
+			if (!closedRef) return;
+			const openFrames = await recordFrames(460, () => toggle.click());
+			await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+			await expect(page.locator('.bio-drawer.opening')).toHaveCount(0);
+			const finalOpen = await measureState();
+			expect(finalOpen).not.toBeNull();
+			if (!finalOpen) return;
+			const minDeckBottom =
+				width > 1180
+					? finalOpen.deckBottom - 1
+					: Math.min(closedRef.deckBottom, finalOpen.deckBottom) - 1;
+			const openIssues = [];
+			prevTabs = -Infinity;
+			prevBottom = -Infinity;
+			for (const f of openFrames) {
+				if (f.visible && f.drawerBottom > f.drawerTop + 1) {
+					if (f.drawerBottom > f.tabsTop + 1)
+						openIssues.push(
+							`t=${Math.round(f.t)}ms bas tiroir ${Math.round(f.drawerBottom)} > onglets ${Math.round(f.tabsTop)}`
+						);
+					if (Math.abs(f.bodyH - openRef.bodyH) > 1.5 || Math.abs(f.bodyW - openRef.bodyW) > 1.5)
+						openIssues.push(
+							`t=${Math.round(f.t)}ms taille tiroir ${Math.round(f.bodyW)}×${Math.round(f.bodyH)} ≠ ${Math.round(openRef.bodyW)}×${Math.round(openRef.bodyH)}`
+						);
+					if (f.drawerBottom < prevBottom - 1.5)
+						openIssues.push(
+							`t=${Math.round(f.t)}ms tiroir à rebours ${Math.round(prevBottom)} → ${Math.round(f.drawerBottom)}`
+						);
+					prevBottom = f.drawerBottom;
+				}
+				if (f.deckBottom < minDeckBottom)
+					openIssues.push(
+						`t=${Math.round(f.t)}ms bas .deck ${Math.round(f.deckBottom)} < min ${Math.round(minDeckBottom)}`
+					);
+				if (f.tabsTop < prevTabs - 1.5)
+					openIssues.push(
+						`t=${Math.round(f.t)}ms onglets à rebours ${Math.round(prevTabs)} → ${Math.round(f.tabsTop)}`
+					);
+				prevTabs = f.tabsTop;
+			}
+			expect(openIssues, 'ouverture').toEqual([]);
+
+			// 3. Fermer puis rouvrir à 100 ms : pas de saut, taille constante, jamais sur les onglets, bas de .deck jamais au-dessus de sa place finale.
+			const reverseFrames = await recordFrames(560, async () => {
+				await toggle.click();
+				await page.waitForTimeout(100);
+				await toggle.click();
+			});
+			await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+			await expect(page.locator('.bio-drawer.closing')).toHaveCount(0);
+			await expect(page.locator('.bio-drawer.opening')).toHaveCount(0);
+			const reverseIssues = [];
+			let lastVisibleBottom = null;
+			for (const f of reverseFrames) {
+				if (f.visible && f.drawerBottom > f.drawerTop + 1) {
+					if (f.drawerBottom > f.tabsTop + 1)
+						reverseIssues.push(
+							`t=${Math.round(f.t)}ms bas tiroir ${Math.round(f.drawerBottom)} > onglets ${Math.round(f.tabsTop)}`
+						);
+					if (Math.abs(f.bodyH - openRef.bodyH) > 1.5 || Math.abs(f.bodyW - openRef.bodyW) > 1.5)
+						reverseIssues.push(
+							`t=${Math.round(f.t)}ms taille tiroir ${Math.round(f.bodyW)}×${Math.round(f.bodyH)} ≠ ${Math.round(openRef.bodyW)}×${Math.round(openRef.bodyH)}`
+						);
+					if (lastVisibleBottom !== null && Math.abs(f.drawerBottom - lastVisibleBottom) > 55)
+						reverseIssues.push(
+							`t=${Math.round(f.t)}ms saut tiroir ${Math.round(lastVisibleBottom)} → ${Math.round(f.drawerBottom)}`
+						);
+					lastVisibleBottom = f.drawerBottom;
+				}
+				if (f.t > 120 && f.deckBottom < minDeckBottom)
+					reverseIssues.push(
+						`t=${Math.round(f.t)}ms bas .deck ${Math.round(f.deckBottom)} < min ${Math.round(minDeckBottom)}`
+					);
+			}
+			expect(reverseIssues, 'fermer+rouvrir à 100 ms').toEqual([]);
+		});
+	}
 });
 
 /** Large exprès (une CI lente, sans carte graphique) : ne signale qu'un vrai gel de la page. */
 const MAX_FRAME_MS = 400;
 /**
  * Seuil net de recalculs de mise en page par bascule du tiroir biomoniteur : l'animation
- * `grid-template-rows` en causait 22 à 26 ; le glissement FLIP (`transform`/`opacity`) reste sous 12.
+ * `grid-template-rows` en causait 22 à 26 ; le glissement FLIP (`transform`/`opacity`) reste entre
+ * 4 et 9 sur 10 passages (8 échoue 2/10 sur la fermeture à 9).
  */
-const MAX_DRAWER_LAYOUTS = 12;
+const MAX_DRAWER_LAYOUTS = 10;
 
 test('vite dev : l’accueil, un desk et les réglages s’ouvrent sans erreur', async ({ page }) => {
 	test.setTimeout(75_000);

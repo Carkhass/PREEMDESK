@@ -6,9 +6,11 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 ## Non publié
 
 - **Tiroir du biomoniteur fluide (POULS).** Ouverture et fermeture ne passent plus par une transition `grid-template-rows`
-  recalculée à chaque image (22 à 26 recalculs par bascule) : un seul changement de flux suivi d'un glissement GPU en
-  `transform` et `opacity` synchronisé avec le contenu en dessous (`.deck`, et `.dock` sur mobile), sans masquer les
-  onglets, avec reprise propre en cas de bascules rapides et bascule immédiate sans animations / `prefers-reduced-motion`.
+  recalculée à chaque image (22 à 26 recalculs par bascule) : glissement GPU en miroir (`transform` et `opacity`, tiroir
+  hors flux pendant l'ouverture et la fermeture, entrée dans le flux synchronisée par `flushSync` en fin d'ouverture)
+  synchronisé avec le contenu en dessous (`.deck`, et `.dock` sur mobile), contenu à taille constante sans jamais
+  recouvrir les onglets ni créer de vide en bas d'écran, reprise propre sur bascules rapides et bascule immédiate sans
+  animations / `prefers-reduced-motion`.
 - **Glitch de carte sans écran noir au changement de vue.** Sur les grandes cartes (`>= 260 px`, dont Services), `cw-glitch`
   passe sur des bandes fines (`cw-glitch-tall`, 15 % masqués au plus), et les petites cartes restent sous 50 % tout en
   gardant leur allure ; le glitch du logo ne change pas.

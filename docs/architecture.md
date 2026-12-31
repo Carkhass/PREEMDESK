@@ -412,11 +412,13 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   température la plus haute ; sans mesure, le signe se tait). Dépliée : un tracé par source de carte Hyperviseur, six au
   plus, les plus mal en point d'abord, puis dans l'ordre des machines (deux rythmes qui se croisent ne les permutent pas) ; ce qui tombe sans être une machine y a son tracé plat, et l'hôte qui le porte
   bat irrégulier. Le tiroir d'incident s'y loge (`bioOpen`) : ouvert seul, replié par ▴ ; RÉDUIRE et ROUVRIR ne sont
-  plus. Il reste dans le flux une fois ouvert (sans masquer les onglets) et s'ouvre ou se replie en un seul changement
-  de flux suivi d'un glissement FLIP en `transform` et `opacity` (`bioBodyEl` et les blocs dessous : `.deck`, plus
-  `.dock` sous 961 px ; pendant la fermeture, `.bio-drawer.closing` passe hors flux en `position: absolute` pour glisser
-  vers le haut ; bascules rapides reprises depuis la position visuelle courante ; bascule immédiate sans animations ou
-  `prefers-reduced-motion`). Au retour, 3 s ouvert et un sursaut. Tous les tracés dans un seul canvas (`Biotrace.svelte`, `frameLoop`, 30
+  plus. Il reste dans le flux une fois ouvert (sans masquer les onglets) et s'ouvre ou se replie en miroir : hors flux
+  (`position: absolute` via `.opening` / `.closing`) pendant tout le glissement FLIP en `transform` et `opacity`
+  (`bioBodyEl` et les blocs dessous : `.deck`, plus `.dock` sous 961 px), avec entrée dans le flux synchronisée par
+  `flushSync` en fin d'ouverture (le bas de `.deck` ne remonte jamais au-dessus de sa place finale) et filtrage de
+  `fallen` maintenu pendant `.closing` pour que le contenu garde exactement sa taille et sa disposition ; bascules
+  rapides reprises depuis la position visuelle courante ; bascule immédiate sans animations ou `prefers-reduced-motion`.
+  Au retour, 3 s ouvert et un sursaut. Tous les tracés dans un seul canvas (`Biotrace.svelte`, `frameLoop`, 30
   images par seconde, figé en mode léger) : environ 1 % d'un cœur replié, 5 % déplié sur un incident (Edge sans
   écran, build de production, démo ; Firefox et téléphone à mesurer). Le dock ne bouge pas quand elle s'ouvre (`fit`
   retire la hauteur dépliée) ; au téléphone, elle passe avant le dock. Le tracé d'alerte de

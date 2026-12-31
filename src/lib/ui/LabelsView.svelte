@@ -4,7 +4,7 @@
 	import BlackBox from '#lib/widgets/alerts/BlackBox.svelte';
 	import HistoryDialog from '#lib/widgets/alerts/HistoryDialog.svelte';
 	import { watchBoxes } from '#lib/widgets/alerts/boxes.svelte.js';
-	import { untrack } from 'svelte';
+	import { flushSync, untrack } from 'svelte';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import BarePanel from '#lib/ui/BarePanel.svelte';
 	import Biotrace from '#lib/ui/Biotrace.svelte';
@@ -780,6 +780,9 @@
 				})
 		).values()
 	]);
+	let bioMounted = $state(false);
+	let bioClosing = $state(false);
+	let bioOpening = $state(false);
 	/** Ce qui est tombé (critique seul) : les racines critiques du tiroir, sinon les sondes en panne critique. */
 	const fallen = $derived.by(() => {
 		const critCount = criticalIncidents.length + loose.length;
@@ -796,8 +799,9 @@
 				return known.has(compact(id)) ? id : (alert.service ?? alert.title);
 			})
 		];
-		// Tiroir ouvert, un conteneur sans sonde CPU n'ajoute pas de tracé plat redondant : il est déjà dans le tiroir.
-		return drawerOpen ? list.filter((name) => known.has(compact(name))) : list;
+		// Tiroir visible (ouvert ou en fermeture), un conteneur sans sonde CPU n'ajoute pas de tracé plat redondant :
+		// il est déjà dans le tiroir, et le contenu ne doit pas se réorganiser pendant la fermeture.
+		return drawerOpen || bioClosing ? list.filter((name) => known.has(compact(name))) : list;
 	});
 	const carriers = $derived(
 		incidents.flatMap(({ path }) => path.filter(({ kind }) => kind === 'host').map((l) => l.name))
@@ -848,16 +852,17 @@
 		incidentsShown = bioOpen && drawerCount > 0;
 	});
 	/**
-	 * Animation FLIP du tiroir du biomoniteur : un seul recalcul de mise en page par bascule,
-	 * puis glissement GPU (`transform` + `opacity`) du tiroir et du contenu dessous (`.deck`, et
-	 * `.dock` sur mobile). Bascule immédiate si les animations sont coupées ou `prefers-reduced-motion`.
+	 * Animation FLIP en miroir du tiroir du biomoniteur : hors flux pendant le glissement GPU
+	 * (`transform` + `opacity`) à l'ouverture comme à la fermeture, entrée dans le flux en fin
+	 * d'ouverture (synchronisée par `flushSync`, bas de `.deck` stable). Bascule immédiate si les
+	 * animations sont coupées ou `prefers-reduced-motion`.
 	 */
-	let bioMounted = $state(false);
-	let bioClosing = $state(false);
 	/** @type {HTMLElement | undefined} */
 	let sceneEl = $state();
 	/** @type {HTMLElement | undefined} */
 	let deckEl = $state();
+	/** @type {HTMLElement | undefined} */
+	let bioDrawerEl = $state();
 	/** @type {HTMLElement | undefined} */
 	let bioBodyEl = $state();
 	/** @type {Animation[]} */
@@ -865,7 +870,7 @@
 	let bioAnimToken = 0;
 	/** @type {boolean | undefined} */
 	let bioPrevOpen;
-	/** @type {{ opening: boolean, tops: Map<HTMLElement, number>, bodyY: number | null, bodyOpacity: number } | null} */
+	/** @type {{ opening: boolean, tops: Map<HTMLElement, number>, prevBodyTop: number | null, bodyOpacity: number } | null} */
 	let bioSnapshot = null;
 
 	const canAnimateBio = () =>
@@ -891,33 +896,39 @@
 			bioPrevOpen = openNow;
 			bioMounted = openNow;
 			bioClosing = false;
+			bioOpening = false;
 			return;
 		}
 		if (openNow === bioPrevOpen) return;
+		const wasOpen = bioPrevOpen;
 		bioPrevOpen = openNow;
 		if (!canAnimateBio()) {
 			stopBioAnims();
 			bioClosing = false;
+			bioOpening = false;
 			bioMounted = openNow;
 			bioSnapshot = null;
 			return;
 		}
 		const tops = new Map(bioFollowers().map((el) => [el, el.getBoundingClientRect().top]));
-		let bodyY = openNow ? null : 0;
-		let bodyOpacity = openNow ? 0 : 1;
-		if (bioBodyEl && bioAnims.length) {
-			const style = getComputedStyle(bioBodyEl);
-			bodyY = new DOMMatrixReadOnly(style.transform).m42;
-			bodyOpacity = parseFloat(style.opacity) || 0;
-		}
+		const wasVisible = wasOpen || bioClosing || bioOpening;
+		const prevBodyTop = wasVisible && bioBodyEl ? bioBodyEl.getBoundingClientRect().top : null;
+		const bodyOpacity =
+			bioBodyEl && bioAnims.length
+				? parseFloat(getComputedStyle(bioBodyEl).opacity) || 0
+				: wasOpen
+					? 1
+					: 0;
 		stopBioAnims();
 		if (openNow) {
 			bioClosing = false;
+			bioOpening = true;
 			bioMounted = true;
 		} else {
+			bioOpening = false;
 			bioClosing = true;
 		}
-		bioSnapshot = { opening: openNow, tops, bodyY, bodyOpacity };
+		bioSnapshot = { opening: openNow, tops, prevBodyTop, bodyOpacity };
 	});
 
 	$effect(() => {
@@ -927,25 +938,31 @@
 		bioSnapshot = null;
 		const duration = snap.opening ? 260 : 220;
 		const easing = snap.opening ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.4, 0, 1, 1)';
+		const newDrawerTop = bioDrawerEl?.getBoundingClientRect().top ?? 0;
 		const drawerH = bioBodyEl?.getBoundingClientRect().height ?? 0;
-		/** @type {[HTMLElement, number][]} */
+		const targetFollowerY = snap.opening ? Math.max(0, drawerH - 1) : 0;
+		/** @type {[HTMLElement, number, number][]} */
 		const moves = [];
 		for (const [el, prevTop] of snap.tops) {
-			const delta = prevTop - el.getBoundingClientRect().top;
-			if (Math.abs(delta) > 0.5) moves.push([el, delta]);
+			const startY = prevTop - el.getBoundingClientRect().top;
+			if (Math.abs(startY - targetFollowerY) > 0.5) moves.push([el, startY, targetFollowerY]);
 		}
 		/** @type {Animation[]} */
 		const anims = [];
-		for (const [el, delta] of moves) {
+		for (const [el, startY, endY] of moves) {
 			anims.push(
-				el.animate([{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0px)' }], {
-					duration,
-					easing
-				})
+				el.animate(
+					[{ transform: `translateY(${startY}px)` }, { transform: `translateY(${endY}px)` }],
+					{
+						duration,
+						easing,
+						fill: snap.opening ? 'forwards' : 'none'
+					}
+				)
 			);
 		}
 		if (bioBodyEl && drawerH > 0) {
-			const fromY = snap.bodyY ?? -drawerH;
+			const fromY = snap.prevBodyTop !== null ? snap.prevBodyTop - newDrawerTop : -drawerH;
 			const toY = snap.opening ? 0 : -drawerH;
 			const toOp = snap.opening ? 1 : 0;
 			anims.push(
@@ -954,7 +971,7 @@
 						{ transform: `translateY(${fromY}px)`, opacity: snap.bodyOpacity },
 						{ transform: `translateY(${toY}px)`, opacity: toOp }
 					],
-					{ duration, easing, fill: snap.opening ? 'none' : 'forwards' }
+					{ duration, easing, fill: 'forwards' }
 				)
 			);
 		}
@@ -962,12 +979,15 @@
 		const token = ++bioAnimToken;
 		Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(() => {
 			if (token !== bioAnimToken) return;
+			flushSync(() => {
+				if (snap.opening) bioOpening = false;
+				else {
+					bioClosing = false;
+					bioMounted = false;
+				}
+			});
 			for (const a of anims) a.cancel();
 			bioAnims = [];
-			if (!snap.opening) {
-				bioClosing = false;
-				bioMounted = false;
-			}
 		});
 	});
 	function toggleBio() {
@@ -1860,9 +1880,11 @@
 				</div>
 			</div>
 			<div
+				bind:this={bioDrawerEl}
 				id="{uid}-bio"
 				class="bio-drawer"
 				class:open={bioOpen}
+				class:opening={bioOpening}
 				class:closing={bioClosing}
 				aria-hidden={!bioOpen}
 			>
@@ -3079,16 +3101,15 @@
 		visibility: hidden;
 		pointer-events: none;
 		clip-path: inset(0 -48px -48px -48px);
-		contain: layout style;
 	}
-	.bio-drawer.open {
+	.bio-drawer.open:not(.opening) {
 		position: relative;
 		top: auto;
 		margin-top: -1px;
 		visibility: visible;
 		pointer-events: auto;
-		contain: none;
 	}
+	.bio-drawer.opening,
 	.bio-drawer.closing {
 		visibility: visible;
 		pointer-events: none;
