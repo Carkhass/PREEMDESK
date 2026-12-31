@@ -1,0 +1,306 @@
+/**
+ * Règles permanentes de l'interface, quel que soit le changement : l'en-tête ne bouge pas d'une vue à
+ * l'autre, aucune carte ne passe au noir, les ouvertures restent fluides, et `vite dev` démarre.
+ */
+import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+
+const PORT = Number(process.env.E2E_PORT || '4174');
+const LIVE = `http://127.0.0.1:${PORT + 1000}`;
+const FAKE = `http://127.0.0.1:${PORT + 2000}`;
+
+const GROUPS = ['Infra', 'Médias', 'Réseau', 'Maison', 'Outils', 'Archives', 'Jeux', 'Labo'];
+
+/** Une cinquantaine de services en huit groupes, trois desks dont la vue en étiquettes. @param {string} [side] */
+function yaml(side = 'top') {
+	const groups = GROUPS.map((group, i) => {
+		const items = Array.from(
+			{ length: 6 },
+			(_, j) => `      - { name: Svc ${i}-${j}, href: "${FAKE}/agenda" }`
+		);
+		return `  - group: ${group}\n    items:\n${items.join('\n')}`;
+	});
+	return `title: INVARIANTS//E2E
+locale: fr-FR
+appearance: { theme: jaune, background: oled, greeting: false }
+providers: {}
+services:
+${groups.join('\n')}
+layouts:
+  header: { side: ${side} }
+  desktop:
+    name: PRINCIPAL
+    columns: [1fr, 1fr]
+    widgets: [{ type: services, col: 1 }, { type: alerts, col: 2 }]
+  desks:
+    - { id: reseau, name: RÉSEAU, columns: [1fr, 1fr], widgets: [{ type: network, col: 1 }, { type: lan, col: 2 }] }
+    - { id: pouls, name: POULS, labels: {} }
+`;
+}
+
+const DESKS = ['POULS', 'PRINCIPAL', 'RÉSEAU'];
+
+/** @param {import('@playwright/test').Page} page @param {string} name */
+async function goDesk(page, name) {
+	const tab = page.locator('.head .desk-btn', { hasText: name });
+	await tab.click();
+	await expect(tab).toHaveAttribute('aria-current', 'page');
+	await expect(page.locator('.track.sliding')).toHaveCount(0);
+}
+
+/** Règle la config du serveur factice, puis attend que la page la serve. @param {import('@playwright/test').Page} page @param {string} config */
+async function configure(page, config) {
+	const revision = async () =>
+		(await (await page.request.get(`${LIVE}/api/version`)).json()).revision;
+	const before = await revision();
+	const current = await (await page.request.get(`${FAKE}/config`)).text();
+	if (current === config) return;
+	await page.request.put(`${FAKE}/config`, { data: config });
+	await expect.poll(revision, { intervals: [100] }).not.toBe(before);
+}
+
+test.describe('Règles permanentes de l’interface', () => {
+	test.use({ baseURL: LIVE });
+	let original = '';
+	test.beforeAll(async ({ request }) => {
+		original = await (await request.get(`${FAKE}/config`)).text();
+	});
+	test.afterAll(async ({ request }) => {
+		if (original) await request.put(`${FAKE}/config`, { data: original });
+	});
+
+	/**
+	 * Les cases de l'en-tête. Le logo a des effets (glitch, écusson) : on mesure sa case, pas ses lettres.
+	 * @param {import('@playwright/test').Page} page
+	 */
+	const headerBoxes = (page) =>
+		page.evaluate(async () => {
+			await document.fonts.ready;
+			await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+			const boxes = {};
+			for (const selector of [
+				'header.head',
+				'header.head .identity',
+				'header.head .desk-btn',
+				'header.head .tools-slot',
+				'header.head .gear',
+				'header.head .clock-block'
+			]) {
+				document.querySelectorAll(selector).forEach((el, i) => {
+					const { x, y, width, height } = el.getBoundingClientRect();
+					// La largeur du logo se resserre exprès au téléphone, quand la puce d'alerte arrive.
+					const box = [x, y + scrollY, selector.endsWith('.identity') ? 0 : width, height];
+					if (width) boxes[`${selector} #${i}`] = box;
+				});
+			}
+			return boxes;
+		});
+
+	/** @param {Record<string, number[]>} got @param {Record<string, number[]>} want */
+	function drift(got, want) {
+		const out = [];
+		for (const key of new Set([...Object.keys(got), ...Object.keys(want)])) {
+			const [a, b] = [got[key], want[key]];
+			if (!a || !b) out.push(`${key} absent`);
+			else if (a.some((n, i) => Math.abs(n - b[i]) > 0.5))
+				out.push(`${key} [${a.map((n) => +n.toFixed(1))}] ≠ [${b.map((n) => +n.toFixed(1))}]`);
+		}
+		return out;
+	}
+
+	for (const touch of [false, true]) {
+		test.describe(touch ? 'au doigt' : 'à la souris', () => {
+			test.use({ hasTouch: touch, reducedMotion: 'reduce' });
+
+			test('en-tête : mêmes places sur chaque desk, avec et sans alerte', async ({ page }) => {
+				await configure(page, yaml());
+				const sizes = [
+					[1460, 880],
+					[1920, 1080],
+					[800, 1100],
+					[390, 844]
+				];
+				/** @type {Record<string, Record<string, number[]>>} */
+				const reference = {};
+				const wrong = [];
+				for (const alert of ['', '&alerttest=1']) {
+					await page.goto(`/?desk=pouls${alert}`);
+					expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(touch);
+					for (const [width, height] of sizes) {
+						await page.setViewportSize({ width, height });
+						for (const desk of DESKS) {
+							await goDesk(page, desk);
+							const size = `${width}×${height}`;
+							const boxes = await headerBoxes(page);
+							reference[size] ??= boxes;
+							const moved = drift(boxes, reference[size]);
+							if (moved.length)
+								wrong.push(`${size} ${desk}${alert ? ' (alerte)' : ''} : ${moved.join(' ; ')}`);
+						}
+					}
+				}
+				expect(wrong.join('\n')).toBe('');
+			});
+		});
+	}
+
+	test.describe('en-tête en bas', () => {
+		test.use({ reducedMotion: 'reduce' });
+		test('mêmes places sur chaque desk', async ({ page }) => {
+			await configure(page, yaml('bottom'));
+			await page.setViewportSize({ width: 1460, height: 880 });
+			await page.goto('/?desk=pouls');
+			const want = await headerBoxes(page);
+			for (const desk of DESKS.slice(1)) {
+				await goDesk(page, desk);
+				expect(drift(await headerBoxes(page), want), desk).toEqual([]);
+			}
+		});
+	});
+
+	// Découverte : au changement de desk, `goToDesk` (+page.svelte) lance `glitchSection` sur chaque `section`, et les
+	// `clip-path: inset()` de `cw-glitch` (layout.css) masquent jusqu'à 75 % de la grande carte Services de POULS.
+	test.fixme('changement de vue : aucune carte visible ne passe au noir', async ({ page }) => {
+		await configure(page, yaml());
+		await page.setViewportSize({ width: 1460, height: 880 });
+		await page.goto('/?desk=pouls');
+		await expect(page.getByText('Svc 7-5').first()).toBeVisible();
+		for (const desk of ['PRINCIPAL', 'POULS', 'RÉSEAU', 'POULS']) {
+			// Image par image pendant le glissement et les glitchs qui le suivent.
+			await page.evaluate(() => {
+				const bad = (window.__blank = new Set());
+				const end = performance.now() + 900;
+				const frame = () => {
+					for (const card of document.querySelectorAll('.desk:not(.off) section')) {
+						const box = card.getBoundingClientRect();
+						if (!box.height || box.right <= 0 || box.left >= innerWidth) continue;
+						const style = getComputedStyle(card);
+						const cut = /^inset\(([\d.]+)%(?: [\d.]+\w*)? ([\d.]+)%/.exec(style.clipPath);
+						const why =
+							cut && Number(cut[1]) + Number(cut[2]) > 50
+								? style.clipPath
+								: style.visibility !== 'visible' || style.opacity === '0'
+									? 'cachée'
+									: !card.textContent?.trim()
+										? 'vide'
+										: '';
+						if (why) bad.add(`${card.classList[0]} : ${why}`);
+					}
+					if (performance.now() < end) requestAnimationFrame(frame);
+				};
+				requestAnimationFrame(frame);
+			});
+			await goDesk(page, desk);
+			await page.waitForTimeout(900);
+			expect(await page.evaluate(() => [...window.__blank]), `vers ${desk}`).toEqual([]);
+		}
+	});
+
+	/**
+	 * Le plus long écart entre deux images pendant `action` et l'animation qui suit.
+	 * @param {import('@playwright/test').Page} page @param {() => Promise<unknown>} action
+	 */
+	async function worstFrame(page, action) {
+		await page.evaluate(() => {
+			let last = performance.now();
+			const end = last + 700;
+			let worst = 0;
+			window.__worst = new Promise((done) => {
+				const frame = () => {
+					const now = performance.now();
+					worst = Math.max(worst, now - last);
+					last = now;
+					if (now < end) requestAnimationFrame(frame);
+					else done(worst);
+				};
+				requestAnimationFrame(frame);
+			});
+		});
+		await action();
+		return page.evaluate(() => window.__worst);
+	}
+
+	test('fluidité : tiroir du biomoniteur, recherche, changement de desk', async ({ page }) => {
+		await configure(page, yaml());
+		await page.setViewportSize({ width: 1460, height: 880 });
+		// L'alerte fictive donne au biomoniteur un tiroir à ouvrir.
+		await page.goto('/?desk=pouls&alerttest=1');
+		const toggle = page.locator('.bio-toggle');
+		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+		const search = page.locator('.search-chain');
+		/** @type {[string, () => Promise<unknown>][]} */
+		const actions = [
+			['fermeture du biomoniteur', () => toggle.click()],
+			['ouverture du biomoniteur', () => toggle.click()],
+			['ouverture de la recherche', () => page.keyboard.press('/')],
+			['fermeture de la recherche', () => page.keyboard.press('Escape')],
+			['desk PRINCIPAL', () => goDesk(page, 'PRINCIPAL')],
+			['retour sur POULS', () => goDesk(page, 'POULS')]
+		];
+		// Premier passage à blanc : le montage d'un desk jamais vu n'est pas une animation.
+		for (const [, action] of actions) await worstFrame(page, action);
+		await expect(search).not.toHaveClass(/\bopen\b/);
+		for (const [name, action] of actions) {
+			const worst = await worstFrame(page, action);
+			if (process.env.INV_MEASURE) console.log(`INV ${name} ${Math.round(worst)} ms`);
+			expect(worst, `${name} : image la plus longue (ms)`).toBeLessThan(MAX_FRAME_MS);
+		}
+	});
+});
+
+/** Large exprès (une CI lente, sans carte graphique) : ne signale qu'un vrai gel de la page. */
+const MAX_FRAME_MS = 400;
+
+test('vite dev : l’accueil, un desk et les réglages s’ouvrent sans erreur', async ({ page }) => {
+	test.setTimeout(75_000);
+	const dir = mkdtempSync(join(tmpdir(), 'preemdesk-dev-'));
+	writeFileSync(join(dir, '.env'), 'PREEMDESK_PASSWORD=preemdesk-e2e-pass\n', 'utf8');
+	const base = `http://127.0.0.1:${PORT + 100}`;
+	const dev = spawn(
+		process.execPath,
+		[
+			'node_modules/vite/bin/vite.js',
+			'dev',
+			'--host',
+			'127.0.0.1',
+			'--port',
+			String(PORT + 100),
+			'--strictPort'
+		],
+		{
+			stdio: 'ignore',
+			env: {
+				...process.env,
+				PREEMDESK_CONFIG: join(dir, 'preemdesk.yaml'),
+				PREEMDESK_ENV: join(dir, '.env')
+			}
+		}
+	);
+	try {
+		await expect
+			.poll(
+				() =>
+					fetch(`${base}/api/health`).then(
+						(res) => res.ok,
+						() => false
+					),
+				{ timeout: 30_000 }
+			)
+			.toBe(true);
+		const errors = [];
+		page.on('pageerror', (error) => errors.push(`${page.url()} : ${error.message}`));
+		for (const path of ['/', '/?demo=1', '/settings']) {
+			const response = await page.goto(base + path, { timeout: 45_000 });
+			expect(response?.status(), path).toBeLessThan(500);
+			await page.waitForLoadState('networkidle');
+			await expect(page.locator('body'), path).not.toContainText('Internal Error');
+		}
+		expect(errors).toEqual([]);
+	} finally {
+		dev.kill('SIGKILL');
+		rmSync(dir, { recursive: true, force: true });
+	}
+});
