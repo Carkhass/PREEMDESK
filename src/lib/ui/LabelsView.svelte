@@ -847,21 +847,128 @@
 	$effect(() => {
 		incidentsShown = bioOpen && drawerCount > 0;
 	});
-	/** Garde le canvas multi-tracés monté le temps de l'enroulé (220 ms), puis coupe sa boucle. */
+	/**
+	 * Animation FLIP du tiroir du biomoniteur : un seul recalcul de mise en page par bascule,
+	 * puis glissement GPU (`transform` + `opacity`) du tiroir et du contenu dessous (`.deck`, et
+	 * `.dock` sur mobile). Bascule immédiate si les animations sont coupées ou `prefers-reduced-motion`.
+	 */
 	let bioMounted = $state(false);
-	$effect(() => {
-		if (bioOpen) {
+	let bioClosing = $state(false);
+	/** @type {HTMLElement | undefined} */
+	let sceneEl = $state();
+	/** @type {HTMLElement | undefined} */
+	let deckEl = $state();
+	/** @type {HTMLElement | undefined} */
+	let bioBodyEl = $state();
+	/** @type {Animation[]} */
+	let bioAnims = [];
+	let bioAnimToken = 0;
+	/** @type {boolean | undefined} */
+	let bioPrevOpen;
+	/** @type {{ opening: boolean, tops: Map<HTMLElement, number>, bodyY: number | null, bodyOpacity: number } | null} */
+	let bioSnapshot = null;
+
+	const canAnimateBio = () =>
+		animated &&
+		typeof matchMedia === 'function' &&
+		!matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	const bioFollowers = () => {
+		if (!deckEl) return [];
+		const stacked = sceneEl && getComputedStyle(sceneEl).display === 'contents';
+		return stacked && dock ? [dock, deckEl] : [deckEl];
+	};
+
+	const stopBioAnims = () => {
+		bioAnimToken++;
+		for (const anim of bioAnims) anim.cancel();
+		bioAnims = [];
+	};
+
+	$effect.pre(() => {
+		const openNow = bioOpen;
+		if (bioPrevOpen === undefined) {
+			bioPrevOpen = openNow;
+			bioMounted = openNow;
+			bioClosing = false;
+			return;
+		}
+		if (openNow === bioPrevOpen) return;
+		bioPrevOpen = openNow;
+		if (!canAnimateBio()) {
+			stopBioAnims();
+			bioClosing = false;
+			bioMounted = openNow;
+			bioSnapshot = null;
+			return;
+		}
+		const tops = new Map(bioFollowers().map((el) => [el, el.getBoundingClientRect().top]));
+		let bodyY = openNow ? null : 0;
+		let bodyOpacity = openNow ? 0 : 1;
+		if (bioBodyEl && bioAnims.length) {
+			const style = getComputedStyle(bioBodyEl);
+			bodyY = new DOMMatrixReadOnly(style.transform).m42;
+			bodyOpacity = parseFloat(style.opacity) || 0;
+		}
+		stopBioAnims();
+		if (openNow) {
+			bioClosing = false;
 			bioMounted = true;
-			return;
+		} else {
+			bioClosing = true;
 		}
-		if (!animated) {
-			bioMounted = false;
-			return;
+		bioSnapshot = { opening: openNow, tops, bodyY, bodyOpacity };
+	});
+
+	$effect(() => {
+		void bioOpen;
+		const snap = bioSnapshot;
+		if (!snap) return;
+		bioSnapshot = null;
+		const duration = snap.opening ? 260 : 220;
+		const easing = snap.opening ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.4, 0, 1, 1)';
+		const drawerH = bioBodyEl?.getBoundingClientRect().height ?? 0;
+		/** @type {[HTMLElement, number][]} */
+		const moves = [];
+		for (const [el, prevTop] of snap.tops) {
+			const delta = prevTop - el.getBoundingClientRect().top;
+			if (Math.abs(delta) > 0.5) moves.push([el, delta]);
 		}
-		const timer = setTimeout(() => {
-			bioMounted = false;
-		}, 240);
-		return () => clearTimeout(timer);
+		/** @type {Animation[]} */
+		const anims = [];
+		for (const [el, delta] of moves) {
+			anims.push(
+				el.animate([{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0px)' }], {
+					duration,
+					easing
+				})
+			);
+		}
+		if (bioBodyEl && drawerH > 0) {
+			const fromY = snap.bodyY ?? -drawerH;
+			const toY = snap.opening ? 0 : -drawerH;
+			const toOp = snap.opening ? 1 : 0;
+			anims.push(
+				bioBodyEl.animate(
+					[
+						{ transform: `translateY(${fromY}px)`, opacity: snap.bodyOpacity },
+						{ transform: `translateY(${toY}px)`, opacity: toOp }
+					],
+					{ duration, easing, fill: snap.opening ? 'none' : 'forwards' }
+				)
+			);
+		}
+		bioAnims = anims;
+		const token = ++bioAnimToken;
+		Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(() => {
+			if (token !== bioAnimToken) return;
+			for (const a of anims) a.cancel();
+			bioAnims = [];
+			if (!snap.opening) {
+				bioClosing = false;
+				bioMounted = false;
+			}
+		});
 	});
 	function toggleBio() {
 		const opening = !bioOpen;
@@ -1654,7 +1761,7 @@
 		</div>
 	</aside>
 
-	<div class="scene" aria-label={t('Scène')}>
+	<div class="scene" bind:this={sceneEl} aria-label={t('Scène')}>
 		<section
 			class="bio {worst}"
 			class:open={bioOpen}
@@ -1756,12 +1863,12 @@
 				id="{uid}-bio"
 				class="bio-drawer"
 				class:open={bioOpen}
-				class:animated
+				class:closing={bioClosing}
 				aria-hidden={!bioOpen}
 			>
-				<div class="bio-drawer-clip">
+				<div class="bio-drawer-body" bind:this={bioBodyEl}>
 					<div class="bio-drawer-plate">
-						<div class="bio-deep" class:with-incidents={drawerOpen}>
+						<div class="bio-deep" class:with-incidents={drawerCount > 0}>
 							{#if bioMounted && vital && bio.leads.length}
 								<div class="bio-leads font-mono" style="--rows:{bio.leads.length}">
 									<ul>
@@ -1789,7 +1896,7 @@
 										>{/if}
 								</div>
 							{/if}
-							{#if bioMounted && drawerOpen}
+							{#if bioMounted && drawerCount > 0}
 								<section class="incidents" aria-label={t('Incidents')} aria-live="polite">
 									{#each loose.filter((alert) => alert.fixed) as alert (alert.id)}{@render lone(
 											alert
@@ -1924,7 +2031,7 @@
 			</div>
 		</section>
 
-		<div class="deck">
+		<div class="deck" bind:this={deckEl}>
 			<nav class="tabs" aria-label={t('Vues')}>
 				{#each tabs as tab (tab.id)}
 					<button
@@ -2918,6 +3025,8 @@
 		--live: var(--color-red);
 	}
 	.bio-head-wrap {
+		position: relative;
+		z-index: 2;
 		padding: 1px;
 		background: color-mix(in srgb, var(--live) 50%, #222);
 		clip-path: var(--plate-cut);
@@ -2962,40 +3071,33 @@
 		transform: rotate(180deg);
 	}
 	.bio-drawer {
-		display: grid;
-		grid-template-rows: 0fr;
-		margin-top: 0;
-		padding: 0;
-		background: color-mix(in srgb, var(--live) 55%, #222);
-		box-shadow: 0 18px 42px rgb(0 0 0 / 0.82);
-		opacity: 0;
-		pointer-events: none;
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: calc(100% - 1px);
+		z-index: 1;
 		visibility: hidden;
-		will-change: grid-template-rows, opacity;
-	}
-	.bio-drawer.animated {
-		transition:
-			grid-template-rows 220ms cubic-bezier(0.4, 0, 1, 1),
-			opacity 180ms ease,
-			visibility 0s linear 220ms;
+		pointer-events: none;
+		clip-path: inset(0 -48px -48px -48px);
+		contain: layout style;
 	}
 	.bio-drawer.open {
-		grid-template-rows: 1fr;
+		position: relative;
+		top: auto;
 		margin-top: -1px;
-		padding: 1px;
-		opacity: 1;
-		pointer-events: auto;
 		visibility: visible;
+		pointer-events: auto;
+		contain: none;
 	}
-	.bio-drawer.animated.open {
-		transition:
-			grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
-			opacity 220ms ease,
-			visibility 0s linear 0s;
+	.bio-drawer.closing {
+		visibility: visible;
+		pointer-events: none;
 	}
-	.bio-drawer-clip {
-		min-height: 0;
-		overflow: hidden;
+	.bio-drawer-body {
+		padding: 1px;
+		background: color-mix(in srgb, var(--live) 55%, #222);
+		box-shadow: 0 18px 42px rgb(0 0 0 / 0.82);
+		will-change: transform, opacity;
 	}
 	.bio-drawer-plate {
 		max-height: min(40vh, 22rem);

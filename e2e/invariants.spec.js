@@ -245,6 +245,55 @@ test.describe('Règles permanentes de l’interface', () => {
 		// Premier passage à blanc : le montage d'un desk jamais vu n'est pas une animation.
 		for (const [, action] of actions) await worstFrame(page, action);
 		await expect(search).not.toHaveClass(/\bopen\b/);
+
+		// Mesure des recalculs de mise en page du tiroir : on coupe les relevés réseau pendant la
+		// fenêtre et on soustrait un témoin au repos de même durée (horloge / fond).
+		const cdp = await page.context().newCDPSession(page);
+		await cdp.send('Performance.enable');
+		const blockPoll = (/** @type {import('@playwright/test').Route} */ route) => route.abort();
+		await page.route('**/api/{version,stream,widgets/**}', blockPoll);
+		const layoutCount = async () => {
+			const { metrics } = await cdp.send('Performance.getMetrics');
+			return metrics.find((m) => m.name === 'LayoutCount')?.value ?? 0;
+		};
+		const measureLayouts = async (/** @type {() => Promise<unknown>} */ fn) => {
+			await page.waitForTimeout(100);
+			const before = await layoutCount();
+			await fn();
+			await page.waitForTimeout(450);
+			return (await layoutCount()) - before;
+		};
+		const idleLayouts = await measureLayouts(async () => {});
+		const closeLayouts = await measureLayouts(() => toggle.click());
+		const openLayouts = await measureLayouts(() => toggle.click());
+		await page.unroute('**/api/{version,stream,widgets/**}', blockPoll);
+		const closeNet = Math.max(0, closeLayouts - idleLayouts);
+		const openNet = Math.max(0, openLayouts - idleLayouts);
+		if (process.env.INV_MEASURE) {
+			console.log(
+				`INV layouts idle=${idleLayouts} close=${closeLayouts} (net=${closeNet}) open=${openLayouts} (net=${openNet})`
+			);
+		}
+		expect(closeNet, 'fermeture du biomoniteur : recalculs de mise en page').toBeLessThanOrEqual(
+			MAX_DRAWER_LAYOUTS
+		);
+		expect(openNet, 'ouverture du biomoniteur : recalculs de mise en page').toBeLessThanOrEqual(
+			MAX_DRAWER_LAYOUTS
+		);
+
+		// Une fois ouvert, le tiroir est dans le flux et ne recouvre jamais la barre d'onglets.
+		const drawerBox = await page.locator('.bio-drawer').boundingBox();
+		const tabsBox = await page.locator('.deck .tabs').boundingBox();
+		expect(drawerBox && tabsBox && drawerBox.y + drawerBox.height <= tabsBox.y + 1).toBe(true);
+
+		// Bascules rapides (fermer puis rouvrir aussitôt) : aucun état bloqué.
+		await toggle.click();
+		await page.waitForTimeout(50);
+		await toggle.click();
+		await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+		await expect(page.locator('.bio-drawer.closing')).toHaveCount(0);
+		await expect(page.locator('.bio-drawer.open')).toHaveCount(1);
+
 		for (const [name, action] of actions) {
 			const worst = await worstFrame(page, action);
 			if (process.env.INV_MEASURE) console.log(`INV ${name} ${Math.round(worst)} ms`);
@@ -255,6 +304,11 @@ test.describe('Règles permanentes de l’interface', () => {
 
 /** Large exprès (une CI lente, sans carte graphique) : ne signale qu'un vrai gel de la page. */
 const MAX_FRAME_MS = 400;
+/**
+ * Seuil net de recalculs de mise en page par bascule du tiroir biomoniteur : l'animation
+ * `grid-template-rows` en causait 22 à 26 ; le glissement FLIP (`transform`/`opacity`) reste sous 12.
+ */
+const MAX_DRAWER_LAYOUTS = 12;
 
 test('vite dev : l’accueil, un desk et les réglages s’ouvrent sans erreur', async ({ page }) => {
 	test.setTimeout(75_000);
