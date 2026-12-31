@@ -310,70 +310,7 @@
 		star.kind === 'box' ? t('Borne de la box') : t('Répéteur {n}', { n: star.id.slice(1) });
 </script>
 
-{#snippet gearAction()}
-	<CardGear
-		bind:this={gear}
-		title={t('Réseau local')}
-		note={t('Filtres enregistrés dans ce navigateur, jamais dans le YAML.')}
-	>
-		<fieldset class="field wide lan-show">
-			<legend class="sr-only">{t('AFFICHER')}</legend>
-			<div class="lan-show-head">
-				<span class="lan-show-title font-mono" aria-hidden="true">{t('AFFICHER')}</span>
-				<button
-					type="button"
-					class="cw-card-action lan-reset font-mono"
-					disabled={!anyHidden}
-					onclick={showAll}>{t('TOUT AFFICHER')}</button
-				>
-			</div>
-			<div class="lan-sub font-mono">{t('Connexion')}</div>
-			<label class="toggle wide lan-opt">
-				<input
-					type="checkbox"
-					checked={filters.wired}
-					onchange={() => toggle({ wired: !filters.wired })}
-				/>
-				<i class="kdot lan-wired" aria-hidden="true"></i>
-				<span class="lan-lbl">{t('Câble')}</span>
-				<span class="lan-cnt font-mono">{count((d) => d.link !== 'wifi')}</span>
-			</label>
-			<label class="toggle wide lan-opt">
-				<input
-					type="checkbox"
-					checked={filters.wifi}
-					onchange={() => toggle({ wifi: !filters.wifi })}
-				/>
-				<i class="kdot lan-wifi" aria-hidden="true"></i>
-				<span class="lan-lbl">{t('Wi-Fi')}</span>
-				<span class="lan-cnt font-mono">{count((d) => d.link === 'wifi')}</span>
-			</label>
-			{#if kinds.length}
-				<div class="lan-sub font-mono">{t('Types d’appareils')}</div>
-				{#each kinds as kind (kind)}
-					<label class="toggle wide lan-opt">
-						<input
-							type="checkbox"
-							checked={!filters.off[kind]}
-							onchange={() => toggle({ off: { ...filters.off, [kind]: !filters.off[kind] } })}
-						/>
-						<i class="kdot" style:background={KIND_COLORS[kind]} aria-hidden="true"></i>
-						<span class="lan-lbl">{KIND_NAMES[kind]()}</span>
-						<span class="lan-cnt font-mono">{count((d) => d.kind === kind)}</span>
-					</label>
-				{/each}
-			{/if}
-		</fieldset>
-	</CardGear>
-{/snippet}
-
-<Panel
-	tag={t('RÉSEAU//LAN')}
-	source={data?.source}
-	{status}
-	hasData={!!data}
-	tagAction={data ? gearAction : undefined}
->
+<Panel tag={t('RÉSEAU//LAN')} source={data?.source} {status} hasData={!!data}>
 	{#snippet aside()}
 		{#if data}
 			<span class="font-mono text-[.7rem] text-label">
@@ -407,6 +344,62 @@
 				{/if}
 				<div class="lan-export">
 					<ExportMenu onexport={handleExport} />
+					<CardGear
+						bind:this={gear}
+						title={t('Réseau local')}
+						align="end"
+						note={t('Filtres enregistrés dans ce navigateur, jamais dans le YAML.')}
+					>
+						<fieldset class="field wide lan-show">
+							<legend class="sr-only">{t('AFFICHER')}</legend>
+							<div class="lan-show-head">
+								<span class="lan-show-title font-mono" aria-hidden="true">{t('AFFICHER')}</span>
+								<button
+									type="button"
+									class="cw-card-action lan-reset font-mono"
+									disabled={!anyHidden}
+									onclick={showAll}>{t('TOUT AFFICHER')}</button
+								>
+							</div>
+							<div class="lan-sub font-mono">{t('Connexion')}</div>
+							<label class="toggle wide lan-opt">
+								<input
+									type="checkbox"
+									checked={filters.wired}
+									onchange={() => toggle({ wired: !filters.wired })}
+								/>
+								<i class="kdot lan-wired" aria-hidden="true"></i>
+								<span class="lan-lbl">{t('Câble')}</span>
+								<span class="lan-cnt font-mono">{count((d) => d.link !== 'wifi')}</span>
+							</label>
+							<label class="toggle wide lan-opt">
+								<input
+									type="checkbox"
+									checked={filters.wifi}
+									onchange={() => toggle({ wifi: !filters.wifi })}
+								/>
+								<i class="kdot lan-wifi" aria-hidden="true"></i>
+								<span class="lan-lbl">{t('Wi-Fi')}</span>
+								<span class="lan-cnt font-mono">{count((d) => d.link === 'wifi')}</span>
+							</label>
+							{#if kinds.length}
+								<div class="lan-sub font-mono">{t('Types d’appareils')}</div>
+								{#each kinds as kind (kind)}
+									<label class="toggle wide lan-opt">
+										<input
+											type="checkbox"
+											checked={!filters.off[kind]}
+											onchange={() =>
+												toggle({ off: { ...filters.off, [kind]: !filters.off[kind] } })}
+										/>
+										<i class="kdot" style:background={KIND_COLORS[kind]} aria-hidden="true"></i>
+										<span class="lan-lbl">{KIND_NAMES[kind]()}</span>
+										<span class="lan-cnt font-mono">{count((d) => d.kind === kind)}</span>
+									</label>
+								{/each}
+							{/if}
+						</fieldset>
+					</CardGear>
 				</div>
 			</div>
 
@@ -1211,13 +1204,17 @@
 	}
 	@container lan (max-width: 420px) {
 		.filters {
-			gap: 0.25rem 0.35rem;
+			gap: 0.25rem;
 		}
 		.filters .toggle,
 		.filters .lan-hidden,
 		.filters :global(.export-btn) {
-			padding-inline: 0.55rem;
-			letter-spacing: 0.04em;
+			padding-inline: 0.42rem;
+			font-size: 0.64rem;
+			letter-spacing: 0.03em;
+		}
+		.lan-export {
+			gap: 0.2rem;
 		}
 	}
 	/* Filtre à bascules (design-system) : la forme de la chaîne, allumé d'un trait d'accent, sans aplat. */
@@ -1349,7 +1346,14 @@
 	}
 	.lan-export {
 		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
 		margin-left: auto;
+	}
+	/* Dans la barre, la roue porte les filtres : toujours visible (sauf en kiosque via .shell.kiosk). */
+	.lan-export :global(.gear) {
+		visibility: visible;
 	}
 	.st-btn {
 		min-width: 1.55rem;

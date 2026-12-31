@@ -174,13 +174,13 @@
 			<h3 class="group-title font-mono">{title}</h3>
 			<div class="group-body">
 				{@render children?.()}
-				{#if rhythm?.set}
+				{#if rhythm}
 					<label class="field wide row pace">
 						<span>{t('Rythme')}</span>
 						<select
 							class="font-mono"
 							value={rhythm.own ?? ''}
-							disabled={busy}
+							disabled={!rhythm.set || busy}
 							onchange={(e) => pace(e.currentTarget.value)}
 						>
 							<option value=""

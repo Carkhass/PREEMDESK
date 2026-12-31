@@ -253,10 +253,10 @@ test("réseau local : les étiquettes d'arcs nomment chaque classe avec son nomb
 	});
 	expect(check).toEqual([]);
 
-	// Masquer la classe Téléphones via la roue crantée retire son étiquette d'arc ; la réactiver la remet.
-	const card = page.locator('.card:has(.lan)').first();
-	await card.hover();
-	const gear = card.getByRole('button', { name: 'Options de la carte' });
+	// Masquer la classe Téléphones via la roue crantée (visible sans survol dans la barre) retire son étiquette d'arc ; la réactiver la remet.
+	const bar = page.locator('.lan .filters');
+	const gear = bar.getByRole('button', { name: 'Options de la carte' });
+	await expect(gear).toBeVisible();
 	await gear.click();
 	const pop = page.locator('.gear-panel:popover-open');
 	await expect(pop).toBeVisible();
@@ -283,14 +283,18 @@ test('réseau local : filtres dans la roue crantée, N MASQUÉS sans déplacemen
 	page
 }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.setViewportSize({ width: 1460, height: 900 });
 	await page.goto(`${base}/?desk=main`);
 	await expect(page.locator('.lan .scene.ready')).toBeVisible();
 
-	// La barre ne garde que HORS LIGNE et EXPORT (ni CÂBLE, ni WI-FI, ni types, ni N MASQUÉS).
+	// La barre ne garde que HORS LIGNE, EXPORT et la roue crantée (visible SANS survol, pas dans .head).
+	const card = page.locator('.card:has(.lan)').first();
+	await expect(card.locator('.head .actions')).toHaveCount(0);
 	const bar = page.locator('.lan .filters');
+	const gear = bar.getByRole('button', { name: 'Options de la carte' });
 	await expect(bar.getByRole('button', { name: /HORS LIGNE/i })).toBeVisible();
 	await expect(bar.getByRole('button', { name: /EXPORT/i })).toBeVisible();
+	await expect(gear).toBeVisible();
 	await expect(bar.getByRole('button', { name: /CÂBLE/i })).toHaveCount(0);
 	await expect(bar.getByRole('button', { name: /WI-FI/i })).toHaveCount(0);
 	await expect(bar.getByRole('button', { name: /TÉLÉPHONES/i })).toHaveCount(0);
@@ -301,17 +305,26 @@ test('réseau local : filtres dans la roue crantée, N MASQUÉS sans déplacemen
 	const exportBefore = /** @type {{x:number,y:number,width:number,height:number}} */ (
 		await exportBtn.boundingBox()
 	);
+	const gearBefore = /** @type {{x:number,y:number,width:number,height:number}} */ (
+		await gear.boundingBox()
+	);
 	const stageBefore = /** @type {{x:number,y:number,width:number,height:number}} */ (
 		await stage.boundingBox()
 	);
+	// La roue est juste à droite d'EXPORT, sur la même ligne et de même hauteur.
+	expect(gearBefore.x).toBeGreaterThanOrEqual(exportBefore.x + exportBefore.width - 1);
+	expect(Math.abs(gearBefore.y - exportBefore.y)).toBeLessThanOrEqual(2);
+	expect(Math.abs(gearBefore.height - exportBefore.height)).toBeLessThanOrEqual(2);
 
-	// Ouvre la roue crantée existante : section AFFICHER avec Connexion, Types et TOUT AFFICHER.
-	const card = page.locator('.card:has(.lan)').first();
-	await card.hover();
-	const gear = card.getByRole('button', { name: 'Options de la carte' });
+	// Ouvre la roue crantée existante (alignée à droite, entièrement dans l'écran) : section AFFICHER.
 	await gear.click();
 	const pop = page.locator('.gear-panel:popover-open');
 	await expect(pop).toBeVisible();
+	const popDeskBox = /** @type {{x:number,y:number,width:number,height:number}} */ (
+		await pop.boundingBox()
+	);
+	expect(popDeskBox.x).toBeGreaterThanOrEqual(0);
+	expect(popDeskBox.x + popDeskBox.width).toBeLessThanOrEqual(1460);
 	const showGroup = pop.getByRole('group', { name: 'AFFICHER' });
 	await expect(showGroup).toBeVisible();
 	await expect(showGroup.getByRole('checkbox', { name: /Câble/i })).toBeChecked();
@@ -353,6 +366,23 @@ test('réseau local : filtres dans la roue crantée, N MASQUÉS sans déplacemen
 	await offlineBtn.click();
 	await expect(bar.getByRole('button', { name: /3 MASQUÉS/i })).toBeVisible();
 
+	// Barre sur une seule ligne à 1460 px et 2560 px avec HORS LIGNE, 3 MASQUÉS, EXPORT et la roue.
+	for (const width of [1460, 2560]) {
+		await page.setViewportSize({ width, height: 900 });
+		const rects = await bar.locator('> *').evaluateAll((els) =>
+			els.map((el) => {
+				const r = el.getBoundingClientRect();
+				return { top: r.top, right: r.right };
+			})
+		);
+		expect(rects.length).toBe(3);
+		expect(
+			Math.max(...rects.map((r) => r.top)) - Math.min(...rects.map((r) => r.top))
+		).toBeLessThanOrEqual(4);
+		expect(Math.max(...rects.map((r) => r.right))).toBeLessThanOrEqual(width);
+	}
+	await page.setViewportSize({ width: 1460, height: 900 });
+
 	// Cliquer sur N MASQUÉS ouvre la roue sur la section AFFICHER et y place le focus.
 	await bar.getByRole('button', { name: /3 MASQUÉS/i }).click();
 	await expect(pop).toBeVisible();
@@ -377,9 +407,9 @@ test('réseau local : filtres dans la roue crantée, N MASQUÉS sans déplacemen
 test('réseau local : roue crantée dans POULS, à 390 px (tactile 44 px), visite extérieure et kiosque', async ({
 	browser
 }) => {
-	// 1. Onglet de la vue en étiquettes (POULS)
+	// 1. Onglet de la vue en étiquettes (POULS) : roue dans la barre, visible SANS survol, plus de tagAction.
 	const ctx = await browser.newContext({
-		viewport: { width: 1440, height: 900 },
+		viewport: { width: 1460, height: 900 },
 		reducedMotion: 'reduce'
 	});
 	const page = await ctx.newPage();
@@ -390,8 +420,12 @@ test('réseau local : roue crantée dans POULS, à 390 px (tactile 44 px), visit
 		.click();
 	await expect(page.locator('.lan .scene.ready')).toBeVisible();
 	const card = page.locator('.card:has(.lan)').first();
-	await card.hover();
-	await card.getByRole('button', { name: 'Options de la carte' }).click();
+	await expect(card.locator('.head .actions')).toHaveCount(0);
+	const poulsGear = page
+		.locator('.lan .filters')
+		.getByRole('button', { name: 'Options de la carte' });
+	await expect(poulsGear).toBeVisible();
+	await poulsGear.click();
 	const pop = page.locator('.gear-panel:popover-open');
 	await expect(pop).toBeVisible();
 	await pop.getByRole('checkbox', { name: /Wi-Fi/i }).uncheck();
@@ -402,20 +436,25 @@ test('réseau local : roue crantée dans POULS, à 390 px (tactile 44 px), visit
 	await pop.getByRole('button', { name: 'TOUT AFFICHER' }).click();
 	await page.keyboard.press('Escape');
 
-	// 2. Visite extérieure (?zone=outside) : filtres locaux utilisables, aucun réglage d'écriture ni IA.
+	// 2. Visite extérieure (?zone=outside) : filtres locaux utilisables, aucun réglage d'écriture modifiable ni IA.
 	await page.goto(`${base}/?desk=main&zone=outside`);
 	await expect(page.locator('.lan .scene.ready')).toBeVisible();
-	await card.hover();
-	await card.getByRole('button', { name: 'Options de la carte' }).click();
+	const outGear = page
+		.locator('.lan .filters')
+		.getByRole('button', { name: 'Options de la carte' });
+	await expect(outGear).toBeVisible();
+	await outGear.click();
 	await expect(pop).toBeVisible();
-	await expect(pop.locator('select')).toHaveCount(0);
+	for (const sel of await pop.locator('select').all()) {
+		await expect(sel).toBeDisabled();
+	}
 	await expect(pop.getByRole('button', { name: /ENVOYER À L’IA/i })).toHaveCount(0);
 	await pop.getByRole('checkbox', { name: /Téléphones/i }).uncheck();
 	await expect(page.locator('.lan .filters button', { hasText: /3 MASQUÉS/i })).toBeVisible();
 	await pop.getByRole('button', { name: 'TOUT AFFICHER' }).click();
 	await page.keyboard.press('Escape');
 
-	// 3. Mode kiosque (?kiosk=1) : même avec des filtres masquants dans localStorage, aucun appareil ne reste bloqué caché.
+	// 3. Mode kiosque (?kiosk=1) : pas de roue, et même avec des filtres masquants dans localStorage, aucun appareil caché.
 	await page.evaluate(() => {
 		localStorage.setItem(
 			'preemdesk.lan.filters',
@@ -424,10 +463,11 @@ test('réseau local : roue crantée dans POULS, à 390 px (tactile 44 px), visit
 	});
 	await page.goto(`${base}/?desk=main&kiosk=1`);
 	await expect(page.locator('.lan .scene.ready')).toBeVisible();
+	await expect(page.locator('.lan .filters .gear')).toBeHidden();
 	await expect(page.locator('.lan .arc-label[data-kind="phone"]').first()).toBeVisible();
 	await ctx.close();
 
-	// 4. Mobile 390 px (tactile, cibles >= 44 px, barre sur une ligne, popover dans l'écran)
+	// 4. Mobile 390 px (tactile, cibles >= 44 px, barre sur une ligne, roue visible sans survol, popover dans l'écran)
 	const mobCtx = await browser.newContext({
 		viewport: { width: 390, height: 844 },
 		hasTouch: true,
@@ -437,7 +477,7 @@ test('réseau local : roue crantée dans POULS, à 390 px (tactile 44 px), visit
 	await mob.goto(`${base}/?desk=main`);
 	await expect(mob.locator('.lan .scene.ready')).toBeVisible();
 	const mobCard = mob.locator('.card:has(.lan)').first();
-	const mobGear = mobCard.getByRole('button', { name: 'Options de la carte' });
+	const mobGear = mob.locator('.lan .filters').getByRole('button', { name: 'Options de la carte' });
 	await expect(mobGear).toBeVisible();
 	// Le premier appui active la carte (`touchCard`), le suivant ouvre la roue.
 	await mobCard.tap({ position: { x: 20, y: 20 } });
@@ -457,7 +497,7 @@ test('réseau local : roue crantée dans POULS, à 390 px (tactile 44 px), visit
 
 	await mobPop.getByRole('checkbox', { name: /Téléphones/i }).uncheck();
 	await mobPop.getByRole('button', { name: /FERMER/i }).click();
-	// Barre sur une seule ligne : HORS LIGNE, 3 MASQUÉS et EXPORT alignés verticalement.
+	// Barre sur une seule ligne : HORS LIGNE, 3 MASQUÉS, EXPORT et la roue alignés sans déborder ni couper.
 	const barRects = await mob.locator('.lan .filters > *').evaluateAll((els) =>
 		els.map((el) => {
 			const r = el.getBoundingClientRect();
