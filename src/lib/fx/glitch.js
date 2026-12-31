@@ -65,11 +65,14 @@ export function glitchSections(sections) {
 		el.classList.add('cw-glitching');
 		glitchTimers.set(
 			section,
-			setTimeout(() => {
-				el.classList.remove('cw-glitching');
-				el.style.animationDelay = '';
-				glitchTimers.delete(section);
-			}, delay + GLITCH_MS + 50)
+			setTimeout(
+				() => {
+					el.classList.remove('cw-glitching');
+					el.style.animationDelay = '';
+					glitchTimers.delete(section);
+				},
+				delay + GLITCH_MS + 50
+			)
 		);
 	});
 }
