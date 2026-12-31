@@ -4,7 +4,7 @@
 	import { version } from '../../package.json';
 	import { version as build } from '$app/env';
 	import { goto, invalidateAll } from '$app/navigation';
-	import { GLITCH_STEP_MS, glitchSection } from '#lib/fx/glitch.js';
+	import { glitchSections } from '#lib/fx/glitch.js';
 	import { playUi, setUiSound } from '#lib/fx/ui-sound.js';
 	import {
 		CARD_SOURCES,
@@ -1144,14 +1144,13 @@
 		await tick();
 		// Les cartes qui arrivent glitchent en léger décalé, comme un signal qui se recale.
 		// Une section déjà contenue dans une carte qui glitche ne glitche pas à son tour.
-		[...(desk?.querySelectorAll('section') ?? [])]
-			.filter((card) => {
-				const parent = card.parentElement?.closest('section');
-				return !parent || !desk?.contains(parent);
-			})
-			.forEach((card, i) => {
-				setTimeout(() => glitchSection(card), 40 + i * GLITCH_STEP_MS);
-			});
+		const incoming = [...(desk?.querySelectorAll('section') ?? [])].filter((card) => {
+			const parent = card.parentElement?.closest('section');
+			return !parent || !desk?.contains(parent);
+		});
+		// Les panneaux d'abord, le reste ensuite, ordre de la page conservé.
+		const panels = incoming.filter((card) => card.classList.contains('cw-panel'));
+		const rest = incoming.filter((card) => !card.classList.contains('cw-panel'));
 		const forward = order.indexOf(index) > order.indexOf(from);
 		const slide = track?.animate(
 			[
@@ -1160,6 +1159,7 @@
 			],
 			{ duration: SLIDE_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
 		);
+		glitchSections([...panels, ...rest]);
 		// L'adresse une fois le trajet lancé : SvelteKit y lit le défilement, donc la mise en page.
 		painted().then(() => syncDeskUrl(index));
 		// Un onglet en arrière-plan n'avance pas ses animations : le glissement ne reste jamais suspendu.
