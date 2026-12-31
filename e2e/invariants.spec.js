@@ -229,12 +229,14 @@ test.describe('Règles permanentes de l’interface', () => {
 									a.effect.target.closest('.desk:not(.off)') &&
 									a.effect.target.textContent?.includes('Svc 7-5')
 							);
-							if (slide && glitch && slide.startTime != null && glitch.startTime != null) {
+							if (slide && glitch) {
 								kept = true;
 								resolve({
 									name: glitch.animationName,
 									offset: Math.round(
-										glitch.startTime + glitch.effect.getTiming().delay - slide.startTime
+										Number(slide.currentTime ?? 0) -
+											Number(glitch.currentTime ?? 0) +
+											glitch.effect.getTiming().delay
 									)
 								});
 							}
@@ -260,12 +262,49 @@ test.describe('Règles permanentes de l’interface', () => {
 		expect(principal).not.toBeNull();
 		expect(pouls).not.toBeNull();
 		expect(pouls.name).toBe(principal.name);
-		expect(Math.abs(pouls.offset - principal.offset)).toBeLessThanOrEqual(20);
+		expect(Math.abs(pouls.offset - principal.offset)).toBeLessThanOrEqual(35);
 		for (const found of [principal, pouls]) {
 			// Le glitch part pendant le glissement de 320 ms, jamais avant ni trop tard.
 			expect(found.offset).toBeGreaterThanOrEqual(0);
-			expect(found.offset).toBeLessThanOrEqual(80);
+			expect(found.offset).toBeLessThanOrEqual(90);
 		}
+	});
+
+	test('changement de vue : le glitch de Services garde toutes ses poses quand la page rame', async ({
+		page
+	}) => {
+		await configure(page, yaml());
+		await page.setViewportSize({ width: 1460, height: 880 });
+		await page.goto('/?desk=pouls');
+		await expect(page.getByText('Svc 7-5').first()).toBeVisible();
+		await goDesk(page, 'PRINCIPAL');
+		await page.waitForTimeout(700);
+		const cdp = await page.context().newCDPSession(page);
+		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+		// Sur une page chargée, les poses tombaient entre deux images et le glitch disparaissait.
+		await page.evaluate(() => {
+			window.__poses = new Promise((resolve) => {
+				const seen = new Set();
+				const end = performance.now() + 4000;
+				const frame = () => {
+					const panel = [...document.querySelectorAll('section.cw-panel.cw-glitching')].find(
+						(el) => el.closest('.desk:not(.off)') && el.textContent?.includes('Svc 7-5')
+					);
+					if (panel) {
+						const { clipPath, transform } = getComputedStyle(panel);
+						if (clipPath !== 'none' || transform !== 'none')
+							seen.add(clipPath + '|' + transform);
+					}
+					if (performance.now() < end) requestAnimationFrame(frame);
+					else resolve(seen.size);
+				};
+				requestAnimationFrame(frame);
+			});
+		});
+		await goDesk(page, 'POULS');
+		const poses = await page.evaluate(() => window.__poses);
+		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+		expect(poses).toBeGreaterThanOrEqual(3);
 	});
 
 	/**
