@@ -9,7 +9,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   recalculée à chaque image (22 à 26 recalculs par bascule) : glissement GPU en miroir (`transform` et `opacity`, tiroir
   hors flux pendant l'ouverture et la fermeture, entrée dans le flux synchronisée par `flushSync` en fin d'ouverture)
   synchronisé avec le contenu en dessous (`.deck`, et `.dock` sur mobile), contenu à taille constante sans jamais
-  recouvrir les onglets ni créer de vide en bas d'écran, reprise propre sur bascules rapides et bascule immédiate sans
+  recouvrir les onglets, créer de vide en bas d'écran ni faire apparaître de barre de défilement (`overflow-y: clip` sur
+  `.scene` pendant le glissement en bureau), reprise propre sur bascules rapides et bascule immédiate sans
   animations / `prefers-reduced-motion`.
 - **Glitch de carte sans écran noir au changement de vue.** Sur les grandes cartes (`>= 260 px`, dont Services), `cw-glitch`
   passe sur des bandes fines (`cw-glitch-tall`, 15 % masqués au plus), et les petites cartes restent sous 50 % tout en

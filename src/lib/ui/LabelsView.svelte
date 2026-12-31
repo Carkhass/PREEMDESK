@@ -1781,7 +1781,12 @@
 		</div>
 	</aside>
 
-	<div class="scene" bind:this={sceneEl} aria-label={t('Scène')}>
+	<div
+		class="scene"
+		bind:this={sceneEl}
+		class:bio-sliding={bioOpening || bioClosing}
+		aria-label={t('Scène')}
+	>
 		<section
 			class="bio {worst}"
 			class:open={bioOpen}
@@ -3014,6 +3019,13 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;
+	}
+	/* En bureau, coupe uniquement le débordement vertical de .deck pendant le glissement FLIP
+	   (sans créer de zone défilable ni couper les lueurs horizontales ou popovers). */
+	@media (min-width: 1181px) {
+		.scene.bio-sliding {
+			overflow-y: clip;
+		}
 	}
 	/*
 	 * Le biomoniteur : une plaque, son liseré à la couleur de l'état. Replié : l'état, le pouls, trois signes ;

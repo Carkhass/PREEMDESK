@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { chromium, expect, test } from '@playwright/test';
 
 const PORT = Number(process.env.E2E_PORT || '4174');
 const LIVE = `http://127.0.0.1:${PORT + 1000}`;
@@ -492,6 +492,72 @@ test.describe('Règles permanentes de l’interface', () => {
 			expect(reverseIssues, 'fermer+rouvrir à 100 ms').toEqual([]);
 		});
 	}
+
+	test('tiroir du biomoniteur : aucune barre de défilement ni décalage horizontal (1460×880 et 2560×1440)', async ({
+		page: setupPage
+	}) => {
+		await configure(setupPage, yaml());
+		const browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+		try {
+			for (const [width, height] of [
+				[1460, 880],
+				[2560, 1440]
+			]) {
+				const page = await browser.newPage({ viewport: { width, height } });
+				try {
+					await page.goto(`${LIVE}/?desk=pouls&alerttest=1`, { waitUntil: 'networkidle' });
+					await expect(page.getByText('Svc 7-5').first()).toBeVisible();
+					const toggle = page.locator('.bio-toggle');
+					await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+					const baseWidth = await page.evaluate(() => document.documentElement.clientWidth);
+
+					/** @param {number} ms @param {() => Promise<unknown>} action */
+					const checkScroll = async (ms, action) => {
+						await page.evaluate(
+							({ duration, expectedW }) => {
+								const bad = [];
+								const start = performance.now();
+								window.__scrollBad = new Promise((done) => {
+									const step = () => {
+										const el = document.documentElement;
+										if (el.scrollHeight > el.clientHeight)
+											bad.push(
+												`t=${Math.round(performance.now() - start)}ms scrollHeight=${el.scrollHeight} > clientHeight=${el.clientHeight}`
+											);
+										if (el.clientWidth !== expectedW)
+											bad.push(
+												`t=${Math.round(performance.now() - start)}ms clientWidth=${el.clientWidth} ≠ ${expectedW}`
+											);
+										if (performance.now() - start < duration) requestAnimationFrame(step);
+										else done(bad);
+									};
+									requestAnimationFrame(step);
+								});
+							},
+							{ duration: ms, expectedW: baseWidth }
+						);
+						await action();
+						return page.evaluate(() => window.__scrollBad);
+					};
+
+					const closeBad = await checkScroll(420, () => toggle.click());
+					expect(closeBad, `${width}×${height} fermeture`).toEqual([]);
+					const openBad = await checkScroll(460, () => toggle.click());
+					expect(openBad, `${width}×${height} ouverture`).toEqual([]);
+					const reverseBad = await checkScroll(560, async () => {
+						await toggle.click();
+						await page.waitForTimeout(100);
+						await toggle.click();
+					});
+					expect(reverseBad, `${width}×${height} fermer+rouvrir à 100 ms`).toEqual([]);
+				} finally {
+					await page.close();
+				}
+			}
+		} finally {
+			await browser.close();
+		}
+	});
 });
 
 /** Large exprès (une CI lente, sans carte graphique) : ne signale qu'un vrai gel de la page. */

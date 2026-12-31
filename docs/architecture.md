@@ -415,7 +415,9 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   plus. Il reste dans le flux une fois ouvert (sans masquer les onglets) et s'ouvre ou se replie en miroir : hors flux
   (`position: absolute` via `.opening` / `.closing`) pendant tout le glissement FLIP en `transform` et `opacity`
   (`bioBodyEl` et les blocs dessous : `.deck`, plus `.dock` sous 961 px), avec entrée dans le flux synchronisée par
-  `flushSync` en fin d'ouverture (le bas de `.deck` ne remonte jamais au-dessus de sa place finale) et filtrage de
+  `flushSync` en fin d'ouverture (le bas de `.deck` ne remonte jamais au-dessus de sa place finale, et `.scene.bio-sliding`
+  pose `overflow-y: clip` au-dessus de 1180 px pendant l'animation seule pour que `.deck` décalé en `transform` ne crée
+  jamais de barre de défilement) et filtrage de
   `fallen` maintenu pendant `.closing` pour que le contenu garde exactement sa taille et sa disposition ; bascules
   rapides reprises depuis la position visuelle courante ; bascule immédiate sans animations ou `prefers-reduced-motion`.
   Au retour, 3 s ouvert et un sursaut. Tous les tracés dans un seul canvas (`Biotrace.svelte`, `frameLoop`, 30
