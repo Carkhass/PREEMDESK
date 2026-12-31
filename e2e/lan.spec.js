@@ -253,12 +253,21 @@ test("réseau local : les étiquettes d'arcs nomment chaque classe avec son nomb
 	});
 	expect(check).toEqual([]);
 
-	// Masquer la classe Téléphones retire son étiquette d'arc ; la réactiver la remet.
-	const phoneFilter = page.locator('.lan .filters button', { hasText: /TÉLÉPHONES/i }).first();
-	await phoneFilter.click();
+	// Masquer la classe Téléphones via la roue crantée retire son étiquette d'arc ; la réactiver la remet.
+	const card = page.locator('.card:has(.lan)').first();
+	await card.hover();
+	const gear = card.getByRole('button', { name: 'Options de la carte' });
+	await gear.click();
+	const pop = page.locator('.gear-panel:popover-open');
+	await expect(pop).toBeVisible();
+	const phoneBox = pop.getByRole('checkbox', { name: /Téléphones/i });
+	await phoneBox.uncheck();
+	await expect(pop).toBeVisible();
 	await expect(page.locator('.lan .arc-label[data-kind="phone"]')).toHaveCount(0);
-	await phoneFilter.click();
+	await phoneBox.check();
 	await expect(page.locator('.lan .arc-label[data-kind="phone"]').first()).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(pop).toHaveCount(0);
 
 	// Activer HORS LIGNE met à jour le compte des classes Wi-Fi.
 	const offlineFilter = page.locator('.lan .filters button', { hasText: /HORS LIGNE/i }).first();
@@ -268,4 +277,197 @@ test("réseau local : les étiquettes d'arcs nomment chaque classe avec son nomb
 		.toBe(true);
 	const afterOff = await labels.allTextContents();
 	expect(afterOff).not.toEqual(initial);
+});
+
+test('réseau local : filtres dans la roue crantée, N MASQUÉS sans déplacement, persistance et clavier', async ({
+	page
+}) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto(`${base}/?desk=main`);
+	await expect(page.locator('.lan .scene.ready')).toBeVisible();
+
+	// La barre ne garde que HORS LIGNE et EXPORT (ni CÂBLE, ni WI-FI, ni types, ni N MASQUÉS).
+	const bar = page.locator('.lan .filters');
+	await expect(bar.getByRole('button', { name: /HORS LIGNE/i })).toBeVisible();
+	await expect(bar.getByRole('button', { name: /EXPORT/i })).toBeVisible();
+	await expect(bar.getByRole('button', { name: /CÂBLE/i })).toHaveCount(0);
+	await expect(bar.getByRole('button', { name: /WI-FI/i })).toHaveCount(0);
+	await expect(bar.getByRole('button', { name: /TÉLÉPHONES/i })).toHaveCount(0);
+	await expect(bar.getByRole('button', { name: /MASQUÉ/i })).toHaveCount(0);
+
+	const exportBtn = bar.getByRole('button', { name: /EXPORT/i });
+	const stage = page.locator('.lan .stage');
+	const exportBefore = /** @type {{x:number,y:number,width:number,height:number}} */ (
+		await exportBtn.boundingBox()
+	);
+	const stageBefore = /** @type {{x:number,y:number,width:number,height:number}} */ (
+		await stage.boundingBox()
+	);
+
+	// Ouvre la roue crantée existante : section AFFICHER avec Connexion, Types et TOUT AFFICHER.
+	const card = page.locator('.card:has(.lan)').first();
+	await card.hover();
+	const gear = card.getByRole('button', { name: 'Options de la carte' });
+	await gear.click();
+	const pop = page.locator('.gear-panel:popover-open');
+	await expect(pop).toBeVisible();
+	const showGroup = pop.getByRole('group', { name: 'AFFICHER' });
+	await expect(showGroup).toBeVisible();
+	await expect(showGroup.getByRole('checkbox', { name: /Câble/i })).toBeChecked();
+	await expect(showGroup.getByRole('checkbox', { name: /Wi-Fi/i })).toBeChecked();
+	const resetBtn = showGroup.getByRole('button', { name: 'TOUT AFFICHER' });
+	await expect(resetBtn).toBeDisabled();
+
+	// Décocher Téléphones agit immédiatement sans refermer la roue et fait apparaître 3 MASQUÉS sans rien déplacer.
+	await showGroup.getByRole('checkbox', { name: /Téléphones/i }).uncheck();
+	await expect(pop).toBeVisible();
+	await expect(resetBtn).toBeEnabled();
+	await expect(page.locator('.lan .arc-label[data-kind="phone"]')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(pop).toHaveCount(0);
+
+	const hiddenBtn = bar.getByRole('button', { name: /3 MASQUÉS/i });
+	await expect(hiddenBtn).toBeVisible();
+	const exportAfter = /** @type {{x:number,y:number,width:number,height:number}} */ (
+		await exportBtn.boundingBox()
+	);
+	const stageAfter = /** @type {{x:number,y:number,width:number,height:number}} */ (
+		await stage.boundingBox()
+	);
+	expect(Math.abs(exportAfter.x - exportBefore.x)).toBeLessThanOrEqual(0.5);
+	expect(Math.abs(exportAfter.y - exportBefore.y)).toBeLessThanOrEqual(0.5);
+	expect(Math.abs(stageAfter.y - stageBefore.y)).toBeLessThanOrEqual(0.5);
+	expect(Math.abs(stageAfter.height - stageBefore.height)).toBeLessThanOrEqual(0.5);
+
+	// Rechargement : les choix survivent dans localStorage (preemdesk.lan.filters).
+	await page.reload();
+	await expect(page.locator('.lan .scene.ready')).toBeVisible();
+	await expect(bar.getByRole('button', { name: /3 MASQUÉS/i })).toBeVisible();
+	await expect(page.locator('.lan .arc-label[data-kind="phone"]')).toHaveCount(0);
+
+	// Activer HORS LIGNE inclut les hors ligne masqués dans le compte (3 en ligne + 7 hors ligne = 10).
+	const offlineBtn = bar.getByRole('button', { name: /HORS LIGNE/i });
+	await offlineBtn.click();
+	await expect(bar.getByRole('button', { name: /10 MASQUÉS/i })).toBeVisible();
+	await offlineBtn.click();
+	await expect(bar.getByRole('button', { name: /3 MASQUÉS/i })).toBeVisible();
+
+	// Cliquer sur N MASQUÉS ouvre la roue sur la section AFFICHER et y place le focus.
+	await bar.getByRole('button', { name: /3 MASQUÉS/i }).click();
+	await expect(pop).toBeVisible();
+	await expect
+		.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('.lan-show'))))
+		.toBe(true);
+
+	// Clavier : Espace sur Câble masque puis rétablit le câble ; TOUT AFFICHER rétablit tout ; Échap rend le focus à la roue.
+	await page.keyboard.press('Space');
+	await expect(pop.getByRole('checkbox', { name: /Câble/i })).not.toBeChecked();
+	await page.keyboard.press('Space');
+	await expect(pop.getByRole('checkbox', { name: /Câble/i })).toBeChecked();
+
+	await pop.getByRole('button', { name: 'TOUT AFFICHER' }).click();
+	await expect(pop).toBeVisible();
+	await expect(bar.getByRole('button', { name: /MASQUÉ/i })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(pop).toHaveCount(0);
+	await expect(gear).toBeFocused();
+});
+
+test('réseau local : roue crantée dans POULS, à 390 px (tactile 44 px), visite extérieure et kiosque', async ({
+	browser
+}) => {
+	// 1. Onglet de la vue en étiquettes (POULS)
+	const ctx = await browser.newContext({
+		viewport: { width: 1440, height: 900 },
+		reducedMotion: 'reduce'
+	});
+	const page = await ctx.newPage();
+	await page.goto(`${base}/?desk=pouls`);
+	await page
+		.getByRole('navigation', { name: 'Vues' })
+		.getByRole('button', { name: 'RÉSEAU LOCAL' })
+		.click();
+	await expect(page.locator('.lan .scene.ready')).toBeVisible();
+	const card = page.locator('.card:has(.lan)').first();
+	await card.hover();
+	await card.getByRole('button', { name: 'Options de la carte' }).click();
+	const pop = page.locator('.gear-panel:popover-open');
+	await expect(pop).toBeVisible();
+	await pop.getByRole('checkbox', { name: /Wi-Fi/i }).uncheck();
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.lan .filters button', { hasText: /MASQUÉS?/i })).toBeVisible();
+	await page.locator('.lan .filters button', { hasText: /MASQUÉS?/i }).click();
+	await expect(pop).toBeVisible();
+	await pop.getByRole('button', { name: 'TOUT AFFICHER' }).click();
+	await page.keyboard.press('Escape');
+
+	// 2. Visite extérieure (?zone=outside) : filtres locaux utilisables, aucun réglage d'écriture ni IA.
+	await page.goto(`${base}/?desk=main&zone=outside`);
+	await expect(page.locator('.lan .scene.ready')).toBeVisible();
+	await card.hover();
+	await card.getByRole('button', { name: 'Options de la carte' }).click();
+	await expect(pop).toBeVisible();
+	await expect(pop.locator('select')).toHaveCount(0);
+	await expect(pop.getByRole('button', { name: /ENVOYER À L’IA/i })).toHaveCount(0);
+	await pop.getByRole('checkbox', { name: /Téléphones/i }).uncheck();
+	await expect(page.locator('.lan .filters button', { hasText: /3 MASQUÉS/i })).toBeVisible();
+	await pop.getByRole('button', { name: 'TOUT AFFICHER' }).click();
+	await page.keyboard.press('Escape');
+
+	// 3. Mode kiosque (?kiosk=1) : même avec des filtres masquants dans localStorage, aucun appareil ne reste bloqué caché.
+	await page.evaluate(() => {
+		localStorage.setItem(
+			'preemdesk.lan.filters',
+			JSON.stringify({ wifi: true, wired: true, offline: false, off: { phone: true } })
+		);
+	});
+	await page.goto(`${base}/?desk=main&kiosk=1`);
+	await expect(page.locator('.lan .scene.ready')).toBeVisible();
+	await expect(page.locator('.lan .arc-label[data-kind="phone"]').first()).toBeVisible();
+	await ctx.close();
+
+	// 4. Mobile 390 px (tactile, cibles >= 44 px, barre sur une ligne, popover dans l'écran)
+	const mobCtx = await browser.newContext({
+		viewport: { width: 390, height: 844 },
+		hasTouch: true,
+		reducedMotion: 'reduce'
+	});
+	const mob = await mobCtx.newPage();
+	await mob.goto(`${base}/?desk=main`);
+	await expect(mob.locator('.lan .scene.ready')).toBeVisible();
+	const mobCard = mob.locator('.card:has(.lan)').first();
+	const mobGear = mobCard.getByRole('button', { name: 'Options de la carte' });
+	await expect(mobGear).toBeVisible();
+	// Le premier appui active la carte (`touchCard`), le suivant ouvre la roue.
+	await mobCard.tap({ position: { x: 20, y: 20 } });
+	await mobGear.tap();
+	const mobPop = mob.locator('.gear-panel:popover-open');
+	await expect(mobPop).toBeVisible();
+	const popBox = /** @type {{x:number,y:number,width:number,height:number}} */ (
+		await mobPop.boundingBox()
+	);
+	expect(popBox.x).toBeGreaterThanOrEqual(0);
+	expect(popBox.x + popBox.width).toBeLessThanOrEqual(391);
+	const optHeights = await mobPop
+		.locator('.lan-opt')
+		.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+	expect(optHeights.length).toBeGreaterThanOrEqual(4);
+	for (const h of optHeights) expect(h).toBeGreaterThanOrEqual(43.5);
+
+	await mobPop.getByRole('checkbox', { name: /Téléphones/i }).uncheck();
+	await mobPop.getByRole('button', { name: /FERMER/i }).click();
+	// Barre sur une seule ligne : HORS LIGNE, 3 MASQUÉS et EXPORT alignés verticalement.
+	const barRects = await mob.locator('.lan .filters > *').evaluateAll((els) =>
+		els.map((el) => {
+			const r = el.getBoundingClientRect();
+			return { top: r.top, bottom: r.bottom, right: r.right };
+		})
+	);
+	expect(barRects.length).toBe(3);
+	expect(
+		Math.max(...barRects.map((r) => r.top)) - Math.min(...barRects.map((r) => r.top))
+	).toBeLessThanOrEqual(6);
+	expect(Math.max(...barRects.map((r) => r.right))).toBeLessThanOrEqual(390);
+	await mobCtx.close();
 });

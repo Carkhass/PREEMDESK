@@ -445,13 +445,16 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   la carte Box. Sans UniFi, qui ne donne que des comptes.
 - **Réseau local.** La carte RÉSEAU LOCAL dessine chaque appareil là où il se branche : un fil par port de la box ou
   d'un switch SNMP, sa couleur disant la vitesse, et une étoile par borne Wi-Fi, où un point s'éloigne du centre quand
-  son signal faiblit. Les bascules du haut masquent le câble, le Wi-Fi, le hors ligne (caché d'abord) ou une classe ;
-  ce choix reste dans le navigateur. Un clic ouvre la fiche : état, port ou borne, signal, débit. Une classe trop
+  son signal faiblit. La barre ne garde que HORS LIGNE et EXPORT ; la roue crantée de la carte (section AFFICHER) coche
+  la connexion (Câble, Wi-Fi) et les types d'appareils à montrer, avec TOUT AFFICHER — choix enregistrés dans ce
+  navigateur, jamais dans le YAML, et appliqués aussi à l'export. Dès qu'au moins un appareil est masqué par ces cases,
+  un bouton « N MASQUÉS » apparaît dans la barre pour rouvrir directement cette section (en mode kiosque, ces masquages
+  sont ignorés). Un clic ouvre la fiche : état, port ou borne, signal, débit. Une classe trop
   nombreuse pour la place se replie en un point chiffré, que DÉPLIER ouvre. Plusieurs appareils derrière un même port
   (un switch non géré) se rangent sous un plot chiffré, qui garde le débit du port : déplié quand la place le permet, un clic
   le replie ou le déplie. Le bouton HORS LIGNE ajoute à gauche la liste des appareils hors ligne, chacun ouvrant sa fiche.
   Un clic sur une borne Wi-Fi l'agrandit, pour mieux en voir les appareils ; un clic dans le vide (ou Échap) désélectionne. Les comptes des
-  bascules sont ceux des appareils en ligne, sauf quand le hors ligne est affiché.
+  filtres sont ceux des appareils en ligne, sauf quand le hors ligne est affiché.
 - **Réseau :** le tunnel Cloudflare, le certificat et les filtres DNS d'un coup d'œil ; AdGuard, Pi-hole et
   Technitium s'additionnent dans les mêmes chiffres.
 - **Certificats & Domaines :** sans rien à configurer, chaque hôte en https que Preemdesk connaît (tuiles, sources, sites de

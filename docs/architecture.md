@@ -634,7 +634,11 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   l'export anonyme compris) : placée hors du disque de l'étoile en évitant points, liens, fils, repères dBm, répéteurs,
   autres étoiles et bords de scène, à taille ajustée selon `viewScale` pour rester ≥ 11 px à l'écran, raccourcie puis
   omise plutôt que de chevaucher ; `KIND_COLORS` (`tv` en `#3d7eff`, `home` en `#809126`) garde un écart CIEDE2000 ≥ 19
-  en vision normale et un contraste ≥ 4,5:1 sur le fond sombre. Restent : corriger la classe d'un appareil depuis
+  en vision normale et un contraste ≥ 4,5:1 sur le fond sombre. Les filtres Connexion (Câble, Wi-Fi) et Types
+  d'appareils vivent dans la roue crantée de la carte (`CardGear`, section AFFICHER + TOUT AFFICHER, stockés sous
+  `preemdesk.lan.filters` côté navigateur et ignorés en mode kiosque) ; la barre ne garde que HORS LIGNE, un bouton
+  « N MASQUÉS » (`countHiddenLanDevices`, `src/lib/widgets/lan/filters.js`) dès qu'un appareil est masqué et EXPORT.
+  Restent : corriger la classe d'un appareil depuis
   la fiche (`devices:` par MAC, le serveur gardant la table identifiant → MAC), Omada et UniFi `stat/sta`.
 - **Titre des cartes** — `data-card-title` sur la page, le reste en CSS dans `Panel.svelte`. La carte déborde de `--over`
   (.35rem) sur la gouttière, en haut et en bas, et rend ce débord en marge intérieure : le titre et l'heure sortent du trait

@@ -4,11 +4,19 @@
 	import { maskLan } from '#lib/export/mask.js';
 	import { saveExport } from '#lib/export/svg-export.js';
 	import { adminMode } from '#lib/ui/admin-mode.svelte.js';
+	import CardGear from '#lib/ui/CardGear.svelte';
 	import ExportMenu from '#lib/ui/ExportMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
 	import WakeButton from '#lib/ui/WakeButton.svelte';
 	import { loadWake, wakeState } from '#lib/ui/wake.svelte.js';
 	import { buildLanExportSvg } from './export.js';
+	import {
+		LAN_FILTERS_STORAGE_KEY,
+		countHiddenLanDevices,
+		defaultLanFilters,
+		hasHiddenLanFilter,
+		parseLanFilters
+	} from './filters.js';
 	import {
 		DEVICE_KINDS,
 		KIND_COLORS,
@@ -26,23 +34,24 @@
 	 */
 	let { data, status } = $props();
 
-	let filters = $state({
-		wifi: true,
-		wired: true,
-		offline: false,
-		/** @type {Record<string, boolean>} */ off: {},
-		/** @type {Record<string, boolean>} */ open: {}
-	});
+	let filters = $state(defaultLanFilters());
+	/** @type {{ open: (focusSelector?: string) => void } | undefined} */
+	let gear = $state();
 	// Les filtres restent d'une visite à l'autre, dans ce navigateur ; les classes dépliées, le temps de la page.
-	const STORAGE_KEY = 'preemdesk.lan.filters';
+	// En mode kiosque (`?kiosk=1`), la roue crantée est retirée : on ignore les masquages enregistrés pour ne jamais
+	// laisser un écran dédié avec des appareils cachés impossibles à rétablir.
+	const isKiosk =
+		typeof location !== 'undefined' && new URLSearchParams(location.search).get('kiosk') === '1';
 	$effect(() => {
+		if (isKiosk) return;
 		try {
-			const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+			const saved = JSON.parse(localStorage.getItem(LAN_FILTERS_STORAGE_KEY) ?? 'null');
 			if (saved && typeof saved === 'object') {
-				filters.wifi = saved.wifi !== false;
-				filters.wired = saved.wired !== false;
-				filters.offline = saved.offline === true;
-				filters.off = saved.off && typeof saved.off === 'object' ? saved.off : {};
+				const parsed = parseLanFilters(saved);
+				filters.wifi = parsed.wifi;
+				filters.wired = parsed.wired;
+				filters.offline = parsed.offline;
+				filters.off = parsed.off;
 			}
 		} catch {
 			// Stockage indisponible ou illisible : les filtres par défaut.
@@ -51,12 +60,16 @@
 	/** @param {Partial<typeof filters>} patch */
 	function toggle(patch) {
 		Object.assign(filters, patch);
+		if (isKiosk) return;
 		try {
 			const { wifi, wired, offline, off } = filters;
-			localStorage.setItem(STORAGE_KEY, JSON.stringify({ wifi, wired, offline, off }));
+			localStorage.setItem(LAN_FILTERS_STORAGE_KEY, JSON.stringify({ wifi, wired, offline, off }));
 		} catch {
 			// Le choix durera le temps de la page.
 		}
+	}
+	function showAll() {
+		toggle({ wifi: true, wired: true, off: {} });
 	}
 	/** @type {string | null} */
 	let picked = $state(null);
@@ -198,6 +211,8 @@
 	const kinds = $derived(
 		DEVICE_KINDS.filter((kind) => devices.some((device) => device.kind === kind))
 	);
+	const hiddenCount = $derived(countHiddenLanDevices(devices, filters));
+	const anyHidden = $derived(hasHiddenLanFilter(filters));
 
 	/** @param {any} d */
 	const nameOf = (d) => d.name || KIND_NAMES[d.kind]?.() || '';
@@ -295,7 +310,70 @@
 		star.kind === 'box' ? t('Borne de la box') : t('Répéteur {n}', { n: star.id.slice(1) });
 </script>
 
-<Panel tag={t('RÉSEAU//LAN')} source={data?.source} {status} hasData={!!data}>
+{#snippet gearAction()}
+	<CardGear
+		bind:this={gear}
+		title={t('Réseau local')}
+		note={t('Filtres enregistrés dans ce navigateur, jamais dans le YAML.')}
+	>
+		<fieldset class="field wide lan-show">
+			<legend class="sr-only">{t('AFFICHER')}</legend>
+			<div class="lan-show-head">
+				<span class="lan-show-title font-mono" aria-hidden="true">{t('AFFICHER')}</span>
+				<button
+					type="button"
+					class="cw-card-action lan-reset font-mono"
+					disabled={!anyHidden}
+					onclick={showAll}>{t('TOUT AFFICHER')}</button
+				>
+			</div>
+			<div class="lan-sub font-mono">{t('Connexion')}</div>
+			<label class="toggle wide lan-opt">
+				<input
+					type="checkbox"
+					checked={filters.wired}
+					onchange={() => toggle({ wired: !filters.wired })}
+				/>
+				<i class="kdot lan-wired" aria-hidden="true"></i>
+				<span class="lan-lbl">{t('Câble')}</span>
+				<span class="lan-cnt font-mono">{count((d) => d.link !== 'wifi')}</span>
+			</label>
+			<label class="toggle wide lan-opt">
+				<input
+					type="checkbox"
+					checked={filters.wifi}
+					onchange={() => toggle({ wifi: !filters.wifi })}
+				/>
+				<i class="kdot lan-wifi" aria-hidden="true"></i>
+				<span class="lan-lbl">{t('Wi-Fi')}</span>
+				<span class="lan-cnt font-mono">{count((d) => d.link === 'wifi')}</span>
+			</label>
+			{#if kinds.length}
+				<div class="lan-sub font-mono">{t('Types d’appareils')}</div>
+				{#each kinds as kind (kind)}
+					<label class="toggle wide lan-opt">
+						<input
+							type="checkbox"
+							checked={!filters.off[kind]}
+							onchange={() => toggle({ off: { ...filters.off, [kind]: !filters.off[kind] } })}
+						/>
+						<i class="kdot" style:background={KIND_COLORS[kind]} aria-hidden="true"></i>
+						<span class="lan-lbl">{KIND_NAMES[kind]()}</span>
+						<span class="lan-cnt font-mono">{count((d) => d.kind === kind)}</span>
+					</label>
+				{/each}
+			{/if}
+		</fieldset>
+	</CardGear>
+{/snippet}
+
+<Panel
+	tag={t('RÉSEAU//LAN')}
+	source={data?.source}
+	{status}
+	hasData={!!data}
+	tagAction={data ? gearAction : undefined}
+>
 	{#snippet aside()}
 		{#if data}
 			<span class="font-mono text-[.7rem] text-label">
@@ -311,24 +389,6 @@
 					<button
 						type="button"
 						class="cw-chain-item toggle"
-						aria-pressed={filters.wired}
-						onclick={() => toggle({ wired: !filters.wired })}
-						>{t('CÂBLE')}<i class="sep" aria-hidden="true">·</i><b
-							>{count((d) => d.link !== 'wifi')}</b
-						></button
-					>
-					<button
-						type="button"
-						class="cw-chain-item toggle"
-						aria-pressed={filters.wifi}
-						onclick={() => toggle({ wifi: !filters.wifi })}
-						>{t('WI-FI')}<i class="sep" aria-hidden="true">·</i><b
-							>{count((d) => d.link === 'wifi')}</b
-						></button
-					>
-					<button
-						type="button"
-						class="cw-chain-item toggle"
 						aria-pressed={filters.offline}
 						onclick={() => toggle({ offline: !filters.offline })}
 						>{t('HORS LIGNE')}<i class="sep" aria-hidden="true">·</i><b
@@ -336,20 +396,15 @@
 						></button
 					>
 				</div>
-				<div class="cw-chain">
-					{#each kinds as kind (kind)}
-						<button
-							type="button"
-							class="cw-chain-item toggle"
-							aria-pressed={!filters.off[kind]}
-							onclick={() => toggle({ off: { ...filters.off, [kind]: !filters.off[kind] } })}
-							><i class="kdot" style:background={KIND_COLORS[kind]} aria-hidden="true"
-							></i>{KIND_NAMES[kind]().toUpperCase()}<i class="sep" aria-hidden="true">·</i><b
-								>{count((d) => d.kind === kind)}</b
-							></button
-						>
-					{/each}
-				</div>
+				{#if hiddenCount > 0}
+					<button
+						type="button"
+						class="cw-card-action lan-hidden font-mono"
+						title={t('Ouvrir les filtres d’affichage dans la roue crantée')}
+						onclick={() => gear?.open('.lan-show input[type="checkbox"]')}
+						>{t({ one: '{n} MASQUÉ', other: '{n} MASQUÉS' }, { n: hiddenCount })}</button
+					>
+				{/if}
 				<div class="lan-export">
 					<ExportMenu onexport={handleExport} />
 				</div>
@@ -1149,8 +1204,21 @@
 	}
 	.filters {
 		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4rem 1rem;
+		flex-wrap: nowrap;
+		align-items: center;
+		gap: 0.4rem 0.6rem;
+		min-width: 0;
+	}
+	@container lan (max-width: 420px) {
+		.filters {
+			gap: 0.25rem 0.35rem;
+		}
+		.filters .toggle,
+		.filters .lan-hidden,
+		.filters :global(.export-btn) {
+			padding-inline: 0.55rem;
+			letter-spacing: 0.04em;
+		}
 	}
 	/* Filtre à bascules (design-system) : la forme de la chaîne, allumé d'un trait d'accent, sans aplat. */
 	.toggle[aria-pressed='true'] {
@@ -1170,12 +1238,82 @@
 		opacity: 0.6;
 	}
 	.kdot {
+		flex: none;
 		width: 0.5rem;
 		height: 0.5rem;
 		border-radius: 50%;
 	}
-	.toggle[aria-pressed='false'] .kdot {
+	.lan-hidden {
+		flex: none;
+		font-size: var(--text-micro);
+		letter-spacing: 0.08em;
+		color: var(--acc);
+		box-shadow: inset 0 -2px 0 var(--acc);
+		white-space: nowrap;
+	}
+	.lan-show {
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+	}
+	.lan-show-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		margin-bottom: 0.25rem;
+	}
+	.lan-show-title {
+		color: var(--color-bright);
+		font-size: 0.72rem;
+		font-weight: 700;
+		letter-spacing: 0.14em;
+	}
+	.lan-reset {
+		min-height: var(--control);
+		padding: 0 0.5rem;
+		font-size: 0.68rem;
+		letter-spacing: 0.08em;
+	}
+	@media (pointer: fine) {
+		.lan-reset {
+			min-height: 1.75rem;
+		}
+	}
+	.lan-reset:disabled {
 		opacity: 0.35;
+		cursor: default;
+	}
+	.lan-sub {
+		margin-top: 0.35rem;
+		color: var(--color-label);
+		font-size: 0.68rem;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+	}
+	.lan-opt {
+		justify-content: flex-start;
+		padding: 0 0.15rem;
+	}
+	.lan-opt .lan-lbl {
+		flex: 1;
+		min-width: 0;
+	}
+	.lan-opt .lan-cnt {
+		color: var(--color-label);
+		font-size: 0.74rem;
+	}
+	.lan-opt input:not(:checked) ~ .kdot {
+		opacity: 0.35;
+	}
+	.lan-opt input:not(:checked) ~ .lan-lbl {
+		color: var(--color-label);
+	}
+	.lan-wired {
+		background: var(--color-green);
+	}
+	.lan-wifi {
+		background: var(--sec);
 	}
 	.body {
 		position: relative;
@@ -1210,6 +1348,7 @@
 		gap: 0.2rem;
 	}
 	.lan-export {
+		flex: none;
 		margin-left: auto;
 	}
 	.st-btn {

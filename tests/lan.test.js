@@ -898,3 +898,48 @@ test('couleurs KIND_COLORS : écarts CIEDE2000 (normal, deutéranope, protanope)
 		}
 	}
 });
+
+test('filtres LAN : comptage des appareils masqués, normalisation et réinitialisation', async () => {
+	const { countHiddenLanDevices, defaultLanFilters, hasHiddenLanFilter, parseLanFilters } =
+		await import('#lib/widgets/lan/filters.js');
+
+	const devices = [
+		{ id: '1', online: true, link: 'wired', kind: 'server' },
+		{ id: '2', online: true, link: 'wifi', kind: 'phone' },
+		{ id: '3', online: true, link: 'wifi', kind: 'phone' },
+		{ id: '4', online: false, link: 'wifi', kind: 'phone' },
+		{ id: '5', online: false, link: 'wired', kind: 'computer' }
+	];
+
+	const def = defaultLanFilters();
+	assert.equal(countHiddenLanDevices(devices, def), 0);
+	assert.equal(hasHiddenLanFilter(def), false);
+
+	// Masquer Téléphones : 2 en ligne (le hors ligne ne compte pas tant que HORS LIGNE est coupé)
+	const noPhone = { ...def, off: { phone: true } };
+	assert.equal(countHiddenLanDevices(devices, noPhone), 2);
+	assert.equal(hasHiddenLanFilter(noPhone), true);
+
+	// Avec HORS LIGNE actif, le téléphone hors ligne s'ajoute au compte
+	assert.equal(countHiddenLanDevices(devices, { ...noPhone, offline: true }), 3);
+
+	// Masquer Wi-Fi + Téléphones ne compte pas deux fois les téléphones Wi-Fi
+	assert.equal(countHiddenLanDevices(devices, { ...noPhone, wifi: false }), 2);
+	assert.equal(countHiddenLanDevices(devices, { ...noPhone, wifi: false, offline: true }), 3);
+
+	// Masquer Câble : 1 en ligne, 2 avec hors ligne
+	assert.equal(countHiddenLanDevices(devices, { ...def, wired: false }), 1);
+	assert.equal(countHiddenLanDevices(devices, { ...def, wired: false, offline: true }), 2);
+
+	// Compatibilité avec le format localStorage existant
+	assert.deepEqual(
+		parseLanFilters({ wifi: false, wired: true, offline: true, off: { phone: true, tv: false } }),
+		{ wifi: false, wired: true, offline: true, off: { phone: true } }
+	);
+	assert.deepEqual(parseLanFilters(null), {
+		wifi: true,
+		wired: true,
+		offline: false,
+		off: {}
+	});
+});

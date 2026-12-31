@@ -246,12 +246,14 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   source name (`pve-garage/205`).
 - **Local network.** The LOCAL NETWORK card draws each device where it plugs in: one wire per port of the box or of an
   SNMP switch, coloured by speed, and one star per Wi-Fi access point, where a dot drifts away from the centre as its
-  signal weakens. The toggles at the top hide wired, Wi-Fi, offline (hidden at first) or a class; the choice stays in
-  the browser. A click opens the details: state, port or access point, signal, throughput. A class too crowded for the
+  signal weakens. The top bar keeps only OFFLINE and EXPORT; the card's gear menu (DISPLAY section) holds checkboxes for
+  Connection (Wired, Wi-Fi) and Device types, plus SHOW ALL—saved in this browser only, never in YAML, and applied to
+  exports as well. Whenever any device is hidden by these checkboxes, an "N HIDDEN" button appears in the bar to reopen
+  the gear directly on that section (ignored in kiosk mode). A click opens the details: state, port or access point, signal, throughput. A class too crowded for the
   space folds into a numbered dot that UNFOLD opens. Several devices behind one port (an unmanaged switch) share a
   numbered pad, which keeps the port's throughput: unfolded when there is room, a click folds
   or unfolds it. The OFFLINE toggle adds a list of offline devices on the left, each opening its details.
-  A click on a Wi-Fi access point enlarges it to show its devices better; a click on empty space (or Escape) deselects. Toggle counts are online devices, unless offline
+  A click on a Wi-Fi access point enlarges it to show its devices better; a click on empty space (or Escape) deselects. Filter counts are online devices, unless offline
   ones are shown.
 - **Naming LAN devices (`devices:`).** Declare friendly names and optional categories (`phone`, `computer`, `server`,
   `media`, `console`, `home`, `network`, `other`) by MAC address under `devices:` in YAML; they apply across the Router

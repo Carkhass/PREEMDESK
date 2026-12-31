@@ -14,6 +14,7 @@
 	 *   hidden?: Set<string>,
 	 *   onhide?: (hide: string[]) => Promise<string>,
 	 *   problem?: string,
+	 *   note?: string,
 	 *   align?: 'start' | 'end',
 	 *   children?: import('svelte').Snippet
 	 * }}
@@ -24,6 +25,7 @@
 		hidden = new Set(),
 		onhide,
 		problem = '',
+		note = '',
 		align = 'start',
 		children
 	} = $props();
@@ -52,6 +54,21 @@
 	/** Sous la roue, sans sortir de l'écran : le menu vit hors du découpage de la carte. */
 	function place() {
 		if (gear && menu) placeMenu(gear, menu, 6, align);
+	}
+
+	/**
+	 * Ouvre la roue depuis un raccourci de la carte (ex. « N masqués »).
+	 * @param {string} [focusSelector]
+	 */
+	export function open(focusSelector) {
+		if (!menu) return;
+		if (!menu.matches(':popover-open')) menu.showPopover();
+		if (focusSelector) {
+			queueMicrotask(() => {
+				const target = /** @type {HTMLElement | null} */ (menu?.querySelector(focusSelector));
+				target?.focus();
+			});
+		}
 	}
 
 	/** @param {string} value Vide : le rythme de son type. */
@@ -157,13 +174,13 @@
 			<h3 class="group-title font-mono">{title}</h3>
 			<div class="group-body">
 				{@render children?.()}
-				{#if rhythm}
+				{#if rhythm?.set}
 					<label class="field wide row pace">
 						<span>{t('Rythme')}</span>
 						<select
 							class="font-mono"
 							value={rhythm.own ?? ''}
-							disabled={!rhythm.set || busy}
+							disabled={busy}
 							onchange={(e) => pace(e.currentTarget.value)}
 						>
 							<option value=""
@@ -203,7 +220,7 @@
 			</div>
 		</div>
 		<p class="foot m-0 font-mono text-micro leading-snug text-label" role="status">
-			{problem || failure || t('Enregistré immédiatement dans le YAML pour cette carte.')}
+			{problem || failure || note || t('Enregistré immédiatement dans le YAML pour cette carte.')}
 		</p>
 	</div>
 </div>

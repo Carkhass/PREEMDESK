@@ -2767,6 +2767,16 @@ export const UI_EN = {
 	'Appareils hors ligne': 'Offline devices',
 	'{online} EN LIGNE · {known} CONNUS': '{online} ONLINE · {known} KNOWN',
 	'Filtrer les appareils': 'Filter devices',
+	'Filtres enregistrés dans ce navigateur, jamais dans le YAML.':
+		'Filters saved in this browser, never in YAML.',
+	'TOUT AFFICHER': 'SHOW ALL',
+	Connexion: 'Connection',
+	Câble: 'Wired',
+	'Wi-Fi': 'Wi-Fi',
+	'Types d’appareils': 'Device types',
+	'Ouvrir les filtres d’affichage dans la roue crantée': 'Open display filters in the card gear',
+	'{n} MASQUÉ': '{n} HIDDEN',
+	'{n} MASQUÉS': '{n} HIDDEN',
 	CÂBLE: 'WIRED',
 	'WI-FI': 'WI-FI',
 	'Réseau local : à gauche le câble, de la box aux switchs et à chaque appareil ; à droite une constellation par borne Wi-Fi':
