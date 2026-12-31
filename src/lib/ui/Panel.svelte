@@ -4,6 +4,7 @@
 	import { BARE_PANEL, CARD_SOURCE } from './panel-context.js';
 	import SourceMenu from './SourceMenu.svelte';
 	import { rootRem } from '#lib/fx/rem.js';
+	import { TALL_GLITCH_PX } from '#lib/fx/glitch.js';
 	import { rhythmLabel } from '#lib/widgets/refresh.js';
 
 	/**
@@ -165,6 +166,7 @@
 	style:--actions-w="{actionsWidth}px"
 	style:--state-w="{stateWidth}px"
 	class:glitch
+	class:glitch-tall={height >= TALL_GLITCH_PX}
 	class:too-long={tooLong}
 	class:has-tab={!bare && !!tag && !tooLong}
 	class:online
@@ -882,5 +884,8 @@
 	}
 	.glitch {
 		animation: cw-glitch 0.42s steps(1) 1;
+	}
+	.glitch.glitch-tall {
+		animation-name: cw-glitch-tall;
 	}
 </style>

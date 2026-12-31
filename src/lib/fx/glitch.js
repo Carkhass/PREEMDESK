@@ -1,4 +1,6 @@
 const GLITCH_MS = 210;
+/** Au-delà de cette hauteur, le glitch découpe des bandes fines pour ne jamais noircir la carte. */
+export const TALL_GLITCH_PX = 260;
 /** L'écart entre deux cadres qui glitchent l'un après l'autre : un signal qui se recale. */
 export const GLITCH_STEP_MS = 35;
 
@@ -12,6 +14,10 @@ export function glitchSection(section) {
 		// Relit la mise en page : deux appuis rapprochés relancent bien l'animation.
 		void (/** @type {HTMLElement} */ (section).offsetWidth);
 	}
+	section.classList.toggle(
+		'cw-glitch-tall',
+		/** @type {HTMLElement} */ (section).clientHeight >= TALL_GLITCH_PX
+	);
 	section.classList.add('cw-glitching');
 	setTimeout(() => section.classList.remove('cw-glitching'), GLITCH_MS);
 }

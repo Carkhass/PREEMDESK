@@ -165,9 +165,7 @@ test.describe('Règles permanentes de l’interface', () => {
 		});
 	});
 
-	// Découverte : au changement de desk, `goToDesk` (+page.svelte) lance `glitchSection` sur chaque `section`, et les
-	// `clip-path: inset()` de `cw-glitch` (layout.css) masquent jusqu'à 75 % de la grande carte Services de POULS.
-	test.fixme('changement de vue : aucune carte visible ne passe au noir', async ({ page }) => {
+	test('changement de vue : aucune carte visible ne passe au noir', async ({ page }) => {
 		await configure(page, yaml());
 		await page.setViewportSize({ width: 1460, height: 880 });
 		await page.goto('/?desk=pouls');

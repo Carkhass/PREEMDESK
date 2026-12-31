@@ -875,9 +875,14 @@
 	}
 }
 
-/* Glitch d'événement sur un panneau, ou d'appui sur un bouton de carte. */
+/* Glitch d'événement sur un panneau, ou d'appui sur un bouton de carte.
+   Petits cadres : tranches franches sous 50 % ; grands cadres (.cw-glitch-tall) : bandes fines,
+   la carte reste visible et ne paraît jamais noire. */
 .cw-glitching {
 	animation: cw-glitch 0.21s steps(1) 1;
+}
+.cw-glitching.cw-glitch-tall {
+	animation-name: cw-glitch-tall;
 }
 @keyframes cw-glitch {
 	0% {
@@ -887,11 +892,11 @@
 	10% {
 		transform: translate(-6px, 1px);
 		filter: drop-shadow(3px 0 0 var(--color-red)) drop-shadow(-3px 0 0 var(--color-cyan));
-		clip-path: inset(10% 0 55% 0);
+		clip-path: inset(8% 0 36% 0);
 	}
 	20% {
 		transform: translate(5px, -2px);
-		clip-path: inset(48% 0 20% 0);
+		clip-path: inset(30% 0 14% 0);
 	}
 	30% {
 		transform: translate(-3px, 0);
@@ -899,10 +904,38 @@
 	}
 	45% {
 		transform: translate(4px, 1px);
-		clip-path: inset(70% 0 5% 0);
+		clip-path: inset(40% 0 6% 0);
 	}
-	/* La découpe aussi revient : sans elle, la dernière tranche resterait seule à l'écran jusqu'à la fin,
-	   et une grande carte paraîtrait s'éteindre. */
+	/* La découpe aussi revient : sans elle, la dernière tranche resterait seule à l'écran jusqu'à la fin. */
+	60%,
+	100% {
+		transform: none;
+		filter: none;
+		clip-path: none;
+	}
+}
+@keyframes cw-glitch-tall {
+	0% {
+		transform: none;
+		filter: none;
+	}
+	10% {
+		transform: translate(-6px, 1px);
+		filter: drop-shadow(3px 0 0 var(--color-red)) drop-shadow(-3px 0 0 var(--color-cyan));
+		clip-path: inset(3% 0 11% 0);
+	}
+	20% {
+		transform: translate(5px, -2px);
+		clip-path: inset(9% 0 4% 0);
+	}
+	30% {
+		transform: translate(-3px, 0);
+		clip-path: none;
+	}
+	45% {
+		transform: translate(4px, 1px);
+		clip-path: inset(13% 0 2% 0);
+	}
 	60%,
 	100% {
 		transform: none;

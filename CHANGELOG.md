@@ -5,6 +5,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Glitch de carte sans écran noir au changement de vue.** Sur les grandes cartes (`>= 260 px`, dont Services), `cw-glitch`
+  passe sur des bandes fines (`cw-glitch-tall`, 15 % masqués au plus), et les petites cartes restent sous 50 % tout en
+  gardant leur allure ; le glitch du logo ne change pas.
 - **En-tête à la même place partout.** Il n'est plus 7 à 9 px plus haut sur les desks que sur la vue en étiquettes (POULS),
   et, réglé en bas, il y reste aussi sur la vue en étiquettes.
 - **Bouton d'alerte dans l'en-tête.**
