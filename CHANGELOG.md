@@ -12,9 +12,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   recouvrir les onglets, créer de vide en bas d'écran ni faire apparaître de barre de défilement (`overflow-y: clip` sur
   `.scene` pendant le glissement en bureau), reprise propre sur bascules rapides et bascule immédiate sans
   animations / `prefers-reduced-motion`.
-- **Glitch de carte sans écran noir au changement de vue.** Sur les grandes cartes (`>= 260 px`, dont Services), `cw-glitch`
-  passe sur des bandes fines (`cw-glitch-tall`, 15 % masqués au plus), et les petites cartes restent sous 50 % tout en
-  gardant leur allure ; le glitch du logo ne change pas.
+- **Glitch de carte sans écran noir ni frange rouge/cyan au changement de vue.** Sur les grandes cartes (`>= 260 px`,
+  dont Services), `cw-glitch-tall` joue des bandes fines (15 % masqués au plus) et de brefs décalages sans `filter` sur
+  toute la carte, et `goToDesk` ne glitche plus les sections imbriquées déjà dans une carte qui glitche ; les petites
+  cartes restent sous 50 % avec leur allure et le glitch du logo ne change pas.
 - **En-tête à la même place partout.** Il n'est plus 7 à 9 px plus haut sur les desks que sur la vue en étiquettes (POULS),
   et, réglé en bas, il y reste aussi sur la vue en étiquettes.
 - **Bouton d'alerte dans l'en-tête.**

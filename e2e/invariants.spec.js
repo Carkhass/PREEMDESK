@@ -558,6 +558,64 @@ test.describe('Règles permanentes de l’interface', () => {
 			await browser.close();
 		}
 	});
+
+	test('glitch au changement de desk : aucun filter sur grande carte, pas d’imbrication, retour < 350 ms', async ({
+		page
+	}) => {
+		await configure(page, yaml());
+		await page.setViewportSize({ width: 1460, height: 880 });
+		await page.goto('/?desk=pouls', { waitUntil: 'networkidle' });
+		await expect(page.getByText('Svc 7-5').first()).toBeVisible();
+		for (const desk of ['PRINCIPAL', 'POULS']) {
+			await page.evaluate(() => {
+				const issues = [];
+				let firstGlitch = null;
+				let lastGlitch = null;
+				const start = performance.now();
+				window.__glitchCheck = new Promise((done) => {
+					const step = () => {
+						const now = performance.now();
+						const active = [...document.querySelectorAll('.desk:not(.off) section')];
+						for (const el of active) {
+							const box = el.getBoundingClientRect();
+							if (!box.height || box.right <= 0 || box.left >= innerWidth) continue;
+							const style = getComputedStyle(el);
+							const glitching =
+								el.classList.contains('cw-glitching') ||
+								el.classList.contains('glitch') ||
+								(style.clipPath !== 'none' && /^inset\(/.test(style.clipPath));
+							if (glitching) {
+								if (firstGlitch === null) firstGlitch = now;
+								lastGlitch = now;
+								const parentSection = el.parentElement?.closest('.desk:not(.off) section');
+								if (parentSection && parentSection.classList.contains('cw-glitching')) {
+									issues.push(
+										`t=${Math.round(now - start)}ms imbrication ${parentSection.classList[0]} > ${el.classList[0]}`
+									);
+								}
+							}
+							if (box.height >= 260 && style.filter !== 'none') {
+								issues.push(
+									`t=${Math.round(now - start)}ms filter sur ${el.classList[0]} (${Math.round(box.height)}px) : ${style.filter}`
+								);
+							}
+						}
+						if (now - start < 900) requestAnimationFrame(step);
+						else
+							done({
+								issues: [...new Set(issues)],
+								span: firstGlitch !== null && lastGlitch !== null ? lastGlitch - firstGlitch : 0
+							});
+					};
+					requestAnimationFrame(step);
+				});
+			});
+			await goDesk(page, desk);
+			const res = await page.evaluate(() => window.__glitchCheck);
+			expect(res.issues, `vers ${desk}`).toEqual([]);
+			expect(res.span, `vers ${desk} : durée totale du glitch (ms)`).toBeLessThan(350);
+		}
+	});
 });
 
 /** Large exprès (une CI lente, sans carte graphique) : ne signale qu'un vrai gel de la page. */

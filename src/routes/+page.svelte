@@ -1143,9 +1143,15 @@
 		sliding = { from, to: index };
 		await tick();
 		// Les cartes qui arrivent glitchent en léger décalé, comme un signal qui se recale.
-		desk?.querySelectorAll('section').forEach((card, i) => {
-			setTimeout(() => glitchSection(card), 40 + i * GLITCH_STEP_MS);
-		});
+		// Une section déjà contenue dans une carte qui glitche ne glitche pas à son tour.
+		[...(desk?.querySelectorAll('section') ?? [])]
+			.filter((card) => {
+				const parent = card.parentElement?.closest('section');
+				return !parent || !desk?.contains(parent);
+			})
+			.forEach((card, i) => {
+				setTimeout(() => glitchSection(card), 40 + i * GLITCH_STEP_MS);
+			});
 		const forward = order.indexOf(index) > order.indexOf(from);
 		const slide = track?.animate(
 			[
