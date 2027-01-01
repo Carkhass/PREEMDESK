@@ -434,6 +434,16 @@ test.describe('POULS au toucher', () => {
 			await probe.hover();
 			await expect(hud).toBeVisible({ timeout: 500 });
 		}).toPass();
+		// À côté de sa sonde et entière, même près du haut de l'écran.
+		const at = await probe.boundingBox();
+		const box = await hud.boundingBox();
+		if (!at || !box) throw new Error('sonde ou infobulle sans boîte');
+		const wanted = Math.min(
+			768 - box.height - 8,
+			Math.max(8, at.y + at.height / 2 - box.height / 2)
+		);
+		expect(Math.abs(box.y - wanted)).toBeLessThan(2);
+		expect(Math.abs(box.x - (at.x + at.width + 10))).toBeLessThan(2);
 		// Ses coordonnées ne valent plus rien après une rotation.
 		await page.setViewportSize({ width: 768, height: 1024 });
 		await expect(hud).toHaveCount(0);

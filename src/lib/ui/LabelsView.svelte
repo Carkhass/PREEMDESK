@@ -2396,7 +2396,9 @@
 		<div
 			class="hud {levelOf(label)}"
 			role="tooltip"
+			popover="manual"
 			bind:this={hudBox}
+			{@attach (/** @type {HTMLElement} */ box) => box.showPopover()}
 			style="left:{hud.x}px;top:{hud.y}px"
 		>
 			<div class="hud-head">
@@ -4288,10 +4290,15 @@
 		border-left-color: var(--color-red);
 	}
 
-	/* La fiche de survol : angles coupés, liseré à la couleur de l'état. */
+	/* La fiche de survol : angles coupés, liseré à la couleur de l'état. Dans la couche supérieure (`popover`) : le
+	   `contain` du desk décalerait ses coordonnées, qui sont celles de l'écran. */
 	.hud {
 		position: fixed;
-		z-index: 50;
+		inset: auto;
+		margin: 0;
+		border: 0;
+		overflow: visible;
+		color: inherit;
 		width: 16rem;
 		padding: 0.6rem 0.75rem;
 		pointer-events: none;
@@ -4311,7 +4318,6 @@
 			10px 100%,
 			0 calc(100% - 10px)
 		);
-		transform: translateY(-50%);
 	}
 	.hud.warn {
 		border-left-color: var(--color-warn);

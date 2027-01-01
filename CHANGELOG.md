@@ -23,6 +23,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   est maintenant réduite à la taille de la carte, hors du fil d’affichage, et les six dernières restent prêtes.
 - **POULS : un glitch au changement d’onglet.** Les cartes qui arrivent glitchent une fois, comme au changement de desk, avec le même
   dédoublement cyan/rouge, y compris sur le texte d’une grande carte seule (ALERTES), où le fond opaque le cachait.
+- **Échelle de l’interface : les cartes se recalculent tout de suite.** Après un changement d’échelle, les mesures gardaient l’ancienne
+  taille jusqu’au rechargement de la page.
+- **POULS : la fiche de survol d’une sonde est à sa place.** Elle s’affichait trop bas, ou sortait de l’écran près du bord.
 - **Culture et Galerie : la taille du texte n’est plus recalculée pour rien.** Revenir sur la carte ou recevoir les mêmes données
   relançait tout le calcul, qui force une mise en page à chaque essai. Seuls la boîte, l’échelle ou le texte le relancent.
 - **POULS : la colonne de droite reste montée avec Services.** Météo, notes et galerie ne sont plus reconstruites pendant le glitch du retour.

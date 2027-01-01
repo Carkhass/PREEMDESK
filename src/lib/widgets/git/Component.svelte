@@ -187,12 +187,13 @@
 		const onResize = () => readRoot();
 		window.addEventListener('resize', onResize, { passive: true });
 
-		// Détecte un changement de `--ui-scale` ou de classe sur `<html>`
+		// Détecte un changement de classe sur `<html>`, ou de `--ui-scale` (une règle remplacée dans <head>)
 		const mo = new MutationObserver(readRoot);
 		mo.observe(document.documentElement, {
 			attributes: true,
 			attributeFilter: ['style', 'class']
 		});
+		mo.observe(document.head, { childList: true });
 
 		// Recalcule dès que les polices (Rajdhani / JetBrains Mono) finissent de charger
 		let alive = true;

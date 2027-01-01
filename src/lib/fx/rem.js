@@ -14,10 +14,13 @@ export function rootRem() {
 				size = 0;
 			};
 			window.addEventListener('resize', clear, { passive: true });
-			new MutationObserver(clear).observe(document.documentElement, {
+			const observer = new MutationObserver(clear);
+			observer.observe(document.documentElement, {
 				attributes: true,
 				attributeFilter: ['style', 'class']
 			});
+			// Le réglage d'échelle remplace une règle `:root` dans <head> : ni `<html>` ni la fenêtre ne changent.
+			observer.observe(document.head, { childList: true });
 		}
 	}
 	return size || 16;

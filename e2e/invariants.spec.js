@@ -325,6 +325,35 @@ test.describe('Règles permanentes de l’interface', () => {
 		await expect(home.getByText('Svc neuf').first()).toBeVisible();
 	});
 
+	test('changer l’échelle refait les mesures, sans recharger la page', async ({ page }) => {
+		await configure(page, yaml());
+		await page.setViewportSize({ width: 1920, height: 1080 });
+		await page.goto('/');
+		await goDesk(page, 'PRINCIPAL');
+		await expect(page.getByText('Svc 7-5').first()).toBeVisible();
+		await page.waitForTimeout(500);
+		await configure(page, yaml().replace('greeting: false', 'greeting: false, scale: 130'));
+		const root = () =>
+			page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
+		const before = await root();
+		await expect.poll(root, { timeout: 20_000 }).toBeGreaterThan(before);
+		const placed = () =>
+			page.evaluate(() =>
+				[...document.querySelectorAll('.desk:not(.off) :is(.plateau, .plateau-cell, .manager)')]
+					.map((el) => {
+						const box = el.getBoundingClientRect();
+						return `${Math.round(box.width)}x${Math.round(box.height)}`;
+					})
+					.join(' ')
+			);
+		await page.waitForTimeout(800);
+		const live = await placed();
+		await page.reload();
+		await goDesk(page, 'PRINCIPAL');
+		await expect(page.getByText('Svc 7-5').first()).toBeVisible();
+		await expect.poll(placed).toBe(live);
+	});
+
 	// Sous 1181 px, Services caché est en `display: none` : sa carte retrouve sa taille au retour, et le navigateur prévient.
 	for (const width of [1460, 1100])
 		test(`POULS : revenir sur Services ne recalcule pas le texte de la carte Culture (${width} px)`, async ({
