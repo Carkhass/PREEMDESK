@@ -677,6 +677,32 @@ export function createProxmox(options, request, readSensors, onCluster) {
 		/** Les volumes seuls : le graphe n'attend pas les disques des autres hôtes, longs à lire (SMART). */
 		volumes: async () =>
 			mapStorage(await get(`${nodePath}/storage`, RRD_TTL_MS), options.storages).volumes,
+		/**
+		 * Où se trouve chaque volume qui a un dossier : sur ce nœud et, en NFS, sur son serveur (`glancesFill`).
+		 * L'adresse de la source n'est celle du nœud que si c'est lui qui répond, pas un autre du cluster.
+		 * @returns {Promise<{ name: string, used: number, size: number, spots: { host: string, path: string }[] }[]>}
+		 */
+		mounts: async () => {
+			const [storages, declared, members] = await Promise.all([
+				get(`${nodePath}/storage`, RRD_TTL_MS),
+				get('/storage', DISCOVERY_TTL_MS),
+				get('/cluster/status', DISCOVERY_TTL_MS).catch(() => [])
+			]);
+			const own = members.find(
+				(/** @type {any} */ item) => item.type === 'node' && item.name === node
+			);
+			const host = (own?.local && hostIp) || own?.ip;
+			return storages.flatMap((/** @type {any} */ item) => {
+				const place = declared.find((/** @type {any} */ one) => one.storage === item.storage);
+				const spots = [
+					{ host, path: place?.path },
+					{ host: place?.server, path: place?.export }
+				].filter((spot) => spot.host && spot.path);
+				return spots.length
+					? [{ name: item.storage, used: item.used, size: item.total, spots }]
+					: [];
+			});
+		},
 		storage: async () => {
 			const [storages, disks] = await Promise.all([
 				get(`${nodePath}/storage`, RRD_TTL_MS),

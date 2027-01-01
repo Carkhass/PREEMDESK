@@ -586,6 +586,15 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   volumes des autres hôtes se nomment `source/volume`, un nom nu désigne le premier Proxmox ; le graphe les lit sans les
   disques (`volumes`). La détection ne lit que les stockages réseau (`shares`, ceux qui ont un `server`) : un NAS par
   serveur, relié à chaque hôte qui le monte.
+- **Un disque, un pourcentage** — Fait (janv. 2027) : Proxmox calcule pris / total, réserve de Linux libre ; Glances la
+  compte prise (89 % contre 94 %). `volumesOf` (`index.server.js`) donne aux volumes du graphe et du Plan 2D le chiffre de
+  Glances, celui de l'alerte. `glancesFill` (`glances.js`) exige la même machine, la même taille à 1 Mio près (NFS arrondit)
+  et le point de montage du volume, ou celui qui contient son dossier (`local` est dans `/`) avec les mêmes octets pris à
+  1 % près : sans cela, un disque de même taille que Glances ne montre pas prendrait le chiffre de `/`. Un NFS se lit aussi
+  chez son serveur, par son export. `proxmox.mounts` tire les chemins de `/storage`, gardé 5 min et partagé avec la
+  détection, et ne croit l'adresse de la source que si son nœud est celui qui répond (`/cluster/status`). Restent au calcul
+  de Proxmox : SMB (un nom de partage, pas un chemin), LVM et ZFS (sans dossier), un Glances en conteneur qui ne voit pas
+  les montages de l'hôte ou joint par un nom de domaine. Les cartes Stockage et Hyperviseur montrent chacune leur source.
 - **Cluster Proxmox déclaré par plusieurs nœuds** — Fait : les Proxmox d'un même cluster se reconnaissent à
   `/cluster/status` : même nom et un nœud commun, adresse comprise (`findCluster`, `cluster.js`, la seule règle pour
   toutes les cartes et l'assistant). Un invité garde l'identité de la première source déclarée, même en panne : la

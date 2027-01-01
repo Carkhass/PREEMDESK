@@ -5,17 +5,23 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
-- **Silo : le profil s'affiche à côté du compte** (« compte · profil »), dans les lectures en cours, les derniers vus et le
-  journal. Un profil du même nom que son compte n'est pas répété.
-- **Lecture : dans les derniers vus, le nom prend la place libre** d'une carte large au lieu d'être coupé à 7rem, quel que
-  soit le lecteur. Un nom très long défile toujours, sans écraser le titre.
-### Corrections
-- **Mode édition plus fluide** : modifier une carte ne fait plus recalculer les autres. Sur un desk avec une Topologie
-  chargée en `PLAN 2D`, chaque case franchie bloquait la page, même en tirant une carte sans rapport.
-- **Le `PLAN 2D` et les tuiles de la carte Git suivent le geste d'un bloc**, et se remettent en page au lâcher. Un geste se
-  termine aussi quand la fenêtre perd le focus ou que le bouton est relâché hors d'elle.
-- **Plan 2D de la Topologie calculé plus vite**, près de deux fois sur un homelab chargé : les règles de pluriel de la
-  langue ne sont plus reconstruites à chaque texte.
+### Lecture
+- **Silo : le profil s'affiche à côté du compte** (« compte · profil »), dans les lectures en cours, les derniers vus et
+  le journal. Un profil du même nom que son compte n'est pas répété.
+- **Dans les derniers vus, le nom prend la place libre** d'une carte large au lieu d'être coupé, quel que soit le
+  lecteur. Un nom très long défile toujours, sans écraser le titre.
+
+### Mode édition
+- **Redimensionner ou déplacer une carte est plus fluide**, surtout sur un desk avec une Topologie chargée en `PLAN 2D` :
+  les autres cartes ne sont plus recalculées.
+- **Le `PLAN 2D` et les tuiles de la carte Git suivent le geste d'un bloc**, et se remettent en page au lâcher.
+- Un geste se termine aussi quand la fenêtre perd le focus ou que le bouton est relâché hors d'elle.
+
+### Topologie
+- **Le même pourcentage de disque que l'alerte de Glances.** Quand une source Glances lit le même disque qu'un volume de
+  Proxmox, la Topologie montre son chiffre, qui compte la réserve de Linux comme prise. Sans correspondance sûre, ou si
+  Glances se tait, le calcul de Proxmox reste.
+- **`PLAN 2D` calculé plus vite**, près de deux fois sur un homelab chargé.
 
 ## 0.14.0 — 1 janvier 2027
 

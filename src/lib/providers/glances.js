@@ -269,6 +269,9 @@ export function mapGlancesStorage(data) {
 				name: String(fs.mnt_point),
 				value: `${problem ? `${problem} · ` : ''}${formatBytes(used)} / ${formatBytes(fs.size)}`,
 				pct,
+				// Pour reconnaître le même disque chez une autre source (`glancesFill`).
+				used,
+				size: fs.size,
 				alert,
 				color: problem
 					? 'var(--color-red)'
@@ -289,6 +292,41 @@ export function mapGlancesStorage(data) {
 		].join(' · '),
 		volumes
 	};
+}
+
+/** Un volume NFS arrondit sa taille au bloc d'échange : 1 Mio au plus. */
+const SIZE_SLACK = 2 ** 20;
+
+/**
+ * Le remplissage que Glances donne aux volumes de Proxmox, par nom : Proxmox compte libre la réserve de Linux,
+ * Glances non. Même machine, même taille, et le point de montage du volume, ou à défaut celui qui contient son
+ * dossier avec autant d'octets pris (1 % près) : un disque monté plus bas peut manquer à Glances.
+ * Sans correspondance sûre, le volume est absent du résultat.
+ * @param {{ name: string, used: number, size: number, spots: { host: string, path: string }[] }[]} mounts De `proxmox.mounts`.
+ * @param {{ host: string, volumes: { name: string, pct: number, used: number, size: number }[] }[]} machines
+ * @returns {Record<string, number>}
+ */
+export function glancesFill(mounts, machines) {
+	/** @type {Record<string, number>} */
+	const fill = {};
+	for (const { name, used, size, spots } of mounts) {
+		const found = spots.flatMap((spot) =>
+			machines
+				.filter(({ host }) => host === spot.host)
+				.flatMap(({ volumes }) => {
+					const path = spot.path.replace(/\/+$/, '') || '/';
+					const volume = volumes
+						.filter((v) => path === v.name || path.startsWith(v.name.replace(/\/*$/, '/')))
+						.sort((a, b) => b.name.length - a.name.length)[0];
+					if (!volume || Math.abs(volume.size - size) > SIZE_SLACK) return [];
+					const same = volume.name === path || Math.abs(volume.used - used) <= size / 100;
+					return same ? [volume.pct] : [];
+				})
+		);
+		// Deux Glances qui se contredisent : aucun ne fait foi.
+		if (new Set(found.map(Math.round)).size === 1) fill[name] = found[0];
+	}
+	return fill;
 }
 
 /**

@@ -78,7 +78,7 @@ import {
 } from '#lib/widgets/speed/interfaces.js';
 import { createUnraid } from './unraid.js';
 import { createNodeExporter } from './node-exporter.js';
-import { createGlances } from './glances.js';
+import { createGlances, glancesFill } from './glances.js';
 import { createTrueNAS } from './truenas.js';
 import { truenasLink } from './truenas-rpc.server.js';
 import { createSynology } from './synology.js';
@@ -148,7 +148,7 @@ import {
 	otherHost,
 	renameTwins
 } from './graph.js';
-import { containerOfUrl, dockerHostIp, placeResolver } from './places.js';
+import { containerOfUrl, dockerHostIp, hostOfUrl, placeResolver } from './places.js';
 import { assistantState } from '#lib/assistant/chat.server.js';
 import { areActionsOn } from '#lib/actions/wake.server.js';
 import { readKvmInstance, readPrinterInstance } from './hardware.server.js';
@@ -1072,6 +1072,8 @@ function build(config, revision, providers, named, onlyNames = []) {
 		? createNodeExporter(providers['node-exporter'], request)
 		: null;
 	const glances = providers.glances ? createGlances(providers.glances, json) : null;
+	// La carte Stockage, les alertes et la Topologie : un seul relevé, donc un seul pourcentage.
+	if (glances) glances.storage = shared(glances.storage);
 	const truenas = providers.truenas
 		? createTrueNAS(providers.truenas, truenasLink(providers.truenas))
 		: null;
@@ -2630,6 +2632,34 @@ function build(config, revision, providers, named, onlyNames = []) {
 		const hostName = providers.proxmox?.node?.toUpperCase();
 
 		/**
+		 * Les volumes d'un Proxmox, avec le pourcentage de Glances pour les disques qu'il lit aussi : celui des alertes.
+		 * @param {NonNullable<typeof proxmox>} client
+		 * @param {() => Promise<any[]>} [read]
+		 */
+		const volumesOf = async (client, read = client.volumes) => {
+			const readers = sources().instances.filter((item) => item.kind === 'glances');
+			const [volumes, mounts, place] = await Promise.all([
+				read(),
+				optional(readers.length ? client.mounts : undefined),
+				optional(readers.length ? places : undefined)
+			]);
+			const hosts = new Set(mounts?.flatMap(({ spots }) => spots.map(({ host }) => host)));
+			const machines = await Promise.all(
+				readers.map(async ({ name, config: { url } }) => {
+					const host = place?.resolve(url) || hostOfUrl(url);
+					if (!hosts.has(host)) return { host, volumes: [] };
+					const reader =
+						name === providers.glances?.sourceName ? glances : sourcesFor([name]).glances;
+					return { host, volumes: (await optional(reader?.storage))?.volumes ?? [] };
+				})
+			);
+			const fill = glancesFill(mounts ?? [], machines);
+			return volumes.map((volume) => ({ ...volume, pct: fill[volume.name] ?? volume.pct }));
+		};
+
+		const mainVolumes = async () => (await proxmox?.storage())?.volumes ?? [];
+
+		/**
 		 * Les autres Proxmox déclarés, chacun son hôte (`otherHost`) : leurs invités, leur nœud et leurs volumes
 		 * (`pve-garage/nas`) pour le graphe, leurs partages pour la détection.
 		 * @param {boolean} discovering
@@ -2650,7 +2680,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 							optional(client.guests),
 							optional(client.addresses),
 							optional(discovering ? undefined : client.node),
-							optional(discovering ? undefined : client.volumes),
+							optional(discovering ? undefined : () => volumesOf(client)),
 							optional(discovering ? client.shares : undefined)
 						]);
 						return {
@@ -2771,7 +2801,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 				pings,
 				guests,
 				node,
-				storage,
+				volumes,
 				net,
 				addresses,
 				metrics,
@@ -2785,7 +2815,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 				optional(ping),
 				optional(proxmox?.guests),
 				optional(proxmox?.node),
-				optional(proxmox?.storage),
+				optional(proxmox ? () => volumesOf(proxmox, mainVolumes) : undefined),
 				optional(network),
 				optional(proxmox?.addresses),
 				optional(caddy),
@@ -2858,7 +2888,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 					services: pings?.services,
 					guests: allGuests,
 					node,
-					volumes: [...(storage?.volumes ?? []), ...hosts.flatMap((host) => host.volumes)],
+					volumes: [...(volumes ?? []), ...hosts.flatMap((host) => host.volumes)],
 					checks: net?.checks,
 					metrics: { ...net?.metrics, ...tunnelClients(docker) },
 					containers: docker,
@@ -2903,10 +2933,10 @@ function build(config, revision, providers, named, onlyNames = []) {
 			});
 		};
 		found.topology = async () => {
-			const [built, router, stor, pings, place, docker] = await Promise.all([
+			const [built, router, stored, pings, place, docker] = await Promise.all([
 				optional(graph),
 				optional(found.router),
-				optional(proxmox?.storage),
+				optional(proxmox ? () => volumesOf(proxmox, mainVolumes) : undefined),
 				optional(ping),
 				optional(places),
 				// Déjà relevés pour le graphe : pas une requête de plus.
@@ -2914,7 +2944,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 			]);
 			if (!built) return built;
 			const list = router?.devices?.list ? nameDevices(router.devices.list, config.devices) : null;
-			const volumes = (stor?.volumes ?? []).slice(0, 12);
+			const volumes = (stored ?? []).slice(0, 12);
 			const services = (pings?.services ?? []).map((/** @type {any} */ s) => ({
 				name: s.name,
 				state: s.state,
