@@ -79,7 +79,7 @@ câblés, constellations Wi-Fi, **Wake-on-LAN** et **export SVG/PNG avec anonymi
 
 ![Topologie 3D et Flux animé](docs/captures/reseau-fr.png)
 
-**Médias, maison et outils.** Lecture en cours unifiée (Plex, Jellyfin, Emby, Navidrome, Audiobookshelf) ; calendriers
+**Médias, maison et outils.** Lecture en cours unifiée (Plex, Jellyfin, Emby, Silo, Navidrome, Audiobookshelf) ; calendriers
 *arr, téléchargements et demandes Seerr ; caméras Frigate en direct (go2rtc MSE, frise 24 h, PTZ) ; résumé Home
 Assistant avec seuils par entité ; pipelines CI et automatisations (GitLab CI, Woodpecker, n8n) ; suivi VRAM Ollama /
 Open WebUI ; carte API JSON générique, pages web intégrées, notes Markdown (coffre Obsidian), favoris, météo et bandeau
@@ -142,7 +142,7 @@ Toutes configurables depuis **Réglages › API** :
 | Domaine | Sources |
 |---|---|
 | Infrastructure | Proxmox, Proxmox Backup Server, Unraid, TrueNAS, Synology DSM, Incus / LXD, XCP-ng (Xen Orchestra), Node Exporter, Sondes (Node Exporter), Glances, Beszel, Portainer, Docker, What's Up Docker, Cup, Scrutiny, Uptime Kuma, Gatus, Zabbix, PiKVM, JetKVM / NanoKVM, Backrest (Restic), Kopia, Borgmatic, Duplicati, Syncthing, MinIO / Garage S3 |
-| Médias | Plex, Tautulli, Jellyfin, Emby, Navidrome, Audiobookshelf, Sonarr, Radarr, Lidarr, Prowlarr, Seerr (Overseerr, Jellyseerr), qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Immich, Nextcloud, Paperless-ngx |
+| Médias | Plex, Tautulli, Jellyfin, Emby, Silo, Navidrome, Audiobookshelf, Sonarr, Radarr, Lidarr, Prowlarr, Seerr (Overseerr, Jellyseerr), qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Immich, Nextcloud, Paperless-ngx |
 | Réseau | Cloudflare, Tailscale, Headscale, WireGuard (`wg-easy` v13–v14), Freebox, OPNsense, pfSense, MikroTik (RouterOS), UniFi, OpenWrt, SNMP (switchs), AdGuard Home, Pi-hole, Technitium DNS, Caddy, Nginx Proxy Manager, Traefik, CrowdSec, Speedtest Tracker, MySpeed |
 | Maison | Home Assistant, Frigate, NUT, apcupsd, Shelly, Open-Meteo, Bambu Lab, Klipper (Moonraker), OctoPrint |
 | Outils | GitLab CI, Woodpecker CI, n8n, Ollama / Open WebUI, anecdotes de Wikipédia, galeries d'images (Wallhaven, NASA, dossier, Immich), Miniflux, FreshRSS, agendas iCal, toute API JSON, modèles IA (OpenAI / Anthropic) |

@@ -5,6 +5,14 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Source Silo** (Silo Media Server) : ses flux, leurs affiches et ses derniers vus dans la carte Lecture, avec Plex,
+  Jellyfin et Emby.
+  - Une clé d'API limitée au droit `admin:monitor:read` suffit. Ni elle, ni les e-mails, ni les adresses des lecteurs
+    n'arrivent au navigateur.
+  - TESTER dit si l'adresse n'est pas un Silo, si sa version d'API n'est pas gérée, si la clé est refusée ou s'il lui
+    manque le droit.
+  - Débits `silo.lan` et `silo.wan` dans Flux, gravité `critical` par défaut, reconnu dans un `compose.yml` et par le
+    scan réseau.
 - **Carte GitHub, un seul dépôt lisible : colonnes équilibrées.** À gauche la matrice puis les actions récentes, à droite
   les pull requests ouvertes puis les derniers commits, un filet entre deux blocs. Chaque colonne se remplit pour
   elle-même, et les deux commencent à la même hauteur, les compteurs (issues, étoiles) au bord de celle de droite ; un

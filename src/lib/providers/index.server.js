@@ -2447,7 +2447,9 @@ function build(config, revision, providers, named, onlyNames = []) {
 							? { id: 'plex', name: 'Plex' }
 							: providers.jellyfin
 								? { id: 'jellyfin', name: 'Jellyfin' }
-								: { id: 'emby', name: 'Emby' }),
+								: providers.silo && !providers.emby
+									? { id: 'silo', name: 'Silo' }
+									: { id: 'emby', name: 'Emby' }),
 				frigate && !detections && { id: 'frigate', name: 'Frigate' },
 				nut &&
 					!power &&
@@ -2620,6 +2622,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 		media.hasPlex ||
 		providers.jellyfin ||
 		providers.emby ||
+		providers.silo ||
 		config.services?.length
 	);
 	if (hasGraphSource || config.topology?.nodes?.length) {
@@ -2750,6 +2753,9 @@ function build(config, revision, providers, named, onlyNames = []) {
 						: []),
 					...(providers.emby
 						? [{ name: 'Emby', metric: 'emby', ip: resolve(providers.emby.url) }]
+						: []),
+					...(providers.silo
+						? [{ name: 'Silo', metric: 'silo', ip: resolve(providers.silo.url) }]
 						: [])
 				],
 				hosted: hostedServices(withLabelled(config.services ?? [], docker?.services), resolve),
@@ -2821,7 +2827,9 @@ function build(config, revision, providers, named, onlyNames = []) {
 				'jellyfin.lan': plex?.bandwidthBy?.jellyfin?.lan ?? null,
 				'jellyfin.wan': plex?.bandwidthBy?.jellyfin?.wan ?? null,
 				'emby.lan': plex?.bandwidthBy?.emby?.lan ?? null,
-				'emby.wan': plex?.bandwidthBy?.emby?.wan ?? null
+				'emby.wan': plex?.bandwidthBy?.emby?.wan ?? null,
+				'silo.lan': plex?.bandwidthBy?.silo?.lan ?? null,
+				'silo.wan': plex?.bandwidthBy?.silo?.wan ?? null
 			};
 			for (const [host, bytes] of Object.entries(metrics?.hosts ?? {})) {
 				measures[`caddy.host.${host}`] = rates(`caddy.host.${host}`, bytes);

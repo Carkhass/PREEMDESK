@@ -374,7 +374,7 @@ function measureOf(link, target, state, part = '') {
 }
 
 /** Les lecteurs envoient, les clients reçoivent : leurs octets remontent le lien. */
-const SERVED = /^(plex|jellyfin|emby|media)\./;
+const SERVED = /^(plex|jellyfin|emby|silo|media)\./;
 
 /**
  * Le sens des octets d'un lien, quand il n'est pas celui du lien. Un lien d'accès va de qui se connecte

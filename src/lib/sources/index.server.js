@@ -11,6 +11,7 @@ import * as nut from './nut.server.js';
 import * as snmp from './snmp.server.js';
 import * as zabbix from './zabbix.server.js';
 import * as apcupsd from './apcupsd.server.js';
+import * as silo from './silo.server.js';
 import * as shelly from './shelly.server.js';
 import * as pihole from './pihole.server.js';
 import * as truenas from './truenas.server.js';
@@ -41,6 +42,7 @@ export const SERVER_PARTS = {
 	snmp,
 	zabbix,
 	apcupsd,
+	silo,
 	shelly,
 	pihole,
 	truenas,

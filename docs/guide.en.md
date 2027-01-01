@@ -261,10 +261,13 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   card, LOCAL NETWORK, and Wake-on-LAN.
 - **Waking a device (Wake-on-LAN).** With `PREEMDESK_ACTIONS=1`, tick allowed wired devices under **Settings › ADMIN MODE**
   to wake them from the admin panel or their LOCAL NETWORK detail pane (see [Waking a Device](#waking-a-device)).
-- **Media & Cameras.** Unified Now Playing (Plex/Tautulli, Jellyfin, Emby, Navidrome, Audiobookshelf), Downloads
-  (qBittorrent, Transmission, Deluge, SABnzbd, NZBGet), Prowlarr indexers, Sonarr/Radarr/Lidarr + iCal calendar (14 d or
+- **Media & Cameras.** Unified Now Playing (Plex/Tautulli, Jellyfin, Emby, Silo, Navidrome, Audiobookshelf),
+  Downloads (qBittorrent, Transmission, Deluge, SABnzbd, NZBGet), Prowlarr indexers, Sonarr/Radarr/Lidarr + iCal calendar (14 d or
   monthly view), Seerr requests, Immich/Nextcloud/Paperless counters, and live Frigate cameras (go2rtc MSE + 24 h event
   timeline + replay clips + optional ONVIF PTZ).
+- **Connecting Silo.** Use Silo's own address (`http://<host>:8090`, or `http://silo:8080` by container name), not its port
+  for Jellyfin apps, and an API key limited to the `admin:monitor:read` scope. A paused stream whose device went away can
+  stay listed for up to 30 min: Silo itself keeps it open.
 - **Home, News, Notes & Generic Cards.** Home Assistant summary + per-entity 24 h curves and alert thresholds, Open-Meteo
   weather, **Culture** (Wikipedia's “Did you know” and “on this day”, source `facts`), **Gallery** (Wallhaven, NASA's
   picture of the day with its text, a folder, or Immich, source `gallery`; its gear switches gallery, Wallhaven and NASA always

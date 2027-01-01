@@ -33,6 +33,7 @@ export const COMPOSE_CATALOG = [
 	{ kind: 'plex', name: 'Plex', group: 'Médias', port: 32400, pattern: /(^|\/)plex(mediaserver)?\b/i },
 	{ kind: 'jellyfin', name: 'Jellyfin', group: 'Médias', port: 8096, pattern: /(^|\/)jellyfin\b/i },
 	{ kind: 'emby', name: 'Emby', group: 'Médias', port: 8096, pattern: /(^|\/)emby\b/i },
+	{ kind: 'silo', name: 'Silo', group: 'Médias', port: 8080, pattern: /(^|\/)silo(-server)?(?=[:@]|$)/i },
 	{ kind: 'navidrome', name: 'Navidrome', group: 'Médias', port: 4533, pattern: /(^|\/)navidrome\b/i },
 	{
 		kind: 'audiobookshelf',

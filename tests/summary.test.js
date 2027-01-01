@@ -103,8 +103,8 @@ test('POULS : une source de confort (info) hors ligne reste silencieuse, critica
 	assert.equal(critAlerts.length, 1);
 	assert.equal(critAlerts[0].severity, 'critical');
 
-	// 4. Plex / Jellyfin / Emby sont `critical` par défaut (tautulli reste `warning`) ; le YAML gagne toujours
-	for (const id of ['plex', 'jellyfin', 'emby']) {
+	// 4. Plex / Jellyfin / Emby / Silo sont `critical` par défaut (tautulli reste `warning`) ; le YAML gagne toujours
+	for (const id of ['plex', 'jellyfin', 'emby', 'silo']) {
 		assert.equal(severityOf(id, {}), 'critical', `${id} doit être critical par défaut`);
 	}
 	assert.equal(severityOf('tautulli', {}), 'warning', 'tautulli reste warning');

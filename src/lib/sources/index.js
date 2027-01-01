@@ -21,6 +21,7 @@ import frigate from './frigate.js';
 import homeassistant from './homeassistant.js';
 import jellyfin from './jellyfin.js';
 import emby from './emby.js';
+import silo from './silo.js';
 import plex from './plex.js';
 import transmission from './transmission.js';
 import deluge from './deluge.js';
@@ -198,6 +199,7 @@ const RAW_SOURCES = [
 	tautulli,
 	jellyfin,
 	emby,
+	silo,
 	navidrome,
 	plex,
 	qbittorrent,

@@ -553,6 +553,9 @@ export const LOGOS = {
 	]
 };
 
+// Silo n'a pas encore son tracé : la puce des services inconnus.
+LOGOS.silo = LOGOS.service;
+
 /** Les autres façons de nommer un service. @type {Record<string, string>} */
 const ALIASES = {
 	abs: 'audiobookshelf',

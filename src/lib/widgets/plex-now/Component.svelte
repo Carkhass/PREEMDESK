@@ -420,6 +420,9 @@
 	.mark[data-source='emby'] {
 		background: var(--color-violet);
 	}
+	.mark[data-source='silo'] {
+		background: var(--sec);
+	}
 	/* Un nom trop long défile au survol, comme le titre, au lieu d'être coupé. */
 	.who {
 		flex: 0 1 auto;

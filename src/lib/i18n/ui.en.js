@@ -2149,6 +2149,13 @@ export const UI_EN = {
 	'redirection ({status}) vers {target}': 'redirect ({status}) to {target}',
 	'redirection ({status}) : vérifie l’adresse': 'redirect ({status}): check the URL',
 	'réponse {status}': 'HTTP {status}',
+	"ce n'est pas un serveur Silo à cette adresse": 'no Silo server at this address',
+	"version d'API de Silo non gérée ({found}, attendu {expected})":
+		'unsupported Silo API version ({found}, expected {expected})',
+	"clé d'API absente, fausse ou révoquée": 'API key missing, wrong or revoked',
+	"droit manquant : la clé d'API doit avoir admin:monitor:read":
+		'missing scope: the API key needs admin:monitor:read',
+	'réponse de Silo illisible': 'unreadable answer from Silo',
 	'connecté en {ms} ms': 'connected in {ms} ms',
 	'adresse introuvable': 'host not found',
 	'connexion refusée': 'connection refused',
