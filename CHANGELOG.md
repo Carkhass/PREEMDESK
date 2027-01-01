@@ -9,6 +9,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   journal. Un profil du même nom que son compte n'est pas répété.
 - **Lecture : dans les derniers vus, le nom prend la place libre** d'une carte large au lieu d'être coupé à 7rem, quel que
   soit le lecteur. Un nom très long défile toujours, sans écraser le titre.
+### Corrections
+- **Plan 2D de la Topologie calculé plus vite**, près de deux fois sur un homelab chargé : les règles de pluriel de la
+  langue ne sont plus reconstruites à chaque texte.
 
 ## 0.14.0 — 1 janvier 2027
 

@@ -35,6 +35,9 @@ export const language = () => store.__preemdeskLanguage ?? 'fr';
 /** La locale entière, pour les dates et les nombres (`toLocaleString`). */
 export const locale = () => store.__preemdeskLocale ?? 'fr-FR';
 
+/** Les règles de pluriel de chaque langue : les construire coûte bien plus que les lire. @type {Record<string, Intl.PluralRules>} */
+const plurals = {};
+
 /**
  * Le texte d'une clé dans la langue courante, ses `{valeurs}` remplacées. Une clé absente de la
  * langue prend le français ; absente partout, elle s'affiche telle quelle. L'interface écrit son texte
@@ -52,7 +55,7 @@ export function t(key, params = {}) {
 	const text =
 		typeof entry === 'string'
 			? entry
-			: new Intl.PluralRules(lang).select(Number(params.n)) === 'one'
+			: (plurals[lang] ??= new Intl.PluralRules(lang)).select(Number(params.n)) === 'one'
 				? entry.one
 				: entry.other;
 	return text.replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? ''));

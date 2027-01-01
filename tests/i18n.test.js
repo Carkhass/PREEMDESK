@@ -29,6 +29,30 @@ test('t : pluriel de la langue, valeurs remplacées, repli sur le français puis
 	assert.equal(t('time.d', { n: 3 }), '3 j');
 });
 
+test('t : les règles de pluriel se construisent une fois par langue, et suivent son changement', (ctx) => {
+	const real = Intl.PluralRules;
+	let built = 0;
+	class Counted extends real {
+		/** @param {string} lang */
+		constructor(lang) {
+			super(lang);
+			built += 1;
+		}
+	}
+	Object.assign(Intl, { PluralRules: Counted });
+	ctx.after(() => {
+		Object.assign(Intl, { PluralRules: real });
+		setLocale(undefined);
+	});
+	for (let i = 0; i < 20; i += 1) {
+		setLocale('fr-FR');
+		assert.equal(t('alert.containers', { n: 0 }), '0 conteneur en panne');
+		setLocale('en-GB');
+		assert.equal(t('alert.containers', { n: 0 }), '0 containers down');
+	}
+	assert.ok(built <= 2, `${built} constructions pour deux langues`);
+});
+
 test('catalogue : chaque clé française a son anglais, avec les mêmes valeurs', () => {
 	const names = (/** @type {any} */ entry) =>
 		typeof entry === 'function'
