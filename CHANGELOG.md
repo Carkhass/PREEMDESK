@@ -5,6 +5,9 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Carte GitHub, un seul dépôt lisible : colonnes équilibrées.** À gauche la matrice puis les actions récentes, à droite
+  les pull requests ouvertes puis les derniers commits, un filet entre deux blocs. Chaque colonne se remplit pour
+  elle-même ; un dépôt avec trop peu d'actions ou de commits passe sur une seule colonne au lieu de laisser un trou.
 - **Réseau local : un bouton `FILTRES` dans la barre de la carte.**
   - À gauche de `HORS LIGNE`, il ouvre un menu avec la connexion (Câble, Wi-Fi) et les types d’appareils, chacun avec sa
     pastille et son compte, plus `TOUT AFFICHER`. Cocher agit aussitôt sans fermer le menu ; Échap ou un clic dehors le

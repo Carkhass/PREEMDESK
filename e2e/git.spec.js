@@ -2312,8 +2312,40 @@ test('point B : tuiles Git grille complète, vide mesuré avant le pied, zéro c
 						}
 					}
 					if (isSolo) {
-						if (!document.querySelector('.git-panel .git-tile.is-solo .tile-solo-cols')) {
+						const solo = document.querySelector('.git-panel .git-tile.is-solo');
+						const cols = [...(solo?.querySelectorAll('.tile-solo-cols > *') ?? [])];
+						const kinds = cols.map((col) =>
+							[...col.children].map((block) =>
+								block.matches('.tile-activity')
+									? 'matrice'
+									: (block
+											.querySelector('.item-sha, .item-num, .cw-dot')
+											?.className.split(' ')[0] ?? 'vide')
+							)
+						);
+						// 15 commits et 10 actions : deux colonnes ; trop creuses (4K, ou 3 actions), elles s'empilent.
+						if (
+							solo?.getAttribute('data-open-repo') === 'nova/user-real' &&
+							innerWidth < 2560 &&
+							!cols.length
+						) {
 							issues.push('dépôt solo lisible non affiché en 2 colonnes');
+						}
+						if (cols.length) {
+							if (kinds[0].join() !== 'matrice,cw-dot') issues.push(`colonne gauche : ${kinds[0]}`);
+							if (!/^(item-num|vide),item-sha$/.test(kinds[1].join()))
+								issues.push(`colonne droite : ${kinds[1]}`);
+						}
+						for (const box of cols.length
+							? cols
+							: solo
+								? [...solo.querySelectorAll('.tile-rich')]
+								: []) {
+							if (box.scrollHeight > box.clientHeight + 2) issues.push('colonne rognée');
+							[...box.children].forEach((block, i) => {
+								const line = parseFloat(getComputedStyle(block).borderTopWidth) > 0;
+								if (line !== i > 0) issues.push(`séparateur du bloc ${i} : ${line}`);
+							});
 						}
 					}
 
@@ -2345,11 +2377,12 @@ test('point B : tuiles Git grille complète, vide mesuré avant le pied, zéro c
 						let contentBottom = rect.top;
 						const soloCols = tile.querySelector(':scope > .tile-solo-cols');
 						if (soloCols) {
-							const rightCol = soloCols.querySelector('.tile-solo-right');
-							const lastRight = rightCol?.lastElementChild;
-							contentBottom = lastRight
-								? lastRight.getBoundingClientRect().bottom
-								: soloCols.getBoundingClientRect().bottom;
+							// La colonne la moins remplie décide.
+							contentBottom = Math.min(
+								...[...soloCols.children].map(
+									(col) => (col.lastElementChild ?? col).getBoundingClientRect().bottom
+								)
+							);
 						} else {
 							const rich = tile.querySelector(':scope > .tile-rich');
 							const commit = tile.querySelector(':scope > .tile-commit');

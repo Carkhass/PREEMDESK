@@ -20,7 +20,7 @@
 	/**
 	 * Vue d'ensemble M1 — Tuiles multi-dépôts (2 à 6 dépôts en AUTO, ou forcée via la roue crantée) :
 	 * - dépôts illisibles regroupés dans une bande fine pleine largeur en bas ;
-	 * - dépôts lisibles se partageant toute la largeur (si 1 seul lisible : 2 colonnes matrice+PR / actions+commits) ;
+	 * - dépôts lisibles se partageant toute la largeur (si 1 seul lisible : 2 colonnes matrice+actions / PR+commits) ;
 	 * - matrice 12×7 bornée à cases quasi carrées (<= 25 % de la tuile et <= 7,5 rem), stats à côté ;
 	 * - contenu riche (PR → actions → commits) mesuré sur le DOM réel (passes ascendante, descendante et aération) ;
 	 * - titres sur 2 lignes si la place existe, sinon défilement doux `cw-clip`/`autoScroll` (jamais de coupe franche).
@@ -75,7 +75,8 @@
 	/**
 	 * Plans ajustés sur le DOM réel par dépôt :
 	 * nombre de lignes PR/actions/commits, passage des titres sur 2 lignes, et échelle d'aération si tout est déjà affiché.
-	 * @type {Record<string, { rich: boolean, matH: number, matW: number, maxPrs: number, maxRuns: number, maxCommits: number, wrap2: boolean, breathe: number }>}
+	 * Dépôt seul : `left` est l'aération de la colonne gauche, `stack` l'empile sur une colonne.
+	 * @type {Record<string, { rich: boolean, matH: number, matW: number, maxPrs: number, maxRuns: number, maxCommits: number, wrap2: boolean, breathe: number, left?: { wrap2: boolean, breathe: number }, stack?: boolean }>}
 	 */
 	let domBodyPlans = $state({});
 
@@ -108,7 +109,7 @@
 			emptyLineH: 1.3 * rootFontPx,
 			gap: 0.35 * rootFontPx
 		});
-		return { ...base, wrap2: false, breathe: 1 };
+		return { ...base, wrap2: false, breathe: 1, left: undefined, stack: false };
 	}
 
 	const fitKey = $derived(
@@ -136,30 +137,54 @@
 	let fitQueued = false;
 	let isFitting = false;
 
-	/** Mesure la hauteur libre entre la dernière ligne de contenu et le haut du pied `.tile-prs` (ou le bas utile). @param {Element} tile */
-	function measureFreeBeforeFooter(tile) {
+	/** Deux colonnes seulement si chacune a sa liste ; sinon une seule, qui remplit la tuile. @param {import('#lib/providers/git.js').GitRepo} repo */
+	const canSplit = (repo) => showCommit && repo.commits.length > 0 && repo.runs.length > 0;
+
+	/** Hauteur libre sous le dernier bloc d'une boîte, jusqu'à `limit`. @param {Element} box @param {number} limit */
+	const freeBelow = (box, limit) =>
+		limit - (box.lastElementChild ?? box).getBoundingClientRect().bottom;
+
+	/** Aérations d'un dépôt seul, de la plus ample à aucune : la première qui tient remplit sa colonne. */
+	const AIRS = [true, false].flatMap((wrap2) =>
+		[2, 1.8, 1.6, 1.4, 1.2, 1].map((breathe) => ({ wrap2, breathe }))
+	);
+
+	/** La liste du dépôt que borne chaque limite du plan. */
+	const LISTS = /** @type {const} */ ({ maxCommits: 'commits', maxRuns: 'runs', maxPrs: 'prs' });
+
+	/**
+	 * Les colonnes de listes d'une tuile : hauteur libre, débordement, et limites à bouger, la première d'abord.
+	 * @param {Element} tile
+	 * @returns {{ free: number, over: number, height: number, left: boolean, keys: (keyof typeof LISTS)[] }[]}
+	 */
+	function columnsOf(tile) {
 		const rect = tile.getBoundingClientRect();
 		const padB = parseFloat(getComputedStyle(tile).paddingBottom) || 0;
 		const foot = tile.querySelector(':scope > .tile-prs');
-		const limitBottom = foot ? foot.getBoundingClientRect().top : rect.bottom - padB;
-		const soloCols = tile.querySelector(':scope > .tile-solo-cols');
-		if (soloCols) {
-			const rightCol = soloCols.querySelector('.tile-solo-right');
-			const lastRight = rightCol?.lastElementChild;
-			const contentBottom = lastRight
-				? lastRight.getBoundingClientRect().bottom
-				: soloCols.getBoundingClientRect().top;
-			return limitBottom - contentBottom;
+		const limit = foot ? foot.getBoundingClientRect().top : rect.bottom - padB;
+		const sides = [...tile.querySelectorAll(':scope > .tile-solo-cols > *')];
+		if (sides.length) {
+			return sides.map((side, i) => ({
+				free: freeBelow(side, limit),
+				over: side.scrollHeight - side.clientHeight,
+				height: side.clientHeight,
+				left: i === 0,
+				keys: i === 0 ? ['maxRuns'] : ['maxCommits', 'maxPrs']
+			}));
 		}
 		const rich = tile.querySelector(':scope > .tile-rich');
-		if (rich && rich.lastElementChild) {
-			return limitBottom - rich.lastElementChild.getBoundingClientRect().bottom;
-		}
-		const commit = tile.querySelector(':scope > .tile-commit');
-		if (commit) {
-			return limitBottom - commit.getBoundingClientRect().bottom;
-		}
-		return 0;
+		return [
+			{
+				free: rich?.lastElementChild ? freeBelow(rich, limit) : 0,
+				over: Math.max(
+					tile.scrollHeight - tile.clientHeight,
+					isSoloReadable && rich ? rich.scrollHeight - rich.clientHeight : 0
+				),
+				height: rect.height,
+				left: false,
+				keys: ['maxCommits', 'maxRuns', 'maxPrs']
+			}
+		];
 	}
 
 	/** Mesure la hauteur réelle minimale d'une tuile compacte puis calibre chaque tuile sur le DOM réel. */
@@ -271,7 +296,7 @@
 			const footH = el.querySelector(':scope > .tile-prs')?.getBoundingClientRect().height ?? 0;
 			const fixedH = padY + headH + metaH + footH + 1.2 * rootFontPx;
 			const innerW = Math.max(160, effTileW - padX);
-			// En solo 2 colonnes, la matrice est dans la colonne gauche (~46 % de la largeur) et actions/commits ont toute la hauteur à droite.
+			// En solo 2 colonnes, la matrice est dans la colonne gauche (~46 % de la largeur), au-dessus des actions.
 			const matColW = isSoloReadable ? innerW * 0.46 : innerW;
 			const base = planTileBody(effTileH, matColW, {
 				rootPx: rootFontPx,
@@ -286,31 +311,28 @@
 				gap: 0.3 * rootFontPx
 			});
 			if (isSoloReadable) {
-				// En solo 2 colonnes, toujours mode riche : PR à gauche, actions + commits sur toute la hauteur à droite.
-				const rightAvail = Math.max(
-					80,
-					effTileH - (padY + headH + metaH + footH + 1.2 * rootFontPx)
-				);
+				// Dépôt seul, toujours mode riche : actions sous la matrice, PR puis commits à droite.
 				const estRow = 1.45 * rootFontPx;
-				const initRuns = Math.min(
-					repo.runs.length,
-					Math.max(1, Math.min(5, Math.floor((rightAvail * 0.38) / estRow)))
-				);
-				const initCommits = Math.min(
-					repo.commits.length,
-					Math.max(1, Math.floor((rightAvail - initRuns * estRow - 3 * rootFontPx) / estRow))
+				const colH = Math.max(80, effTileH - (padY + headH + metaH + footH + 1.2 * rootFontPx));
+				const maxPrs = Math.min(
+					repo.prs.length,
+					Math.max(1, Math.min(5, Math.floor((colH * 0.38) / estRow)))
 				);
 				plans[repo.id] = {
 					...base,
 					rich: true,
-					maxPrs: Math.min(
-						repo.prs.length,
-						Math.max(1, Math.floor((rightAvail - base.matH) / estRow))
+					maxPrs,
+					maxRuns: Math.min(
+						repo.runs.length,
+						Math.max(1, Math.floor((colH - base.matH - 2 * rootFontPx) / estRow))
 					),
-					maxRuns: initRuns,
-					maxCommits: initCommits,
+					maxCommits: Math.min(
+						repo.commits.length,
+						Math.max(1, Math.floor((colH - maxPrs * estRow - 3 * rootFontPx) / estRow))
+					),
 					wrap2: false,
-					breathe: 1
+					breathe: 1,
+					stack: !canSplit(repo)
 				};
 			} else {
 				plans[repo.id] = { ...base, wrap2: false, breathe: 1 };
@@ -319,114 +341,114 @@
 		domBodyPlans = plans;
 		flushSync();
 
+		fitLists();
+
+		// Dépôt seul : une colonne encore creuse (peu d'actions, peu de commits) ; une seule colonne remplit mieux.
+		const solo = isSoloReadable ? gridEl.querySelector(':scope > .git-tile') : null;
+		const soloPlan = domBodyPlans[readableRepos[0].id];
+		if (solo && soloPlan && !soloPlan.stack) {
+			if (columnsOf(solo).some((col) => col.free > col.height * 0.4)) {
+				domBodyPlans = {
+					[readableRepos[0].id]: {
+						...soloPlan,
+						wrap2: false,
+						breathe: 1,
+						left: undefined,
+						stack: true
+					}
+				};
+				flushSync();
+				fitLists();
+			}
+		}
+	}
+
+	/** Ajuste les listes de chaque tuile à la place de sa colonne : ajoute, retire, puis aère. */
+	function fitLists() {
+		if (!gridEl) return;
+		/** @param {(el: Element, repo: import('#lib/providers/git.js').GitRepo, cur: (typeof domBodyPlans)[string]) => (typeof domBodyPlans)[string]} change */
+		const update = (change) => {
+			let changed = false;
+			const next = { ...domBodyPlans };
+			for (const el of gridEl?.querySelectorAll(':scope > .git-tile') ?? []) {
+				const repo = readableRepos.find((r) => r.id === el.getAttribute('data-open-repo'));
+				if (!repo) continue;
+				const cur = next[repo.id];
+				if (!cur?.rich) continue;
+				const plan = change(el, repo, cur);
+				if (plan === cur) continue;
+				next[repo.id] = plan;
+				changed = true;
+			}
+			if (!changed) return false;
+			domBodyPlans = next;
+			flushSync();
+			return true;
+		};
+
 		// Passe 3 (ascendante) : tant qu'il reste >= 1 ligne réelle de vide avant le pied ET des éléments non affichés, on en ajoute !
 		for (let step = 0; step < 24; step += 1) {
-			let grew = false;
-			const next = { ...domBodyPlans };
-			for (const el of gridEl.querySelectorAll(':scope > .git-tile')) {
-				const id = el.getAttribute('data-open-repo');
-				const repo = id ? readableRepos.find((r) => r.id === id) : null;
-				const cur = id ? next[id] : null;
-				if (!repo || !cur || !cur.rich) continue;
-				if (el.scrollHeight > el.clientHeight + 1) continue;
+			const grew = update((el, repo, cur) => {
 				const sampleItem = el.querySelector('.tile-item');
 				const realRowH = sampleItem
 					? sampleItem.getBoundingClientRect().height + 3
 					: 1.45 * rootFontPx;
-				const free = measureFreeBeforeFooter(el);
-				if (free < realRowH + 4) continue;
-				if (cur.maxCommits < repo.commits.length) {
-					next[repo.id] = { ...cur, maxCommits: cur.maxCommits + 1 };
-					grew = true;
-				} else if (cur.maxRuns < repo.runs.length) {
-					next[repo.id] = { ...cur, maxRuns: cur.maxRuns + 1 };
-					grew = true;
-				} else if (cur.maxPrs < repo.prs.length) {
-					next[repo.id] = { ...cur, maxPrs: cur.maxPrs + 1 };
-					grew = true;
+				let plan = cur;
+				for (const { free, over, keys } of columnsOf(el)) {
+					if (over > 1 || free < realRowH + 4) continue;
+					const key = keys.find((k) => cur[k] < repo[LISTS[k]].length);
+					if (key) plan = { ...plan, [key]: cur[key] + 1 };
 				}
-			}
+				return plan;
+			});
 			if (!grew) break;
-			domBodyPlans = next;
-			flushSync();
 		}
 
-		// Passe 4 (descendante) : retire 1 ligne tant qu'une tuile dépasse de > 2 px.
+		// Passe 4 (descendante) : retire 1 ligne tant qu'une colonne dépasse de > 2 px, sa dernière ligne en dernier.
 		for (let step = 0; step < 20; step += 1) {
-			let trimmed = false;
-			const next = { ...domBodyPlans };
-			for (const el of gridEl.querySelectorAll(':scope > .git-tile')) {
-				if (el.scrollHeight <= el.clientHeight + 2) continue;
-				const id = el.getAttribute('data-open-repo');
-				const cur = id ? next[id] : null;
-				if (!id || !cur || !cur.rich) continue;
-				if (cur.maxCommits > 1) {
-					next[id] = { ...cur, maxCommits: cur.maxCommits - 1 };
-					trimmed = true;
-				} else if (cur.maxRuns > 1) {
-					next[id] = { ...cur, maxRuns: cur.maxRuns - 1 };
-					trimmed = true;
-				} else if (cur.maxPrs > 1) {
-					next[id] = { ...cur, maxPrs: cur.maxPrs - 1 };
-					trimmed = true;
-				} else if (cur.maxCommits > 0) {
-					next[id] = { ...cur, maxCommits: 0 };
-					trimmed = true;
-				} else if (cur.maxRuns > 0) {
-					next[id] = { ...cur, maxRuns: 0 };
-					trimmed = true;
-				} else if (cur.maxPrs > 0) {
-					next[id] = { ...cur, maxPrs: 0 };
-					trimmed = true;
+			const trimmed = update((el, _repo, cur) => {
+				let plan = cur;
+				for (const { over, keys } of columnsOf(el)) {
+					if (over <= 2) continue;
+					const key = keys.find((k) => cur[k] > 1) ?? keys.find((k) => cur[k] > 0);
+					if (key) plan = { ...plan, [key]: cur[key] - 1 };
 				}
-			}
+				return plan;
+			});
 			if (!trimmed) break;
-			domBodyPlans = next;
-			flushSync();
 		}
 
 		// Passe 5 (titres sur 2 lignes + aération quand tout le contenu est déjà affiché et qu'il reste de la place)
-		let adjusted = false;
-		const nextBreathe = { ...domBodyPlans };
-		for (const el of gridEl.querySelectorAll(':scope > .git-tile')) {
-			const id = el.getAttribute('data-open-repo');
-			const repo = id ? readableRepos.find((r) => r.id === id) : null;
-			const cur = id ? nextBreathe[id] : null;
-			if (!repo || !cur || !cur.rich) continue;
-			const free = measureFreeBeforeFooter(el);
-			const exhausted =
-				cur.maxCommits >= repo.commits.length &&
-				cur.maxRuns >= repo.runs.length &&
-				cur.maxPrs >= repo.prs.length;
-			if (exhausted && free > 1.5 * rootFontPx) {
-				const tileH = el.getBoundingClientRect().height || effTileH;
+		/** Essais restants de chaque colonne aérée. @type {Map<string, { wrap2: boolean, breathe: number }[]>} */
+		const tries = new Map();
+		update((el, repo, cur) => {
+			const tileH = el.getBoundingClientRect().height;
+			let plan = cur;
+			for (const { free, left, keys } of columnsOf(el)) {
+				if (free <= 1.5 * rootFontPx || keys.some((k) => cur[k] < repo[LISTS[k]].length)) continue;
 				const extraRatio = Math.min(1.4, 1 + Math.min(0.4, (free / tileH) * 0.9));
-				nextBreathe[repo.id] = {
-					...cur,
-					wrap2: true,
-					breathe: Math.round(extraRatio * 50) / 50
-				};
-				adjusted = true;
+				const [air, ...rest] = isSoloReadable
+					? AIRS
+					: [
+							{ wrap2: true, breathe: Math.round(extraRatio * 50) / 50 },
+							{ wrap2: false, breathe: 1 }
+						];
+				tries.set(`${repo.id}${left}`, rest);
+				plan = left ? { ...plan, left: air } : { ...plan, ...air };
 			}
-		}
-		if (adjusted) {
-			domBodyPlans = nextBreathe;
-			flushSync();
-			// Si le passage en 2 lignes + aération fait déborder une tuile, on revient à breathe: 1 (puis wrap2: false)
-			let reverted = false;
-			const safe = { ...domBodyPlans };
-			for (const el of gridEl.querySelectorAll(':scope > .git-tile')) {
-				if (el.scrollHeight <= el.clientHeight + 2) continue;
-				const id = el.getAttribute('data-open-repo');
-				if (id && safe[id]) {
-					safe[id] = { ...safe[id], breathe: 1, wrap2: false };
-					reverted = true;
+			return plan;
+		});
+		// Une aération qui fait déborder sa colonne laisse la place à la suivante, jusqu'à aucune.
+		for (let step = 0; step < AIRS.length; step += 1) {
+			const eased = update((el, repo, cur) => {
+				let plan = cur;
+				for (const { over, left } of columnsOf(el)) {
+					const air = over > (isSoloReadable ? 1 : 2) && tries.get(`${repo.id}${left}`)?.shift();
+					if (air) plan = left ? { ...plan, left: air } : { ...plan, ...air };
 				}
-			}
-			if (reverted) {
-				domBodyPlans = safe;
-				flushSync();
-			}
+				return plan;
+			});
+			if (!eased) break;
 		}
 	}
 
@@ -708,7 +730,7 @@
 					type="button"
 					class="cw-socle git-tile {tileState}"
 					class:is-solo={isSoloReadable}
-					style:--breathe={body.breathe}
+					style:--breathe={body.stack || !isSoloReadable ? body.breathe : 1}
 					data-open-repo={repo.id}
 					data-search
 					onclick={(ev) => handleOpen(ev, repo.id)}
@@ -772,14 +794,22 @@
 						</div>
 					{/if}
 
-					{#if isSoloReadable}
+					{#if isSoloReadable && canSplit(repo) && !body.stack}
 						<div class="tile-solo-cols">
-							<div class="tile-solo-left">
+							<div
+								class="tile-solo-left"
+								class:is-breathe={(body.left?.breathe ?? 1) > 1}
+								style:--b={body.left?.breathe ?? 1}
+							>
 								{#if showActivity}{@render activityBlock(repo, body)}{/if}
-								{#if showPrs}{@render prsBlock(repo, body)}{/if}
+								{@render runsBlock(repo, { ...body, wrap2: body.left?.wrap2 ?? false })}
 							</div>
-							<div class="tile-solo-right" class:is-breathe={body.breathe > 1}>
-								{@render runsBlock(repo, body)}
+							<div
+								class="tile-solo-right"
+								class:is-breathe={body.breathe > 1}
+								style:--b={body.breathe}
+							>
+								{#if showPrs}{@render prsBlock(repo, body)}{/if}
 								{@render commitsBlock(repo, body)}
 							</div>
 						</div>
@@ -1073,7 +1103,7 @@
 		flex: none;
 	}
 
-	/* Solo 1 dépôt lisible : 2 colonnes (matrice + PR à gauche, actions + commits à droite) */
+	/* Solo 1 dépôt lisible : 2 colonnes (matrice + actions à gauche, PR + commits à droite) */
 	.tile-solo-cols {
 		flex: 1 1 0;
 		min-height: 0;
@@ -1090,6 +1120,13 @@
 		flex-direction: column;
 		gap: calc(0.45rem * var(--b));
 		overflow: hidden;
+	}
+
+	/* Entre deux blocs voisins seulement : rien à tracer devant un bloc vide ou masqué. */
+	.is-solo :is(.tile-solo-left, .tile-solo-right, .tile-rich) > :global(* + *),
+	.is-solo > .tile-activity + .tile-rich:not(:empty) {
+		border-top: 1px solid var(--color-line);
+		padding-top: min(calc(0.45rem * var(--b)), 0.7rem);
 	}
 
 	/* Activité 12 semaines : matrice bornée, cases quasi carrées (12/7), stats à côté */
@@ -1131,6 +1168,9 @@
 		color: var(--color-bright);
 		font-weight: 700;
 		white-space: nowrap;
+	}
+	.tile-solo-left .tile-act-val {
+		white-space: normal;
 	}
 	.m-cell {
 		display: block;
@@ -1174,6 +1214,7 @@
 		overflow: hidden;
 	}
 	.tile-rich.is-breathe,
+	.tile-solo-left.is-breathe,
 	.tile-solo-right.is-breathe {
 		justify-content: flex-start;
 		gap: min(calc(0.6rem * var(--b)), 1.25rem);
@@ -1217,6 +1258,10 @@
 		font-size: calc(0.78rem * min(var(--b), 1.15));
 		line-height: 1.25;
 		padding-block: calc(0.06rem * (var(--b) - 1) * 4);
+	}
+	/* Deux colonnes, chacune son aération : le texte garde la même taille des deux côtés. */
+	.tile-solo-cols .tile-item {
+		font-size: 0.78rem;
 	}
 	.item-num,
 	.item-sha {
