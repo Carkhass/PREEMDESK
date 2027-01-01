@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.14.1 — 1 janvier 2027
+
 ### Lecture
 - **Silo : le profil s'affiche à côté du compte** (« compte · profil »), dans les lectures en cours, les derniers vus et
   le journal. Un profil du même nom que son compte n'est pas répété.
