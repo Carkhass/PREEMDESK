@@ -74,7 +74,7 @@ Holo & **2D Plan Topology**, and a **Local Network** map with wired ports, Wi-Fi
 
 ![3D Topology and animated Flow](docs/captures/reseau.png)
 
-**Media, home & tools.** Unified Now Playing across Plex, Jellyfin, Emby, Navidrome and Audiobookshelf; *arr calendars,
+**Media, home & tools.** Unified Now Playing across Plex, Jellyfin, Emby, Silo, Navidrome and Audiobookshelf; *arr calendars,
 downloads and Seerr requests; live Frigate cameras (go2rtc MSE, 24h timeline, PTZ); Home Assistant summary and
 per-entity alerts; CI & automation pipelines (GitLab CI, Woodpecker, n8n); Ollama/Open WebUI VRAM monitor; generic JSON
 API card, embedded web pages, Obsidian-compatible Markdown notes, bookmarks, weather and RSS/Miniflux/FreshRSS ticker.
@@ -136,7 +136,7 @@ All configurable from **Settings › API**:
 | Domain | Sources |
 |---|---|
 | Infrastructure | Proxmox, Proxmox Backup Server, Unraid, TrueNAS, Synology DSM, Incus / LXD, XCP-ng (Xen Orchestra), Node Exporter, Sensors (Node Exporter), Glances, Beszel, Portainer, Docker, What's Up Docker, Cup, Scrutiny, Uptime Kuma, Gatus, Zabbix, PiKVM, JetKVM / NanoKVM, Backrest (Restic), Kopia, Borgmatic, Duplicati, Syncthing, MinIO / Garage S3 |
-| Media | Plex, Tautulli, Jellyfin, Emby, Navidrome, Audiobookshelf, Sonarr, Radarr, Lidarr, Prowlarr, Seerr (Overseerr, Jellyseerr), qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Immich, Nextcloud, Paperless-ngx |
+| Media | Plex, Tautulli, Jellyfin, Emby, Silo, Navidrome, Audiobookshelf, Sonarr, Radarr, Lidarr, Prowlarr, Seerr (Overseerr, Jellyseerr), qBittorrent, Transmission, Deluge, SABnzbd, NZBGet, Immich, Nextcloud, Paperless-ngx |
 | Network | Cloudflare, Tailscale, Headscale, WireGuard (`wg-easy` v13–v14), Freebox, OPNsense, pfSense, MikroTik (RouterOS), UniFi, OpenWrt, SNMP (switches), AdGuard Home, Pi-hole, Technitium DNS, Caddy, Nginx Proxy Manager, Traefik, CrowdSec, Speedtest Tracker, MySpeed |
 | Home | Home Assistant, Frigate, NUT, apcupsd, Shelly, Open-Meteo, Bambu Lab, Klipper (Moonraker), OctoPrint |
 | Tools | GitLab CI, Woodpecker CI, n8n, Ollama / Open WebUI, Wikipedia facts, picture galleries (Wallhaven, NASA, folder, Immich), Miniflux, FreshRSS, iCal calendars, any JSON API, OpenAI / Anthropic LLMs |

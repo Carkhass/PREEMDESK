@@ -496,10 +496,13 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 
 ### Médias
 
-- **Lecture en cours, tous lecteurs confondus :** Plex (par Tautulli ou directement), Jellyfin, Emby, la musique de
-  Navidrome et les livres audio d'Audiobookshelf dans la même carte ; le nom de chaque source y mène à elle. Un flux
+- **Lecture en cours, tous lecteurs confondus :** Plex (par Tautulli ou directement), Jellyfin, Emby, Silo, la musique
+  de Navidrome et les livres audio d'Audiobookshelf dans la même carte ; le nom de chaque source y mène à elle. Un flux
   prend la grande affiche, plusieurs passent en lignes, puis « +N » ; sans lecture, la carte montre les derniers
   flux et ce qui arrive.
+- **Brancher Silo :** son adresse à lui (`http://<hôte>:8090`, ou `http://silo:8080` par nom de conteneur), pas celle de
+  son port pour les applis Jellyfin, et une clé d'API limitée au droit `admin:monitor:read`. Une lecture en pause dont
+  l'appareil s'est coupé peut rester affichée jusqu'à 30 min : c'est Silo qui la garde ouverte.
 - **Téléchargements :** qBittorrent, Transmission, Deluge, SABnzbd ou NZBGet dans la même carte : en cours, bloqués,
   derniers terminés. Un torrent bloqué depuis plus de `alerts.stalledTorrentDays` jours lève une alerte. Depuis la
   carte, on choisit combien de terminés elle montre et les catégories qu'elle écarte (celle de cross-seed, par exemple).

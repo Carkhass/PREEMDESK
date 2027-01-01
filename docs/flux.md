@@ -96,6 +96,7 @@ pas reliés. Mesuré à zéro, un lien reste fin et n'affiche pas de chiffre.
 | `router.down`, `router.up` | Débit reçu et envoyé par la ligne Internet | Freebox OS `/connection` |
 | `plex.lan`, `plex.wan` | Bande passante des flux de Plex, à la maison et sur Internet | Tautulli `get_activity`, sinon Plex `/status/sessions` |
 | `emby.lan`, `emby.wan` | Idem pour Emby | Emby `/Sessions` |
+| `silo.lan`, `silo.wan` | Idem pour Silo ; local ou distant d'après Silo, sinon d'après l'adresse du lecteur | Silo `/api/v2/admin/sessions` |
 | `jellyfin.lan`, `jellyfin.wan` | Idem pour Jellyfin : débit du transcodage, sinon du fichier ; local ou distant d'après l'adresse du lecteur | Jellyfin `/Sessions` |
 | `media.lan`, `media.wan` | Tous les lecteurs additionnés | les deux |
 
@@ -149,7 +150,7 @@ configurées et propose ce qui manque au YAML. Il n'écrit qu'après validation 
 | AdGuard | nœud DNS |
 | Portainer | un nœud par tunnel `gluetun`, ses liens et ses mesures |
 | Frigate | caméras |
-| Tautulli, Jellyfin | la machine du lecteur (`get_server_info` pour Plex), ses flux depuis la maison et depuis Internet |
+| Tautulli, Jellyfin, Emby, Silo | la machine du lecteur (`get_server_info` pour Plex), ses flux depuis la maison et depuis Internet |
 
 Une adresse par nom de conteneur (route du tunnel, upstream de Caddy) mène à l'hôte Docker, retrouvé par son nom
 chez Proxmox ; un Caddy joint par son nom de conteneur devient un nœud `status: container:caddy`, et une route du

@@ -33,7 +33,7 @@ export const SCAN_PROBES = [
 	{ port: 5000, path: '/', hints: ['frigate', 'synology'] },
 	{ port: 5001, tls: true, path: '/', hints: ['synology'] },
 	{ port: 5380, path: '/', hints: ['technitium'] },
-	{ port: 8090, path: '/', hints: ['beszel'] },
+	{ port: 8090, path: '/', hints: ['beszel', 'silo'] },
 	{ port: 9091, path: '/', hints: ['transmission'] },
 	{ port: 8181, path: '/', hints: ['tautulli'] },
 	{ port: 81, path: '/', hints: ['npm'] },
@@ -246,6 +246,10 @@ export function fingerprintHttp(sample) {
 	}
 	if (sample.port === 5055 || /overseerr|jellyseerr|\bseerr\b/.test(text)) {
 		return hit('overseerr', 'Seerr', 'Médias', `HTTP ${sample.status}`);
+	}
+	// Son titre exact : « silo » seul se lit dans trop de pages.
+	if (title.toLowerCase() === 'silo') {
+		return hit('silo', 'Silo', 'Médias', `HTTP ${sample.status}`);
 	}
 	if (text.includes('jellyfin')) {
 		return hit('jellyfin', 'Jellyfin', 'Médias', `HTTP ${sample.status}`);

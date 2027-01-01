@@ -302,7 +302,7 @@ export const DOCS_EN = {
 	'topology.links.*.kind': 'Link type, determining its stroke and views.',
 	'topology.links.*.label': 'Label shown on the link.',
 	'topology.links.*.metric':
-		'Measured throughput: caddy.total, caddy.host.<name>, caddy.target, docker.<container>.down or .up, qbittorrent.down, plex.lan or .wan, jellyfin.lan or .wan, emby.lan or .wan, media.lan or .wan… Unmeasured links stay thin.',
+		'Measured throughput: caddy.total, caddy.host.<name>, caddy.target, docker.<container>.down or .up, qbittorrent.down, plex.lan or .wan, jellyfin.lan or .wan, emby.lan or .wan, silo.lan or .wan, media.lan or .wan… Unmeasured links stay thin.',
 	'topology.links.*.views': 'Views where this link appears. Omitted: inferred from kind.',
 
 	devices:

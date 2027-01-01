@@ -40,7 +40,7 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 | `traffic`, titré RESSOURCES (CPU/RAM/pression I/O de 1 h à 1 an ; une machine en grand avec sa comète, ou une ligne par machine choisie : nœud, VM, LXC, Unraid, Linux) | Proxmox `rrddata` du nœud et de chaque invité ; Unraid et Node Exporter relevés chaque minute par Preemdesk, historique dans `/data/history` (`src/lib/history`) |
 | `flow` (chemins par vue : accès, entrant, sortant, stockage, maison ; débits mesurés) | graphe commun + Caddy, Docker (Portainer), qBittorrent, Tautulli (`docs/flux.md`) |
 | `topology` (scène isométrique : machines, fiche, ce qui tombe avec elles) | graphe commun + Proxmox, statuts (`docs/flux.md`) |
-| `plex-now` (s'adapte au nombre de flux simultanés ; « LECTURE » quand plusieurs lecteurs) | Tautulli `get_activity`, Jellyfin `/Sessions` et journal d'activité ; Emby par le même lecteur (`X-Emby-Token`) ; sans Tautulli, Plex directement (`/status/sessions`, `plex.js`) ; la musique de Navidrome (`getNowPlaying` de Subsonic, jeton salé) et les livres audio d'Audiobookshelf (`/api/users/online`, clé d'un administrateur ; une session immobile depuis 1 min passe en pause, depuis 10 min quitte la carte, `updatedAt`), sans affiche (`listening.server.js`) |
+| `plex-now` (s'adapte au nombre de flux simultanés ; « LECTURE » quand plusieurs lecteurs) | Tautulli `get_activity`, Jellyfin `/Sessions` et journal d'activité ; Emby par le même lecteur (`X-Emby-Token`) ; Silo `/api/v2/admin/sessions` et `playback-history` (`silo.js`) ; sans Tautulli, Plex directement (`/status/sessions`, `plex.js`) ; la musique de Navidrome (`getNowPlaying` de Subsonic, jeton salé) et les livres audio d'Audiobookshelf (`/api/users/online`, clé d'un administrateur ; une session immobile depuis 1 min passe en pause, depuis 10 min quitte la carte, `updatedAt`), sans affiche (`listening.server.js`) |
 | `cameras` (cadence par carte dans son menu « 10 S ▾ » : LIVE, 1 s à 5 min, `options.every`) | Frigate `/api/<cam>/latest.jpg`, événements ; direct : go2rtc en MSE (`/live/mse/api/ws` de Frigate, sous-flux `<cam>_sub` en vignette, principal en lightbox), relayé par le WebSocket `/api/cameras/<id>/mse` (`camera-socket.server.js`, mêmes gardes que les images) ; sans go2rtc, MJPEG `/api/<cam>` relayé par `/api/cameras/<id>/live` |
 | `terminal` (journal qui défile ; déverrouillé, le shell de Preemdesk) | flux d'événements agrégés (SSE) ; pseudo-terminal par WebSocket |
 | `alerts` (sourdine : une alerte par sa cloche, toutes par SOURDINE ▾, 30 min à demain 8 h ; listée en gris, ni bandeau ni notification ; dessous, la dispo des 24 dernières heures et les derniers événements ; haute (onglet de POULS), huit événements puis la dispo de chaque service, le moins disponible en tête ; HISTORIQUE ouvre le détail : une barre par 1/96 de la durée, échelle de temps, au survol la tranche sur toutes les lignes, son heure et son état, `options.history` ; BILANS, le bilan de chaque semaine, mois, trimestre, semestre ou année) | règles (ex. torrents bloqués > N jours, service down, disque > X %) ; source **Zabbix** (`zabbix.js`, `zabbix.server.js`, multi-instances via `kind: zabbix` et `zabbixReader`) : API JSON-RPC `api_jsonrpc.php` (`problem.get` + `trigger.get` pour les noms d'hôtes, `Authorization: Bearer` avec repli Zabbix 6.0 `auth`, seuil `minSeverity`, `ignoreAck`, lien direct `tr_events.php`, mesure `zabbix.problems`) ; sourdines dans `mute.json`, à côté de la config (`/api/alerts/mute`, appliquées à la lecture par `fetchWidget`) ; maintenances (`maintenance:`, `maintainAlerts`) ; dispo et journal relevés par Preemdesk (`src/lib/history/uptime*.js`, `/api/history`) |
@@ -326,8 +326,19 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   défaut et lève une alerte (CHAMPS › ALERTE), des modèles par service (Gitea ou Forgejo, Bazarr, Healthchecks,
   Syncthing, `api-templates.js`), à compléter au fil des demandes, et la carte Page (`frame`, iframe) pour le reste.
 - **Carte Lecture élargie** — Faite : la carte `plex-now` est celle de la fonction « lecture en cours », pas d'un
-  service : Plex (par Tautulli ou directement), Jellyfin, Emby, la musique de Navidrome, les livres audio
-  d'Audiobookshelf. Reste, si on le demande : marquer chaque flux vidéo, musique ou livre.
+  service : Plex (par Tautulli ou directement), Jellyfin, Emby, Silo, la musique de Navidrome, les livres
+  audio d'Audiobookshelf. Reste, si on le demande : marquer chaque flux vidéo, musique ou livre.
+- **Silo dans la carte Lecture** — Faite (`src/lib/providers/silo.js`), par son API native et jamais par ses ports
+  compatibles Jellyfin. Silo ne relève la position que toutes les 10 à 15 s : elle est prolongée depuis
+  `position_updated_at`, sauf en pause, de 60 s au plus (la borne de son client web) et jamais au-delà de la durée.
+  `completed` n'est pas lu (vrai dès qu'on saute à la fin) ; un temps vu se lirait dans `played_seconds`. L'affiche est un
+  chemin signé qui expire : relu dans les sessions à chaque demande, sur l'hôte de Silo seulement, sans la clé, relayé par
+  `/api/plex/poster`. `/admin/users`, qui rend les e-mails, n'est jamais appelé, et seuls les champs affichés sortent. La
+  carte ne montre ni affiche dans l'historique, ni résolution : `catalog/items` et `source_video_height` ne sont pas lus
+  (à savoir : `content_ids` se répète, une virgule rend une liste vide ; une source haute de 360 px y est dite « 480p »).
+  TESTER (`silo.server.js`) lit d'abord `/api/v2/system/info` sans la clé : `/health` répond 200 avec une page web, et la
+  clé ne part qu'à un vrai Silo en API 2. Limite connue : une lecture en pause dont le client est coupé reste jusqu'à 30 min,
+  le temps que Silo la ferme. Silo ouvre aussi un port compatible Jellyfin (8096), que le scan réseau nomme Jellyfin.
 
 ## Vue en étiquettes (POULS)
 
@@ -1055,8 +1066,8 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
      son fuseau (le conteneur tourne en UTC : le journal retardait d'une heure). Lot B fait : gravités `critical | warning | info`
      dans le YAML et le code, `critique` et `alerte` acceptés et convertis (`SeverityWord`). Le POULS, les cartes, les
      panneaux LCD (`LcdPanel`) et le tiroir d'incidents suivent tous cette même source de vérité (`alerts.js` /
-     `severityOf` / `impactChain`) : `critical` en rouge (`DÉGRADÉ`, défaut de `plex`, `jellyfin`, `emby`, `caddy`,
-     `traefik`, `npm`, `homeassistant`, `adguard`, `pihole`, `technitium` en plus des hôtes ; les alertes secondaires
+     `severityOf` / `impactChain`) : `critical` en rouge (`DÉGRADÉ`, défaut de `plex`, `jellyfin`, `emby`, `silo`,
+     `caddy`, `traefik`, `npm`, `homeassistant`, `adguard`, `pihole`, `technitium` en plus des hôtes ; les alertes secondaires
      comme le filtrage DNS en pause, un certificat bientôt expiré ou une entité Home Assistant gardent leur gravité),
      `warning` en orange (`FONCTIONNEL`, tiroir orange, tracé irrégulier — y compris un échec `main` Git dans le
      POULS), `info` silencieux en gris (`gallery`, `facts`, `weather` par défaut) ; critiques par nature (quorum, disque,

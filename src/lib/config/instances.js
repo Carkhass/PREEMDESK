@@ -38,7 +38,7 @@ const CARD_MODES = /** @type {const} */ ({
 	storage: 'merge',
 	// Ressources réunit les machines qu'elle nomme (`options.machines`), de toutes les sources.
 	traffic: 'many',
-	// La lecture en cours réunit les lecteurs : Plex (par Tautulli) et Jellyfin dans la même carte.
+	// La lecture en cours réunit les lecteurs : Plex (par Tautulli), Jellyfin, Emby et Silo dans la même carte.
 	'plex-now': 'many',
 	cameras: 'one',
 	downloads: 'one',

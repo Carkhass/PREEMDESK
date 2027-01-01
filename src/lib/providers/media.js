@@ -5,6 +5,7 @@ import { dayKey, episodeTitle, formatBytes } from '#lib/format.js';
 import { language, locale, t } from '#lib/i18n/t.js';
 import { createJellyfin } from './jellyfin.js';
 import { createPlex } from './plex.js';
+import { createSilo } from './silo.js';
 
 const PLEX_LIST_LENGTH = 20;
 const PLEX_EXTRAS_TTL_MS = 120000;
@@ -439,6 +440,9 @@ export function createMedia(providers, json, request) {
 	const emby = providers.emby
 		? createJellyfin(providers.emby.sourceName ?? 'emby', providers.emby, json, request, 'emby')
 		: null;
+	const silo = providers.silo
+		? createSilo(providers.silo.sourceName ?? 'silo', providers.silo, json, request)
+		: null;
 	/** @param {any} p */
 	const arrHeaders = (p) => ({ 'X-Api-Key': p.key });
 	/** @template T @param {() => Promise<T>} load */
@@ -520,6 +524,7 @@ export function createMedia(providers, json, request) {
 	const jellyfinHistoryOnce = slowly(async () => jellyfin?.history(PLEX_LIST_LENGTH) ?? []);
 	const plexHistoryOnce = slowly(async () => plex?.history(PLEX_LIST_LENGTH) ?? []);
 	const embyHistoryOnce = slowly(async () => emby?.history(PLEX_LIST_LENGTH) ?? []);
+	const siloHistoryOnce = slowly(async () => silo?.history(PLEX_LIST_LENGTH) ?? []);
 
 	/** @type {{ at: number, promise: Promise<any> } | undefined} */
 	let activityHit;
@@ -546,8 +551,8 @@ export function createMedia(providers, json, request) {
 			sonarr || radarr || lidarr || abs || overseerr || immich || nextcloud || paperless
 		),
 		hasCalendar: Boolean(sonarr || radarr || lidarr),
-		// Un lecteur au moins : Plex (par Tautulli ou directement), Jellyfin, Emby, Navidrome ou Audiobookshelf.
-		hasPlex: Boolean(tautulli || plex || jellyfin || emby || navidrome || listening),
+		// Un lecteur au moins : Plex (par Tautulli ou directement), Jellyfin, Emby, Silo, Navidrome ou Audiobookshelf.
+		hasPlex: Boolean(tautulli || plex || jellyfin || emby || silo || navidrome || listening),
 
 		/**
 		 * L'adresse du serveur Plex, telle que Tautulli la connaît : la détection y rattache ses flux.
@@ -710,6 +715,20 @@ export function createMedia(providers, json, request) {
 							recent: recent ?? []
 						};
 					})(),
+				silo &&
+					(async () => {
+						const [{ streams, bandwidth }, recent] = await Promise.all([
+							silo.streams(),
+							siloHistoryOnce()
+						]);
+						return {
+							source: 'silo',
+							href: openAddress(providers.silo),
+							streams,
+							bandwidth,
+							recent: recent ?? []
+						};
+					})(),
 				navidrome &&
 					(async () => ({
 						source: 'navidrome',
@@ -766,6 +785,10 @@ export function createMedia(providers, json, request) {
 			if (id.startsWith('emby:')) {
 				const [, name, session] = id.split(':');
 				return emby && name === (providers.emby.sourceName ?? 'emby') ? emby.poster(session) : null;
+			}
+			if (id.startsWith('silo:')) {
+				const [, name, session] = id.split(':');
+				return silo && name === (providers.silo.sourceName ?? 'silo') ? silo.poster(session) : null;
 			}
 			if (!tautulli) return null;
 			const base = `${tautulli.url}/api/v2?apikey=${encodeURIComponent(tautulli.key)}`;

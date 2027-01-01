@@ -325,6 +325,12 @@ export const SOURCES_EN = {
 			'': 'Active Emby streams and recently watched, combined with Plex and Jellyfin in Now Playing. API key: Settings › Advanced › API Keys.'
 		}
 	},
+	silo: {
+		help: "Active streams and recently watched, combined with Plex, Jellyfin and Emby in Now Playing. Use Silo's own address, not its port for Jellyfin apps. An API key limited to the admin:monitor:read scope.",
+		docs: {
+			'': "Active Silo streams and recently watched, combined with Plex, Jellyfin and Emby in Now Playing. API key limited to the admin:monitor:read scope; Silo's own address (port 8090), not its port for Jellyfin apps."
+		}
+	},
 	navidrome: {
 		help: 'Currently playing music in Now Playing alongside movies and series. Any Navidrome account works (non-admin is fine).',
 		docs: {
