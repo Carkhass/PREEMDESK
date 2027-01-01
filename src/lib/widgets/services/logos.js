@@ -179,6 +179,13 @@ export const LOGOS = {
 		's M12 2L16.4 6.4L15.2 7.6L21.6 14L17.4 18.2L16.2 17L11.6 21.6L7 17L8.2 15.8L2.4 10L6.6 5.8L7.8 7ZM9.4 7.8V16.2L16.6 12Z',
 		't M10.6 9.8L14.6 12L10.6 14.2Z'
 	],
+	// Un silo à grain, dessin original : la marque de Silo ne se retouche pas.
+	silo: [
+		'l M6 8.5C6 5 8.7 3.5 12 3.5C15.3 3.5 18 5 18 8.5V21H6Z',
+		's M10.5 2H13.5V3.5H10.5Z',
+		'm M4 21H20M6 8.5H18',
+		't M10 11.75L15.2 14.75L10 17.75Z'
+	],
 	navidrome: [
 		`l ${RING}`,
 		'm M6.2 12A5.8 5.8 0 0 1 12 6.2M17.8 12A5.8 5.8 0 0 1 12 17.8',
@@ -552,9 +559,6 @@ export const LOGOS = {
 		's M9.5 14.5C9.5 11.2 11.5 9.2 14.5 8.5C14.8 11.5 13.5 14.5 9.5 14.5Z'
 	]
 };
-
-// Silo n'a pas encore son tracé : la puce des services inconnus.
-LOGOS.silo = LOGOS.service;
 
 /** Les autres façons de nommer un service. @type {Record<string, string>} */
 const ALIASES = {
