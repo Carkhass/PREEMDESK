@@ -555,7 +555,7 @@ test('Unraid sans charge par cœur ni cache : la carte se replie sur la requête
 	assert.deepEqual(asked, ['complète', 'simple', 'simple']);
 });
 
-test('un service muet est réessayé une fois avant de passer au rouge', async () => {
+test('un service muet est réessayé une fois dans le même relevé', async () => {
 	const { createPing } = await import('#lib/providers/http-ping.js');
 	let calls = 0;
 	// Muet au premier essai (réseau Docker pas encore branché), joignable au second.
@@ -572,13 +572,112 @@ test('un service muet est réessayé une fois avant de passer au rouge', async (
 	const { services } = await ping();
 	assert.equal(services[0].state, 'up');
 	assert.equal(calls, 2);
-	// Toujours muet : rouge, après deux essais.
-	const down = createPing(
-		[{ group: 'g', items: [{ name: 'Sonarr', href: 'http://sonarr:8989' }] }],
-		/** @type {any} */ (async () => null),
-		0
+});
+
+test('une panne de service se confirme : même verdict pour la tuile, la dispo et l’alerte', async () => {
+	const { createPing } = await import('#lib/providers/http-ping.js');
+	const { buildAlerts, createAlertTracker } = await import('#lib/providers/alerts.js');
+	const { uptimeItems } = await import('#lib/history/uptime.js');
+	mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+	try {
+		/** Ce que répond le service : son temps de réponse, ou `null` s'il est mort. @type {number | null} */
+		let delay = 20;
+		const request = async (
+			/** @type {string} */ _,
+			/** @type {{ timeoutMs: number }} */ options
+		) => {
+			if (delay === null || delay > options.timeoutMs) throw new Error('ETIMEDOUT');
+			return { status: 200, ms: delay, body: '' };
+		};
+		const open = (/** @type {string} */ url) =>
+			createPing(
+				[{ group: 'g', items: [{ name: 'Galerie', href: url }] }],
+				/** @type {any} */ (request),
+				0
+			);
+		const tracker = createAlertTracker();
+		let ping = open('http://galerie:1');
+		const read = async (/** @type {number} */ seconds) => {
+			mock.timers.tick(seconds * 1000);
+			const { services } = await ping();
+			return {
+				tile: services[0].state,
+				bar: uptimeItems(services, [])[0]?.state,
+				alerts: tracker.update(buildAlerts({ services })).map(({ ageMs }) => ageMs)
+			};
+		};
+		const up = { tile: 'up', bar: 'up', alerts: [] };
+		assert.deepEqual(await read(0), up);
+
+		// Un raté isolé : rien, et la dispo ne dit ni marche ni panne.
+		delay = null;
+		assert.deepEqual(await read(30), { tile: 'up', bar: undefined, alerts: [] });
+		delay = 20;
+		assert.deepEqual(await read(30), up);
+
+		// Lent, puis normal : jamais une panne.
+		delay = 5000;
+		assert.deepEqual(await read(30), up);
+		assert.deepEqual(await read(30), up);
+		delay = 20;
+		assert.deepEqual(await read(30), up);
+
+		// Muet de suite : les trois basculent ensemble, et l'alerte compte depuis le premier raté.
+		delay = null;
+		await read(30);
+		assert.deepEqual(await read(15), { tile: 'up', bar: undefined, alerts: [] }, '15 s : trop tôt');
+		assert.deepEqual(await read(15), { tile: 'off', bar: 'down', alerts: [30_000] });
+
+		// Un changement de config ne fait pas renaître la panne ; le retour se voit au relevé suivant.
+		ping = open('http://galerie:1');
+		assert.deepEqual(await read(30), { tile: 'off', bar: 'down', alerts: [60_000] });
+		delay = 20;
+		assert.deepEqual(await read(30), up);
+
+		// Au démarrage : inconnu tant que rien n'est confirmé, puis en panne.
+		delay = null;
+		ping = open('http://galerie:2');
+		assert.deepEqual(await read(0), { tile: 'unknown', bar: undefined, alerts: [] });
+		assert.deepEqual(await read(30), { tile: 'off', bar: 'down', alerts: [30_000] });
+	} finally {
+		mock.timers.reset();
+	}
+});
+
+test('une panne non confirmée tait aussi l’alerte de sa source, puis parle pour les deux', async () => {
+	const { buildAlerts, foldIncidents } = await import('#lib/providers/alerts.js');
+	const down = [{ id: 'radarr', name: 'Radarr' }];
+	const providers = { radarr: { url: 'http://radarr:7878' } };
+	const ids = (/** @type {any} */ tile) =>
+		buildAlerts({ services: [{ name: 'Radarr', meta: '', ...tile }], down }, { providers }).map(
+			({ id }) => id
+		);
+	assert.deepEqual(ids({ state: 'up', doubt: true }), []);
+	assert.deepEqual(ids({ state: 'off', since: 1 }), ['service:Radarr']);
+	assert.deepEqual(ids({ state: 'up' }), ['source:radarr']);
+
+	// Repliée sous son conteneur, elle garde l'heure de la première panne.
+	const service = (/** @type {string} */ name, /** @type {number} */ since) =>
+		/** @type {any} */ ({
+			id: `service:${name}`,
+			title: name,
+			meta: '',
+			severity: 'warning',
+			since
+		});
+	const [incident] = foldIncidents(
+		[service('A', 200), service('B', 100)],
+		/** @type {any} */ ([
+			{
+				root: { kind: 'container', name: 'gluetun' },
+				touched: [
+					{ kind: 'service', name: 'A' },
+					{ kind: 'service', name: 'B' }
+				]
+			}
+		])
 	);
-	assert.equal((await down()).services[0].state, 'off');
+	assert.equal(incident.since, 100);
 });
 
 test('écriture du YAML depuis la page : chaque refus du serveur se dit en clair', async () => {

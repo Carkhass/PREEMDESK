@@ -8,6 +8,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **Carte GitHub, un seul dépôt lisible : colonnes équilibrées.** À gauche la matrice puis les actions récentes, à droite
   les pull requests ouvertes puis les derniers commits, un filet entre deux blocs. Chaque colonne se remplit pour
   elle-même ; un dépôt avec trop peu d'actions ou de commits passe sur une seule colonne au lieu de laisser un trou.
+- **Fini les fausses coupures des services.** Une panne n'est retenue qu'après 20 s sans aucune réponse, sur plusieurs
+  relevés : la tuile, la barre de disponibilité et l'alerte basculent ensemble, et l'alerte compte depuis le premier
+  raté. Un relevé manqué isolé ne laisse plus de barre rouge. Un service lent a jusqu'à 8 s pour répondre au second essai :
+  il reste en ligne, avec son temps de réponse. L'historique déjà enregistré ne change pas.
 - **Réseau local : un bouton `FILTRES` dans la barre de la carte.**
   - À gauche de `HORS LIGNE`, il ouvre un menu avec la connexion (Câble, Wi-Fi) et les types d’appareils, chacun avec sa
     pastille et son compte, plus `TOUT AFFICHER`. Cocher agit aussitôt sans fermer le menu ; Échap ou un clic dehors le

@@ -114,10 +114,12 @@ export function uptimeItems(services, guests, topology = {}) {
 	);
 	/** @type {UptimeItem[]} */
 	const items = (services ?? [])
-		// Sans relevé (unknown) ou éteinte avec sa source (stopped), la tuile ne dit rien sur la disponibilité.
+		// Sans relevé (unknown), sur un raté à confirmer (doubt) ou éteinte avec sa source (stopped), la tuile ne
+		// dit rien sur la disponibilité.
 		.filter(
 			(tile) =>
 				tile?.name &&
+				!tile.doubt &&
 				['up', 'warn', 'off'].includes(tile.state) &&
 				!skip.has(tile.name) &&
 				!skip.has(`service:${tile.name}`)

@@ -812,7 +812,11 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   chaque tuile et invité Proxmox dans son historique, 3 mesures à 0 ou 1, en panne, dégradé, maintenance, sur un an ;
   `archive.js` conserve les fractions de temps de ces trois mesures sans arrondi, y compris pour la tranche en
   cours. Les autres courbes gardent l'arrondi au dixième. Pour les tuiles de Services, `uptimeItems` relève
-  uniquement les états `up`, `warn` et `off`. Un invité Proxmox surveillé à l'arrêt compte toujours comme une panne.
+  uniquement les états `up`, `warn` et `off`. Une panne se confirme dans la sonde elle-même (`http-ping.js`,
+  `CONFIRM_MS`, 20 s sans réponse depuis le premier raté), pour que tuile, barre et alerte aient le même verdict : d'ici
+  là, la tuile garde son état, marquée `doubt`, et la dispo ne note rien. Le second essai attend 8 s au lieu de 3 : lent
+  n'est pas mort. Les ratés se retiennent par adresse, hors de `createPing`, pour survivre à un changement de config.
+  Au démarrage, un service muet est `unknown` avant d'être `off`. Un invité Proxmox surveillé à l'arrêt compte toujours comme une panne.
   Une tranche sans relevé reste grise. Le taux compte le temps hors panne sur le temps
   surveillé, maintenance à part ; journal des alertes dans `history/alerts.json`, un an, 5 000 au plus ;
   `maintenance:` plage ou créneau, alertes en sourdine marquées de son nom) ; `/api/health` et `/metrics` Prometheus (faits) ; thème

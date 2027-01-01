@@ -19,13 +19,12 @@ import { gitAlerts } from './git.js';
 import { providerInstances } from '#lib/config/instances.js';
 import { SOURCES } from '#lib/sources/index.js';
 import { tileOf } from './tile-of.js';
+import { CONFIRM_MS } from './http-ping.js';
 
 export { tileOf };
 
 const DEFAULT_DISK_PERCENT = 90;
 const DEFAULT_DISK_CRITICAL_PERCENT = 97;
-/** Une panne ne compte qu'après ce délai : une réponse perdue ne déclenche pas d'alarme. */
-const CONFIRM_MS = 20000;
 
 /** Gravité par défaut de chaque source, tirée de sa fiche. Le tag `severity` de la config la remplace. */
 const DEFAULT_SEVERITY = Object.fromEntries(
@@ -43,6 +42,7 @@ const DEFAULT_SEVERITY = Object.fromEntries(
  *   service?: string,
  *   short?: string,
  *   flappy?: boolean,
+ *   since?: number,
  *   foldedIds?: string[],
  *   warn?: boolean
  * }} Alert
@@ -151,6 +151,8 @@ export function foldIncidents(alerts, incidents) {
 			(worst, alert) => (alert && RANK[alert.severity] > RANK[worst] ? alert.severity : worst),
 			/** @type {Severity} */ ('info')
 		);
+		// Les pannes repliées sont déjà confirmées : l'incident part de la première, sans attendre de nouveau.
+		const since = [own, ...folded].flatMap((alert) => alert?.since ?? []).sort((a, b) => a - b)[0];
 		/** @type {Alert & { foldedIds?: string[] }} */
 		const alert = {
 			...own,
@@ -158,6 +160,7 @@ export function foldIncidents(alerts, incidents) {
 			title: t('alert.incident', { name: root.name, n: touched.length }),
 			meta: [root.reason, touched.map((link) => link.name).join(', ')].filter(Boolean).join(' · '),
 			severity,
+			since,
 			flappy: true,
 			foldedIds: own ? [...ids, own.id] : [...ids]
 		};
@@ -249,6 +252,7 @@ export function buildAlerts(
 				meta: service.meta,
 				href: service.href,
 				severity: service.severity ?? 'warning',
+				since: service.since,
 				flappy: true
 			});
 		} else if (service.state === 'warn') {
@@ -355,6 +359,8 @@ export function buildAlerts(
 	 */
 	const joinTile = (source, severity, note) => {
 		const tile = tileOf(services, source);
+		// La tuile se tait mais sa panne n'est pas confirmée : elle parlera pour les deux.
+		if (tile?.doubt) return true;
 		const alert = tile?.state === 'off' && alerts.find((a) => a.id === `service:${tile.name}`);
 		if (!alert) return false;
 		if (RANK[severity] > RANK[alert.severity]) alert.severity = severity;
@@ -486,13 +492,13 @@ export function createAlertTracker(clock = Date.now) {
 				if (!active.has(id)) known.delete(id);
 			}
 			const result = [];
-			for (const { flappy, foldedIds, ...alert } of alerts) {
+			for (const { flappy, foldedIds, since, ...alert } of alerts) {
 				let entry = known.get(alert.id);
 				if (!entry) {
 					// Si une panne de service déjà vue se replie sous un incident parent, conserver son « vu ».
 					const inherited = foldedIds?.map((id) => previous.get(id)).find(Boolean);
 					entry = {
-						since: inherited?.since ?? now,
+						since: inherited?.since ?? since ?? now,
 						title: alert.title,
 						seen: inherited?.seen ?? false
 					};

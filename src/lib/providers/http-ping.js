@@ -2,11 +2,25 @@ import { t } from '#lib/i18n/t.js';
 
 const HISTORY = 16;
 const TIMEOUT_MS = 3000;
+/** Le second essai attend plus longtemps : un service lent finit par répondre, un service mort non. */
+const SLOW_TIMEOUT_MS = 8000;
 /**
- * Un service muet est réessayé une fois avant de passer au rouge : au démarrage du conteneur, le
+ * Une panne ne compte qu'après ce délai sans la moindre réponse, donc après plusieurs relevés. La même règle
+ * pour la tuile, la barre de dispo et l'alerte.
+ */
+export const CONFIRM_MS = 20000;
+/**
+ * Un service muet est réessayé une fois dans le même relevé : au démarrage du conteneur, le
  * réseau Docker partagé peut n'être branché qu'après quelques secondes, et un raté isolé ne dit rien.
  */
 export const RETRY_MS = 3000;
+
+/**
+ * La dernière réponse de chaque adresse, et depuis quand elle se tait. Hors de `createPing` : un changement de
+ * config ne doit pas faire renaître les pannes en cours.
+ * @type {Map<string, { last?: ReturnType<typeof pingState>, since?: number }>}
+ */
+const KNOWN = new Map();
 
 /**
  * Résultat d'un test HTTP. Toute réponse sous 500 prouve que le service tourne : une page
@@ -65,18 +79,39 @@ export function createPing(groups, request, retryMs = RETRY_MS) {
 			return { ...base, state: 'unknown', meta: item.meta ?? t('non surveillé'), spark: [] };
 		}
 		// Aucun identifiant n'est envoyé : accepter un certificat auto-signé ne risque rien ici.
-		const ask = () =>
-			request(item.ping ?? item.href, {
-				timeoutMs: TIMEOUT_MS,
+		const url = item.ping ?? item.href;
+		/** @param {number} timeoutMs */
+		const ask = (timeoutMs) =>
+			request(url, {
+				timeoutMs,
 				insecure: true,
 				headersOnly: true
 			}).catch(() => null);
-		const result =
-			(await ask()) ?? (await new Promise((resolve) => setTimeout(resolve, retryMs)).then(ask));
-		const { state, meta } = pingState(result?.status ?? null, result?.ms);
-		const spark = [...(latencies.get(item.name) ?? []), result?.ms ?? 0].slice(-HISTORY);
+		const { last, since = Date.now() } = KNOWN.get(url) ?? {};
+		const isDown = () => Date.now() - since >= CONFIRM_MS;
+		// Déjà en panne : un seul essai, pour ne pas retarder les autres tuiles à chaque relevé.
+		const first = isDown() ? null : await ask(TIMEOUT_MS);
+		if (!first && !isDown()) await new Promise((resolve) => setTimeout(resolve, retryMs));
+		const result = first ?? (await ask(SLOW_TIMEOUT_MS));
+		const answer = pingState(result?.status ?? null, result?.ms);
+		KNOWN.set(url, result ? { last: answer } : { last, since });
+		// Un raté, pas encore une panne : la tuile garde son état, et `doubt` dit de ne rien en conclure.
+		const doubt = !result && !isDown();
+		const { state, meta } = doubt
+			? (last ?? { state: 'unknown', meta: t('Vérification…') })
+			: answer;
+		const spark = [...(latencies.get(item.name) ?? []), ...(doubt ? [] : [result?.ms ?? 0])].slice(
+			-HISTORY
+		);
 		latencies.set(item.name, spark);
-		return { ...base, state, meta: state === 'up' ? (item.meta ?? meta) : meta, spark };
+		return {
+			...base,
+			state,
+			meta: state === 'up' ? (item.meta ?? meta) : meta,
+			...(doubt ? { doubt } : {}),
+			...(state === 'off' ? { since } : {}),
+			spark
+		};
 	}
 
 	return async () => ({
