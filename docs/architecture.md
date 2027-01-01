@@ -214,6 +214,10 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   d'origine : artifact « Plateau Preemdesk ». L'en-tête se pose en haut ou en bas (`layouts.header.side`, EN-TÊTE HAUT /
   BAS en édition) : en bas, le bandeau passe en haut la liste des alertes s'ouvre au-dessus du
   bouton ; la pile d'un écran étroit garde l'en-tête en haut.
+- **Ce qu'une modification du plateau recalcule** — Chaque case franchie recrée les emplacements (`slot`) de toutes les
+  cartes. `slotCard` lit donc la clé de données à part (`{@const dataKey}`) : elle ne change pas, et une carte qui ne
+  bouge pas ne refait rien. Lue dans `slot`, elle faisait passer ses données pour nouvelles, et la Topologie recalculait
+  son Plan 2D (50 à 150 ms) à chaque case, pour n'importe quelle carte tirée. `e2e/plan2d.spec.js` compte les calculs.
 - **Alerte critique** — `src/lib/ui/alert-banner.js` (logique pure testée : textes, titre propre hors panne,
   correspondance incident → desk via `tileOf` et `CARD_SOURCES`) ; `AlertButton.svelte`, seul bouton pour tous les écrans ;
   `AlertTab.svelte`, le tracé, les effets, le cycle de vie et la liste. `Header.place()` pose le bouton, hors du flux, à

@@ -3036,6 +3036,8 @@
 	/** @type {boolean} */ onBoard = false
 )}
 	{@const { Component, meta } = WIDGETS[slot.type]}
+	<!-- Une modification du plateau recrée chaque `slot` : lue à part, la clé ne change pas, et les données de la carte non plus. -->
+	{@const dataKey = slot.dataKey}
 	{#snippet servicesControls()}
 		<ServicesControls
 			{appearance}
@@ -3096,7 +3098,7 @@
 						: null}
 				>
 					<Component
-						{...widgetProps(slot.dataKey)}
+						{...widgetProps(dataKey)}
 						options={slot.type === 'services' ? servicesOptionsOf(slot) : slot.options}
 						searching={!!query.trim()}
 						tabs={slot.type === 'services' ? servicesControls : undefined}

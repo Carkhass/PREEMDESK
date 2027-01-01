@@ -10,6 +10,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 - **Lecture : dans les derniers vus, le nom prend la place libre** d'une carte large au lieu d'être coupé à 7rem, quel que
   soit le lecteur. Un nom très long défile toujours, sans écraser le titre.
 ### Corrections
+- **Mode édition plus fluide** : modifier une carte ne fait plus recalculer les autres. Sur un desk avec une Topologie
+  chargée en `PLAN 2D`, chaque case franchie bloquait la page, même en tirant une carte sans rapport.
 - **Plan 2D de la Topologie calculé plus vite**, près de deux fois sur un homelab chargé : les règles de pluriel de la
   langue ne sont plus reconstruites à chaque texte.
 

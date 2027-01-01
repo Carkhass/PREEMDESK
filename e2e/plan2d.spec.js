@@ -28,6 +28,13 @@ layouts:
       plateau: { cols: 78, rows: 39 }
       widgets:
         - { type: topology, x: 0, y: 0, w: 26, h: 26 }
+    - id: geste
+      name: GESTE
+      plateau: { cols: 78, rows: 39 }
+      widgets:
+        - { type: topology, x: 0, y: 0, w: 42, h: 26 }
+        - { type: git, x: 42, y: 0, w: 36, h: 26 }
+        - { type: uptime, x: 0, y: 26, w: 30, h: 8 }
 `;
 
 /** @type {import('node:child_process').ChildProcess} */
@@ -496,4 +503,72 @@ test('topologie (finition 3) : compteur d’anomalies identique en 3D ISO et Pla
 	await page.keyboard.press('Escape');
 	await expect(cardCounter).toBeVisible();
 	await expect(cardCounter).toHaveText(/1 ANOMALIE/i);
+});
+
+/** Un bout de texte que la fonction garde une fois réduite par le build : il la retrouve. */
+const PLAN = 'footText:';
+const MODEL = 'dockerHost:';
+
+/**
+ * Compte les appels d'une fonction de la page, sans rien y ajouter : la couverture du moteur, remise à zéro à chaque
+ * lecture. @param {import('@playwright/test').Page} page
+ */
+async function callCounter(page) {
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send('Debugger.enable');
+	await cdp.send('Profiler.enable');
+	await cdp.send('Profiler.startPreciseCoverage', { callCount: true, detailed: false });
+	/** @type {Map<string, string>} */
+	const sources = new Map();
+	/** @param {string[]} marks */
+	return async (...marks) => {
+		const { result } = await cdp.send('Profiler.takePreciseCoverage');
+		const counts = marks.map(() => 0);
+		for (const { scriptId, url, functions } of result) {
+			if (!url.includes('/_app/')) continue;
+			if (!sources.has(scriptId)) {
+				const { scriptSource } = await cdp.send('Debugger.getScriptSource', { scriptId });
+				sources.set(scriptId, scriptSource);
+			}
+			const source = /** @type {string} */ (sources.get(scriptId));
+			marks.forEach((mark, i) => {
+				const at = source.indexOf(mark);
+				if (at === -1) return;
+				// La plus petite fonction nommée qui contient le repère.
+				const own = functions
+					.filter(({ functionName }) => functionName)
+					.map(({ ranges }) => ranges[0])
+					.filter((range) => range.startOffset <= at && range.endOffset > at)
+					.sort((a, b) => a.endOffset - a.startOffset - (b.endOffset - b.startOffset))[0];
+				counts[i] += own?.count ?? 0;
+			});
+		}
+		return counts;
+	};
+}
+
+/** Le desk `geste` en mode édition. @param {import('@playwright/test').Page} page @param {any} [data] */
+async function openEditing(page, data = homelab) {
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await open(page, { desk: 'geste', data });
+	await page.getByRole('button', { name: 'Modifier la disposition' }).click();
+	await expect(page.locator('[data-key="topology"] .editor')).toBeVisible();
+	await page.waitForTimeout(600);
+}
+
+test('édition : redimensionner une autre carte ne recalcule pas le plan', async ({ page }) => {
+	await openEditing(page);
+	const calls = await callCounter(page);
+	const size = page.locator('[data-key="uptime"] .size');
+	await expect(size).toHaveText(/^30 ×/);
+	await page.locator('[data-key="uptime"] .grip').press('Shift+ArrowRight');
+	await expect(size).toHaveText(/^31 ×/);
+	await page.waitForTimeout(300);
+	expect(await calls(PLAN, MODEL)).toEqual([0, 0]);
+	// Le compteur compte : la Topologie elle-même, elle, se recalcule.
+	await page.locator('[data-key="topology"] .grip').press('Shift+ArrowDown');
+	await page.waitForTimeout(300);
+	const [plans, models] = await calls(PLAN, MODEL);
+	expect(plans).toBeGreaterThan(0);
+	expect(models).toBeGreaterThan(0);
 });
