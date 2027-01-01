@@ -253,12 +253,10 @@ test("réseau local : les étiquettes d'arcs nomment chaque classe avec son nomb
 	});
 	expect(check).toEqual([]);
 
-	// Masquer la classe Téléphones via la roue crantée (visible sans survol dans la barre) retire son étiquette d'arc ; la réactiver la remet.
+	// Masquer la classe Téléphones via FILTRES retire son étiquette d'arc ; la réactiver la remet.
 	const bar = page.locator('.lan .filters');
-	const gear = bar.getByRole('button', { name: 'Options de la carte' });
-	await expect(gear).toBeVisible();
-	await gear.click();
-	const pop = page.locator('.gear-panel:popover-open');
+	await bar.getByRole('button', { name: /^FILTRES/ }).click();
+	const pop = page.locator('.filter-pop:popover-open');
 	await expect(pop).toBeVisible();
 	const phoneBox = pop.getByRole('checkbox', { name: /Téléphones/i });
 	await phoneBox.uncheck();
@@ -279,235 +277,183 @@ test("réseau local : les étiquettes d'arcs nomment chaque classe avec son nomb
 	expect(afterOff).not.toEqual(initial);
 });
 
-test('réseau local : filtres dans la roue crantée, N MASQUÉS sans déplacement, persistance et clavier', async ({
+/** La place de chaque commande de la barre et de la scène. @param {import('@playwright/test').Page} page */
+const places = (page) =>
+	page.evaluate(() =>
+		['.lan-filter', '.lan-filter + button', '.export-btn', '.stage'].map((selector) => {
+			const r = /** @type {Element} */ (
+				document.querySelector(`.lan ${selector}`)
+			).getBoundingClientRect();
+			return { x: r.x, y: r.y, width: r.width, height: r.height };
+		})
+	);
+
+test('réseau local : menu FILTRES, compte sans déplacement, persistance et clavier', async ({
 	page
 }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.setViewportSize({ width: 1460, height: 900 });
 	await page.goto(`${base}/?desk=main`);
 	await expect(page.locator('.lan .scene.ready')).toBeVisible();
+	await page.evaluate(() => document.fonts.ready);
 
-	// La barre ne garde que HORS LIGNE, EXPORT et la roue crantée (visible SANS survol, pas dans .head).
-	const card = page.locator('.card:has(.lan)').first();
-	await expect(card.locator('.head .actions')).toHaveCount(0);
 	const bar = page.locator('.lan .filters');
-	const gear = bar.getByRole('button', { name: 'Options de la carte' });
-	await expect(bar.getByRole('button', { name: /HORS LIGNE/i })).toBeVisible();
-	await expect(bar.getByRole('button', { name: /EXPORT/i })).toBeVisible();
-	await expect(gear).toBeVisible();
-	await expect(bar.getByRole('button', { name: /CÂBLE/i })).toHaveCount(0);
-	await expect(bar.getByRole('button', { name: /WI-FI/i })).toHaveCount(0);
-	await expect(bar.getByRole('button', { name: /TÉLÉPHONES/i })).toHaveCount(0);
+	const button = bar.getByRole('button', { name: /^FILTRES/ });
+	const pop = page.locator('.filter-pop:popover-open');
+	await expect(button).toHaveAttribute('aria-expanded', 'false');
+	await expect(button).toHaveAccessibleName('FILTRES');
 	await expect(bar.getByRole('button', { name: /MASQUÉ/i })).toHaveCount(0);
+	// Sans source, ni rythme ni assistant : la roue n'a rien à régler, elle ne s'affiche pas.
+	await expect(page.locator('.lan .gear')).toHaveCount(0);
 
-	const exportBtn = bar.getByRole('button', { name: /EXPORT/i });
-	const stage = page.locator('.lan .stage');
-	const exportBefore = /** @type {{x:number,y:number,width:number,height:number}} */ (
-		await exportBtn.boundingBox()
-	);
-	const gearBefore = /** @type {{x:number,y:number,width:number,height:number}} */ (
-		await gear.boundingBox()
-	);
-	const stageBefore = /** @type {{x:number,y:number,width:number,height:number}} */ (
-		await stage.boundingBox()
-	);
-	// La roue est juste à droite d'EXPORT, sur la même ligne et de même hauteur.
-	expect(gearBefore.x).toBeGreaterThanOrEqual(exportBefore.x + exportBefore.width - 1);
-	expect(Math.abs(gearBefore.y - exportBefore.y)).toBeLessThanOrEqual(2);
-	expect(Math.abs(gearBefore.height - exportBefore.height)).toBeLessThanOrEqual(2);
+	// Juste à gauche de HORS LIGNE, même ligne et même hauteur.
+	const before = await places(page);
+	const [filterBox, offlineBox] = before;
+	expect(filterBox.x + filterBox.width).toBeLessThanOrEqual(offlineBox.x + 6);
+	expect(filterBox.y).toBeCloseTo(offlineBox.y, 0);
+	expect(filterBox.height).toBeCloseTo(offlineBox.height, 0);
 
-	// Ouvre la roue crantée existante (alignée à droite, entièrement dans l'écran) : section AFFICHER.
-	await gear.click();
-	const pop = page.locator('.gear-panel:popover-open');
+	await button.click();
 	await expect(pop).toBeVisible();
-	const popDeskBox = /** @type {{x:number,y:number,width:number,height:number}} */ (
+	await expect(button).toHaveAttribute('aria-expanded', 'true');
+	const popBox = /** @type {{x:number,y:number,width:number,height:number}} */ (
 		await pop.boundingBox()
 	);
-	expect(popDeskBox.x).toBeGreaterThanOrEqual(0);
-	expect(popDeskBox.x + popDeskBox.width).toBeLessThanOrEqual(1460);
-	const showGroup = pop.getByRole('group', { name: 'AFFICHER' });
-	await expect(showGroup).toBeVisible();
-	await expect(showGroup.getByRole('checkbox', { name: /Câble/i })).toBeChecked();
-	await expect(showGroup.getByRole('checkbox', { name: /Wi-Fi/i })).toBeChecked();
-	const resetBtn = showGroup.getByRole('button', { name: 'TOUT AFFICHER' });
-	await expect(resetBtn).toBeDisabled();
+	expect(popBox.y).toBeGreaterThanOrEqual(filterBox.y + filterBox.height);
+	const group = pop.getByRole('group', { name: 'AFFICHER' });
+	const wired = group.getByRole('checkbox', { name: /Câble/i });
+	await expect(wired).toBeChecked();
+	await expect(group.getByRole('checkbox', { name: /Wi-Fi/i })).toBeChecked();
+	const reset = group.getByRole('button', { name: 'TOUT AFFICHER' });
+	await expect(reset).toBeDisabled();
 
-	// Décocher Téléphones agit immédiatement sans refermer la roue et fait apparaître 3 MASQUÉS sans rien déplacer.
-	await showGroup.getByRole('checkbox', { name: /Téléphones/i }).uncheck();
+	// Décocher agit aussitôt, sans fermer le menu ; le compte apparaît sans rien déplacer.
+	await group.getByRole('checkbox', { name: /Téléphones/i }).uncheck();
 	await expect(pop).toBeVisible();
-	await expect(resetBtn).toBeEnabled();
+	await expect(reset).toBeEnabled();
+	await expect(button).toHaveText(/FILTRES·3$/);
+	await expect(button).toHaveAccessibleDescription('3 appareils masqués');
 	await expect(page.locator('.lan .arc-label[data-kind="phone"]')).toHaveCount(0);
+	expect(await places(page)).toEqual(before);
+
+	// Échap, puis un clic dehors : le menu se ferme et le bouton reprend le focus.
 	await page.keyboard.press('Escape');
 	await expect(pop).toHaveCount(0);
+	await expect(button).toBeFocused();
+	await expect(button).toHaveAttribute('aria-expanded', 'false');
+	await button.click();
+	await expect(pop).toBeVisible();
+	await page.mouse.click(1455, 895);
+	await expect(pop).toHaveCount(0);
+	await expect(button).toBeFocused();
+	await expect(button).toHaveAttribute('aria-expanded', 'false');
 
-	const hiddenBtn = bar.getByRole('button', { name: /3 MASQUÉS/i });
-	await expect(hiddenBtn).toBeVisible();
-	const exportAfter = /** @type {{x:number,y:number,width:number,height:number}} */ (
-		await exportBtn.boundingBox()
-	);
-	const stageAfter = /** @type {{x:number,y:number,width:number,height:number}} */ (
-		await stage.boundingBox()
-	);
-	expect(Math.abs(exportAfter.x - exportBefore.x)).toBeLessThanOrEqual(0.5);
-	expect(Math.abs(exportAfter.y - exportBefore.y)).toBeLessThanOrEqual(0.5);
-	expect(Math.abs(stageAfter.y - stageBefore.y)).toBeLessThanOrEqual(0.5);
-	expect(Math.abs(stageAfter.height - stageBefore.height)).toBeLessThanOrEqual(0.5);
-
-	// Rechargement : les choix survivent dans localStorage (preemdesk.lan.filters).
+	// Les choix survivent au rechargement (preemdesk.lan.filters).
 	await page.reload();
 	await expect(page.locator('.lan .scene.ready')).toBeVisible();
-	await expect(bar.getByRole('button', { name: /3 MASQUÉS/i })).toBeVisible();
+	await expect(button).toHaveText(/FILTRES·3$/);
 	await expect(page.locator('.lan .arc-label[data-kind="phone"]')).toHaveCount(0);
 
-	// Activer HORS LIGNE inclut les hors ligne masqués dans le compte (3 en ligne + 7 hors ligne = 10).
-	const offlineBtn = bar.getByRole('button', { name: /HORS LIGNE/i });
-	await offlineBtn.click();
-	await expect(bar.getByRole('button', { name: /10 MASQUÉS/i })).toBeVisible();
-	await offlineBtn.click();
-	await expect(bar.getByRole('button', { name: /3 MASQUÉS/i })).toBeVisible();
+	// HORS LIGNE affiché : les hors ligne masqués comptent aussi (3 en ligne + 7 hors ligne).
+	const offline = bar.getByRole('button', { name: /^HORS LIGNE/ });
+	await offline.click();
+	await expect(button).toHaveText(/FILTRES·10$/);
+	await offline.click();
+	await expect(button).toHaveText(/FILTRES·3$/);
 
-	// Barre sur une seule ligne à 1460 px et 2560 px avec HORS LIGNE, 3 MASQUÉS, EXPORT et la roue.
-	for (const width of [1460, 2560]) {
-		await page.setViewportSize({ width, height: 900 });
-		const rects = await bar.locator('> *').evaluateAll((els) =>
-			els.map((el) => {
-				const r = el.getBoundingClientRect();
-				return { top: r.top, right: r.right };
-			})
-		);
-		expect(rects.length).toBe(3);
-		expect(
-			Math.max(...rects.map((r) => r.top)) - Math.min(...rects.map((r) => r.top))
-		).toBeLessThanOrEqual(4);
-		expect(Math.max(...rects.map((r) => r.right))).toBeLessThanOrEqual(width);
-	}
+	// Au clavier.
+	await button.focus();
+	await page.keyboard.press('Enter');
+	await expect(pop).toBeVisible();
+	await wired.focus();
+	await page.keyboard.press('Space');
+	await expect(wired).not.toBeChecked();
+	await page.keyboard.press('Space');
+	await expect(wired).toBeChecked();
+	await reset.click();
+	await expect(pop).toBeVisible();
+	await expect(button).toHaveAccessibleName('FILTRES');
+	await page.keyboard.press('Escape');
+	await expect(button).toBeFocused();
+});
+
+test('réseau local : FILTRES dans POULS, en visite extérieure et en kiosque', async ({ page }) => {
+	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.setViewportSize({ width: 1460, height: 900 });
+	const button = page.locator('.lan .filters').getByRole('button', { name: /^FILTRES/ });
+	const pop = page.locator('.filter-pop:popover-open');
 
-	// Cliquer sur N MASQUÉS ouvre la roue sur la section AFFICHER et y place le focus.
-	await bar.getByRole('button', { name: /3 MASQUÉS/i }).click();
-	await expect(pop).toBeVisible();
-	await expect
-		.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('.lan-show'))))
-		.toBe(true);
-
-	// Clavier : Espace sur Câble masque puis rétablit le câble ; TOUT AFFICHER rétablit tout ; Échap rend le focus à la roue.
-	await page.keyboard.press('Space');
-	await expect(pop.getByRole('checkbox', { name: /Câble/i })).not.toBeChecked();
-	await page.keyboard.press('Space');
-	await expect(pop.getByRole('checkbox', { name: /Câble/i })).toBeChecked();
-
-	await pop.getByRole('button', { name: 'TOUT AFFICHER' }).click();
-	await expect(pop).toBeVisible();
-	await expect(bar.getByRole('button', { name: /MASQUÉ/i })).toHaveCount(0);
+	await page.goto(`${base}/?desk=pouls`);
+	const tab = page
+		.getByRole('navigation', { name: 'Vues' })
+		.getByRole('button', { name: 'RÉSEAU LOCAL' });
+	await tab.click();
+	await button.click();
+	await pop.getByRole('checkbox', { name: /Téléphones/i }).uncheck();
+	await expect(button).toHaveText(/FILTRES·3$/);
+	// Échap ferme le menu, pas l'onglet.
 	await page.keyboard.press('Escape');
 	await expect(pop).toHaveCount(0);
-	await expect(gear).toBeFocused();
-});
+	await expect(button).toBeVisible();
 
-test('réseau local : roue crantée dans POULS, à 390 px (tactile 44 px), visite extérieure et kiosque', async ({
-	browser
-}) => {
-	// 1. Onglet de la vue en étiquettes (POULS) : roue dans la barre, visible SANS survol, plus de tagAction.
-	const ctx = await browser.newContext({
-		viewport: { width: 1460, height: 900 },
-		reducedMotion: 'reduce'
-	});
-	const page = await ctx.newPage();
-	await page.goto(`${base}/?desk=pouls`);
-	await page
-		.getByRole('navigation', { name: 'Vues' })
-		.getByRole('button', { name: 'RÉSEAU LOCAL' })
-		.click();
-	await expect(page.locator('.lan .scene.ready')).toBeVisible();
-	const card = page.locator('.card:has(.lan)').first();
-	await expect(card.locator('.head .actions')).toHaveCount(0);
-	const poulsGear = page
-		.locator('.lan .filters')
-		.getByRole('button', { name: 'Options de la carte' });
-	await expect(poulsGear).toBeVisible();
-	await poulsGear.click();
-	const pop = page.locator('.gear-panel:popover-open');
-	await expect(pop).toBeVisible();
-	await pop.getByRole('checkbox', { name: /Wi-Fi/i }).uncheck();
-	await page.keyboard.press('Escape');
-	await expect(page.locator('.lan .filters button', { hasText: /MASQUÉS?/i })).toBeVisible();
-	await page.locator('.lan .filters button', { hasText: /MASQUÉS?/i }).click();
-	await expect(pop).toBeVisible();
-	await pop.getByRole('button', { name: 'TOUT AFFICHER' }).click();
-	await page.keyboard.press('Escape');
-
-	// 2. Visite extérieure (?zone=outside) : filtres locaux utilisables, aucun réglage d'écriture modifiable ni IA.
 	await page.goto(`${base}/?desk=main&zone=outside`);
-	await expect(page.locator('.lan .scene.ready')).toBeVisible();
-	const outGear = page
-		.locator('.lan .filters')
-		.getByRole('button', { name: 'Options de la carte' });
-	await expect(outGear).toBeVisible();
-	await outGear.click();
-	await expect(pop).toBeVisible();
-	for (const sel of await pop.locator('select').all()) {
-		await expect(sel).toBeDisabled();
-	}
-	await expect(pop.getByRole('button', { name: /ENVOYER À L’IA/i })).toHaveCount(0);
-	await pop.getByRole('checkbox', { name: /Téléphones/i }).uncheck();
-	await expect(page.locator('.lan .filters button', { hasText: /3 MASQUÉS/i })).toBeVisible();
+	await expect(button).toHaveText(/FILTRES·3$/);
+	await button.click();
 	await pop.getByRole('button', { name: 'TOUT AFFICHER' }).click();
-	await page.keyboard.press('Escape');
+	await expect(button).toHaveAccessibleName('FILTRES');
+	await pop.getByRole('checkbox', { name: /Téléphones/i }).uncheck();
+	await expect(button).toHaveText(/FILTRES·3$/);
 
-	// 3. Mode kiosque (?kiosk=1) : pas de roue, et même avec des filtres masquants dans localStorage, aucun appareil caché.
-	await page.evaluate(() => {
-		localStorage.setItem(
-			'preemdesk.lan.filters',
-			JSON.stringify({ wifi: true, wired: true, offline: false, off: { phone: true } })
-		);
-	});
+	// Kiosque : pas de bouton, et le masquage enregistré est ignoré.
 	await page.goto(`${base}/?desk=main&kiosk=1`);
 	await expect(page.locator('.lan .scene.ready')).toBeVisible();
-	await expect(page.locator('.lan .filters .gear')).toBeHidden();
+	await expect(button).toHaveCount(0);
 	await expect(page.locator('.lan .arc-label[data-kind="phone"]').first()).toBeVisible();
-	await ctx.close();
-
-	// 4. Mobile 390 px (tactile, cibles >= 44 px, barre sur une ligne, roue visible sans survol, popover dans l'écran)
-	const mobCtx = await browser.newContext({
-		viewport: { width: 390, height: 844 },
-		hasTouch: true,
-		reducedMotion: 'reduce'
-	});
-	const mob = await mobCtx.newPage();
-	await mob.goto(`${base}/?desk=main`);
-	await expect(mob.locator('.lan .scene.ready')).toBeVisible();
-	const mobCard = mob.locator('.card:has(.lan)').first();
-	const mobGear = mob.locator('.lan .filters').getByRole('button', { name: 'Options de la carte' });
-	await expect(mobGear).toBeVisible();
-	// Le premier appui active la carte (`touchCard`), le suivant ouvre la roue.
-	await mobCard.tap({ position: { x: 20, y: 20 } });
-	await mobGear.tap();
-	const mobPop = mob.locator('.gear-panel:popover-open');
-	await expect(mobPop).toBeVisible();
-	const popBox = /** @type {{x:number,y:number,width:number,height:number}} */ (
-		await mobPop.boundingBox()
-	);
-	expect(popBox.x).toBeGreaterThanOrEqual(0);
-	expect(popBox.x + popBox.width).toBeLessThanOrEqual(391);
-	const optHeights = await mobPop
-		.locator('.lan-opt')
-		.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
-	expect(optHeights.length).toBeGreaterThanOrEqual(4);
-	for (const h of optHeights) expect(h).toBeGreaterThanOrEqual(43.5);
-
-	await mobPop.getByRole('checkbox', { name: /Téléphones/i }).uncheck();
-	await mobPop.getByRole('button', { name: /FERMER/i }).click();
-	// Barre sur une seule ligne : HORS LIGNE, 3 MASQUÉS, EXPORT et la roue alignés sans déborder ni couper.
-	const barRects = await mob.locator('.lan .filters > *').evaluateAll((els) =>
-		els.map((el) => {
-			const r = el.getBoundingClientRect();
-			return { top: r.top, bottom: r.bottom, right: r.right };
-		})
-	);
-	expect(barRects.length).toBe(3);
-	expect(
-		Math.max(...barRects.map((r) => r.top)) - Math.min(...barRects.map((r) => r.top))
-	).toBeLessThanOrEqual(6);
-	expect(Math.max(...barRects.map((r) => r.right))).toBeLessThanOrEqual(390);
-	await mobCtx.close();
 });
+
+for (const width of [390, 360]) {
+	test(`réseau local : FILTRES au doigt à ${width} px, cibles de 44 px et barre sur une ligne`, async ({
+		browser
+	}) => {
+		const context = await browser.newContext({
+			viewport: { width, height: 844 },
+			hasTouch: true,
+			isMobile: true,
+			reducedMotion: 'reduce'
+		});
+		const page = await context.newPage();
+		await page.goto(`${base}/?desk=main`);
+		await expect(page.locator('.lan .scene.ready')).toBeVisible();
+		const button = page.locator('.lan-filter');
+		// Le premier appui active la carte (`touchCard`), le suivant ouvre le menu.
+		await page
+			.locator('.card:has(.lan)')
+			.first()
+			.tap({ position: { x: 20, y: 10 } });
+		await button.tap();
+		const pop = page.locator('.filter-pop:popover-open');
+		await expect(pop).toBeVisible();
+		const box = /** @type {{x:number,y:number,width:number,height:number}} */ (
+			await pop.boundingBox()
+		);
+		expect(box.x).toBeGreaterThanOrEqual(0);
+		expect(box.x + box.width).toBeLessThanOrEqual(width);
+		const heights = await pop
+			.locator('.lan-opt')
+			.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+		expect(heights.length).toBeGreaterThanOrEqual(4);
+		for (const height of heights) expect(height).toBeGreaterThanOrEqual(43.5);
+
+		await pop.getByRole('checkbox', { name: /Téléphones/i }).uncheck();
+		await pop.getByRole('button', { name: /FERMER/i }).click();
+		await expect(button).toHaveText(/FILTRES·3$/);
+		const buttons = (await places(page)).slice(0, 3);
+		for (const place of buttons) {
+			expect(place.height).toBeGreaterThanOrEqual(43.5);
+			expect(place.width).toBeGreaterThanOrEqual(43.5);
+			expect(Math.abs(place.y - buttons[0].y)).toBeLessThanOrEqual(1);
+			expect(place.x + place.width).toBeLessThanOrEqual(width);
+		}
+		await context.close();
+	});
+}

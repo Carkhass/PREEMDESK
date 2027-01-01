@@ -635,10 +635,12 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   autres étoiles et bords de scène, à taille ajustée selon `viewScale` pour rester ≥ 11 px à l'écran, raccourcie puis
   omise plutôt que de chevaucher ; `KIND_COLORS` (`tv` en `#3d7eff`, `home` en `#809126`) garde un écart CIEDE2000 ≥ 19
   en vision normale et un contraste ≥ 4,5:1 sur le fond sombre. Les filtres Connexion (Câble, Wi-Fi) et Types
-  d'appareils vivent dans la roue crantée de la carte (`CardGear`, placée dans la barre juste à droite d'EXPORT,
-  toujours visible, `align="end"`, section AFFICHER + TOUT AFFICHER, stockés sous `preemdesk.lan.filters` côté
-  navigateur et ignorés en mode kiosque) ; la barre ne garde que HORS LIGNE, un bouton « N MASQUÉS »
-  (`countHiddenLanDevices`, `src/lib/widgets/lan/filters.js`) dès qu'un appareil est masqué, EXPORT et la roue.
+  d'appareils vivent dans le menu du bouton FILTRES (popover `cw-menu` posé par `placeMenu`, à gauche de HORS LIGNE),
+  stockés sous `preemdesk.lan.filters` côté navigateur et ignorés en mode kiosque, où le bouton est retiré. Le compte des
+  masqués (`countHiddenLanDevices`, `src/lib/widgets/lan/filters.js`) s'écrit dans le bouton, dont un libellé invisible
+  au plus grand compte possible (`.lan-room`) réserve la largeur : rien ne bouge quand il apparaît. Sous 310 px de carte,
+  EXPORT se réduit à son icône pour que la barre tienne sur une ligne. La roue (`CardGear`, à droite d'EXPORT) ne garde
+  que le rythme et l'assistant ; sans rien à montrer, `CardGear` ne s'affiche pas.
   Restent : corriger la classe d'un appareil depuis
   la fiche (`devices:` par MAC, le serveur gardant la table identifiant → MAC), Omada et UniFi `stat/sta`.
 - **Titre des cartes** — `data-card-title` sur la page, le reste en CSS dans `Panel.svelte`. La carte déborde de `--over`

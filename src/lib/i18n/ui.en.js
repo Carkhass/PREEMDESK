@@ -2774,9 +2774,9 @@ export const UI_EN = {
 	Câble: 'Wired',
 	'Wi-Fi': 'Wi-Fi',
 	'Types d’appareils': 'Device types',
-	'Ouvrir les filtres d’affichage dans la roue crantée': 'Open display filters in the card gear',
-	'{n} MASQUÉ': '{n} HIDDEN',
-	'{n} MASQUÉS': '{n} HIDDEN',
+	FILTRES: 'FILTERS',
+	'{n} appareil masqué': '{n} hidden device',
+	'{n} appareils masqués': '{n} hidden devices',
 	CÂBLE: 'WIRED',
 	'WI-FI': 'WI-FI',
 	'Réseau local : à gauche le câble, de la box aux switchs et à chaque appareil ; à droite une constellation par borne Wi-Fi':

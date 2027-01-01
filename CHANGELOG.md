@@ -5,6 +5,15 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Réseau local : un bouton `FILTRES` dans la barre de la carte.**
+  - À gauche de `HORS LIGNE`, il ouvre un menu avec la connexion (Câble, Wi-Fi) et les types d’appareils, chacun avec sa
+    pastille et son compte, plus `TOUT AFFICHER`. Cocher agit aussitôt sans fermer le menu ; Échap ou un clic dehors le
+    ferme.
+  - Dès qu’un appareil est masqué, le bouton s’allume et le dit (`FILTRES · 3`), sans rien déplacer autour de lui.
+  - Choix gardés dans ce navigateur (`preemdesk.lan.filters`), jamais dans le YAML, et appliqués à l’export. Marche aussi
+    en visite extérieure et en lecture seule ; en mode kiosque, pas de bouton et les masquages sont ignorés.
+  - La roue crantée de la carte, à droite d’`EXPORT`, règle son rythme. Une roue crantée sans rien à régler ne s’affiche
+    plus, sur aucune carte.
 - **Glitch franc à l'arrivée et changement de desk sans changement de géométrie.**
   - La piste (`.track`) ne change plus de largeur ni de direction pendant le glissement : le desk qui part se superpose
     (`.desk.leaving`, `position: absolute; inset: 0`) et les deux desks glissent par `transform: translateX` (100 % → 0

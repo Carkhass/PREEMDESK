@@ -246,10 +246,10 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   source name (`pve-garage/205`).
 - **Local network.** The LOCAL NETWORK card draws each device where it plugs in: one wire per port of the box or of an
   SNMP switch, coloured by speed, and one star per Wi-Fi access point, where a dot drifts away from the centre as its
-  signal weakens. The top bar keeps only OFFLINE and EXPORT; the card's gear menu (DISPLAY section) holds checkboxes for
+  signal weakens. The FILTERS button, left of OFFLINE, opens checkboxes for
   Connection (Wired, Wi-Fi) and Device types, plus SHOW ALL—saved in this browser only, never in YAML, and applied to
-  exports as well. Whenever any device is hidden by these checkboxes, an "N HIDDEN" button appears in the bar to reopen
-  the gear directly on that section (ignored in kiosk mode). A click opens the details: state, port or access point, signal, throughput. A class too crowded for the
+  exports as well. Whenever a device is hidden, the button lights up and shows how many ("FILTERS · 3"); kiosk mode
+  ignores these filters. A click opens the details: state, port or access point, signal, throughput. A class too crowded for the
   space folds into a numbered dot that UNFOLD opens. Several devices behind one port (an unmanaged switch) share a
   numbered pad, which keeps the port's throughput: unfolded when there is room, a click folds
   or unfolds it. The OFFLINE toggle adds a list of offline devices on the left, each opening its details.

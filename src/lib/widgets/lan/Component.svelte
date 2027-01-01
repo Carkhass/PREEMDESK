@@ -7,6 +7,7 @@
 	import CardGear from '#lib/ui/CardGear.svelte';
 	import ExportMenu from '#lib/ui/ExportMenu.svelte';
 	import Panel from '#lib/ui/Panel.svelte';
+	import { placeMenu } from '#lib/ui/place-menu.js';
 	import WakeButton from '#lib/ui/WakeButton.svelte';
 	import { loadWake, wakeState } from '#lib/ui/wake.svelte.js';
 	import { buildLanExportSvg } from './export.js';
@@ -35,10 +36,8 @@
 	let { data, status } = $props();
 
 	let filters = $state(defaultLanFilters());
-	/** @type {{ open: (focusSelector?: string) => void } | undefined} */
-	let gear = $state();
 	// Les filtres restent d'une visite à l'autre, dans ce navigateur ; les classes dépliées, le temps de la page.
-	// En mode kiosque (`?kiosk=1`), la roue crantée est retirée : on ignore les masquages enregistrés pour ne jamais
+	// En mode kiosque (`?kiosk=1`), le bouton FILTRES est retiré : on ignore les masquages enregistrés pour ne jamais
 	// laisser un écran dédié avec des appareils cachés impossibles à rétablir.
 	const isKiosk =
 		typeof location !== 'undefined' && new URLSearchParams(location.search).get('kiosk') === '1';
@@ -70,6 +69,34 @@
 	}
 	function showAll() {
 		toggle({ wifi: true, wired: true, off: {} });
+	}
+
+	const menuId = $props.id();
+	let filtersOpen = $state(false);
+	/** @type {HTMLElement | undefined} */
+	let filterBtn = $state();
+	/** @type {HTMLElement | undefined} */
+	let filterMenu = $state();
+	function placeFilters() {
+		if (filterBtn && filterMenu) placeMenu(filterBtn, filterMenu, 6);
+	}
+	/** @param {ToggleEvent} event */
+	function onFiltersToggle(event) {
+		placeFilters();
+		filtersOpen = event.newState === 'open';
+		if (filtersOpen) return;
+		// Un clic dans le vide laisse le focus nulle part : il revient au bouton, sauf s'il est parti ailleurs.
+		queueMicrotask(() => {
+			const at = document.activeElement;
+			if (!at || at === document.body || filterMenu?.contains(at)) filterBtn?.focus();
+		});
+	}
+	/** Échap ne ferme que le menu : la vue autour ne le reçoit pas. @param {KeyboardEvent} event */
+	function onFiltersKeydown(event) {
+		if (event.key !== 'Escape') return;
+		event.preventDefault();
+		filterMenu?.hidePopover();
+		filterBtn?.focus();
 	}
 	/** @type {string | null} */
 	let picked = $state(null);
@@ -323,6 +350,33 @@
 		<div class="lan">
 			<div class="filters" role="group" aria-label={t('Filtrer les appareils')}>
 				<div class="cw-chain">
+					{#if !isKiosk}
+						<button
+							bind:this={filterBtn}
+							type="button"
+							class="cw-chain-item toggle lan-filter"
+							class:on={anyHidden}
+							popovertarget="{menuId}-filters"
+							aria-haspopup="dialog"
+							aria-expanded={filtersOpen}
+							title={hiddenCount
+								? t(
+										{ one: '{n} appareil masqué', other: '{n} appareils masqués' },
+										{ n: hiddenCount }
+									)
+								: undefined}
+						>
+							<!-- Le plus long libellé possible tient la place : le compte apparaît sans rien pousser. -->
+							<span class="lan-room" aria-hidden="true"
+								>{t('FILTRES')}<i class="sep">·</i><b>{devices.length}</b></span
+							>
+							<span
+								>{t('FILTRES')}{#if hiddenCount}<i class="sep" aria-hidden="true">·</i><b
+										>{hiddenCount}</b
+									>{/if}</span
+							>
+						</button>
+					{/if}
 					<button
 						type="button"
 						class="cw-chain-item toggle"
@@ -333,73 +387,84 @@
 						></button
 					>
 				</div>
-				{#if hiddenCount > 0}
-					<button
-						type="button"
-						class="cw-card-action lan-hidden font-mono"
-						title={t('Ouvrir les filtres d’affichage dans la roue crantée')}
-						onclick={() => gear?.open('.lan-show input[type="checkbox"]')}
-						>{t({ one: '{n} MASQUÉ', other: '{n} MASQUÉS' }, { n: hiddenCount })}</button
-					>
-				{/if}
 				<div class="lan-export">
 					<ExportMenu onexport={handleExport} />
-					<CardGear
-						bind:this={gear}
-						title={t('Réseau local')}
-						align="end"
-						note={t('Filtres enregistrés dans ce navigateur, jamais dans le YAML.')}
+					<CardGear title={t('Réseau local')} align="end" />
+				</div>
+			</div>
+			<div
+				bind:this={filterMenu}
+				id="{menuId}-filters"
+				popover
+				role="dialog"
+				tabindex="-1"
+				class="cw-panel cw-menu cw-settings filter-pop"
+				aria-label={t('Filtrer les appareils')}
+				onbeforetoggle={placeFilters}
+				ontoggle={onFiltersToggle}
+				onkeydown={onFiltersKeydown}
+			>
+				<div class="panel-head flex items-center justify-between gap-3">
+					<h2 class="cw-tag">{t('FILTRES')}</h2>
+					<button
+						type="button"
+						class="close cw-card-action"
+						popovertarget="{menuId}-filters"
+						popovertargetaction="hide">{t('FERMER')} <span aria-hidden="true">✕</span></button
 					>
-						<fieldset class="field wide lan-show">
-							<legend class="sr-only">{t('AFFICHER')}</legend>
-							<div class="lan-show-head">
-								<span class="lan-show-title font-mono" aria-hidden="true">{t('AFFICHER')}</span>
-								<button
-									type="button"
-									class="cw-card-action lan-reset font-mono"
-									disabled={!anyHidden}
-									onclick={showAll}>{t('TOUT AFFICHER')}</button
-								>
-							</div>
-							<div class="lan-sub font-mono">{t('Connexion')}</div>
-							<label class="toggle wide lan-opt">
-								<input
-									type="checkbox"
-									checked={filters.wired}
-									onchange={() => toggle({ wired: !filters.wired })}
-								/>
-								<i class="kdot lan-wired" aria-hidden="true"></i>
-								<span class="lan-lbl">{t('Câble')}</span>
-								<span class="lan-cnt font-mono">{count((d) => d.link !== 'wifi')}</span>
-							</label>
-							<label class="toggle wide lan-opt">
-								<input
-									type="checkbox"
-									checked={filters.wifi}
-									onchange={() => toggle({ wifi: !filters.wifi })}
-								/>
-								<i class="kdot lan-wifi" aria-hidden="true"></i>
-								<span class="lan-lbl">{t('Wi-Fi')}</span>
-								<span class="lan-cnt font-mono">{count((d) => d.link === 'wifi')}</span>
-							</label>
-							{#if kinds.length}
-								<div class="lan-sub font-mono">{t('Types d’appareils')}</div>
-								{#each kinds as kind (kind)}
-									<label class="toggle wide lan-opt">
-										<input
-											type="checkbox"
-											checked={!filters.off[kind]}
-											onchange={() =>
-												toggle({ off: { ...filters.off, [kind]: !filters.off[kind] } })}
-										/>
-										<i class="kdot" style:background={KIND_COLORS[kind]} aria-hidden="true"></i>
-										<span class="lan-lbl">{KIND_NAMES[kind]()}</span>
-										<span class="lan-cnt font-mono">{count((d) => d.kind === kind)}</span>
-									</label>
-								{/each}
-							{/if}
-						</fieldset>
-					</CardGear>
+				</div>
+				<div class="filter-body">
+					<fieldset class="field wide lan-show">
+						<legend class="sr-only">{t('AFFICHER')}</legend>
+						<div class="lan-show-head">
+							<span class="lan-show-title font-mono" aria-hidden="true">{t('AFFICHER')}</span>
+							<button
+								type="button"
+								class="cw-card-action lan-reset font-mono"
+								disabled={!anyHidden}
+								onclick={showAll}>{t('TOUT AFFICHER')}</button
+							>
+						</div>
+						<div class="lan-sub font-mono">{t('Connexion')}</div>
+						<label class="toggle wide lan-opt">
+							<input
+								type="checkbox"
+								checked={filters.wired}
+								onchange={() => toggle({ wired: !filters.wired })}
+							/>
+							<i class="kdot lan-wired" aria-hidden="true"></i>
+							<span class="lan-lbl">{t('Câble')}</span>
+							<span class="lan-cnt font-mono">{count((d) => d.link !== 'wifi')}</span>
+						</label>
+						<label class="toggle wide lan-opt">
+							<input
+								type="checkbox"
+								checked={filters.wifi}
+								onchange={() => toggle({ wifi: !filters.wifi })}
+							/>
+							<i class="kdot lan-wifi" aria-hidden="true"></i>
+							<span class="lan-lbl">{t('Wi-Fi')}</span>
+							<span class="lan-cnt font-mono">{count((d) => d.link === 'wifi')}</span>
+						</label>
+						{#if kinds.length}
+							<div class="lan-sub font-mono">{t('Types d’appareils')}</div>
+							{#each kinds as kind (kind)}
+								<label class="toggle wide lan-opt">
+									<input
+										type="checkbox"
+										checked={!filters.off[kind]}
+										onchange={() => toggle({ off: { ...filters.off, [kind]: !filters.off[kind] } })}
+									/>
+									<i class="kdot" style:background={KIND_COLORS[kind]} aria-hidden="true"></i>
+									<span class="lan-lbl">{KIND_NAMES[kind]()}</span>
+									<span class="lan-cnt font-mono">{count((d) => d.kind === kind)}</span>
+								</label>
+							{/each}
+						{/if}
+					</fieldset>
+					<p class="m-0 font-mono text-micro leading-snug text-label">
+						{t('Filtres enregistrés dans ce navigateur, jamais dans le YAML.')}
+					</p>
 				</div>
 			</div>
 
@@ -1202,23 +1267,57 @@
 		gap: 0.4rem 0.6rem;
 		min-width: 0;
 	}
+	.lan-filter {
+		display: inline-grid;
+		place-items: center;
+	}
+	.lan-filter > * {
+		display: inline-flex;
+		grid-area: 1 / 1;
+		gap: 0.4rem;
+	}
+	.lan-room {
+		visibility: hidden;
+	}
 	@container lan (max-width: 420px) {
 		.filters {
 			gap: 0.25rem;
 		}
 		.filters .toggle,
-		.filters .lan-hidden,
 		.filters :global(.export-btn) {
 			padding-inline: 0.42rem;
 			font-size: 0.64rem;
 			letter-spacing: 0.03em;
 		}
+		.filters .toggle,
+		.lan-filter > * {
+			gap: 0.2rem;
+		}
 		.lan-export {
 			gap: 0.2rem;
 		}
 	}
+	@container lan (max-width: 340px) {
+		.filters .toggle {
+			padding-inline: 0.3rem;
+		}
+		.filters .toggle,
+		.lan-filter > * {
+			gap: 0.1rem;
+		}
+	}
+	/* Téléphone de 360 px : EXPORT garde son icône et son nom accessible, la barre tient sur une ligne. */
+	@container lan (max-width: 310px) {
+		.filters :global(.export-btn) {
+			min-width: var(--hit);
+		}
+		.filters :global(.export-btn span) {
+			display: none;
+		}
+	}
 	/* Filtre à bascules (design-system) : la forme de la chaîne, allumé d'un trait d'accent, sans aplat. */
-	.toggle[aria-pressed='true'] {
+	.toggle[aria-pressed='true'],
+	.toggle.on {
 		background: rgb(255 255 255 / 0.1);
 		color: #fff;
 		box-shadow: inset 0 -2px 0 var(--acc);
@@ -1240,13 +1339,18 @@
 		height: 0.5rem;
 		border-radius: 50%;
 	}
-	.lan-hidden {
-		flex: none;
-		font-size: var(--text-micro);
-		letter-spacing: 0.08em;
-		color: var(--acc);
-		box-shadow: inset 0 -2px 0 var(--acc);
-		white-space: nowrap;
+	.filter-pop {
+		position: fixed;
+		inset: auto;
+		width: min(26rem, calc(100vw - 1rem));
+		margin: 0;
+		border: 0;
+	}
+	.filter-body {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		padding-top: 0.9rem;
 	}
 	.lan-show {
 		display: flex;
@@ -1351,7 +1455,7 @@
 		gap: 0.3rem;
 		margin-left: auto;
 	}
-	/* Dans la barre, la roue porte les filtres : toujours visible (sauf en kiosque via .shell.kiosk). */
+	/* Dans la barre, la roue reste visible sans survol : cachée, elle y laisserait un trou. */
 	.lan-export :global(.gear) {
 		visibility: visible;
 	}
