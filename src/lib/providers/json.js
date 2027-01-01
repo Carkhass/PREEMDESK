@@ -16,7 +16,10 @@ export function jsonClient(request) {
 		const { status, body } = await request(url, options).catch((error) => {
 			throw new Error(unreachable(name, error));
 		});
-		if (status !== 200) throw new Error(t('{name} a répondu HTTP {status}', { name, status }));
+		if (status !== 200)
+			throw Object.assign(new Error(t('{name} a répondu HTTP {status}', { name, status })), {
+				status
+			});
 		return JSON.parse(body);
 	};
 }

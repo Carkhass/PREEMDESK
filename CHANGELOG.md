@@ -12,6 +12,10 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   relevés : la tuile, la barre de disponibilité et l'alerte basculent ensemble, et l'alerte compte depuis le premier
   raté. Un relevé manqué isolé ne laisse plus de barre rouge. Un service lent a jusqu'à 8 s pour répondre au second essai :
   il reste en ligne, avec son temps de réponse. L'historique déjà enregistré ne change pas.
+- **Une alerte de disque ne se rétablit plus sur un relevé manqué.** Tant qu'une source de stockage ne répond pas, ses
+  alertes de disque restent ouvertes, avec leur heure et leur état « vu » ; seule une vraie lecture les rétablit. La
+  source muette garde sa propre alerte, et la carte Stockage ne montre pas ces valeurs retenues.
+- Correctif : avec Glances pour seule source, la carte Alertes montrait les alertes de la démo.
 - **Réseau local : un bouton `FILTRES` dans la barre de la carte.**
   - À gauche de `HORS LIGNE`, il ouvre un menu avec la connexion (Câble, Wi-Fi) et les types d’appareils, chacun avec sa
     pastille et son compte, plus `TOUT AFFICHER`. Cocher agit aussitôt sans fermer le menu ; Échap ou un clic dehors le

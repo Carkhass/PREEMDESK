@@ -817,6 +817,10 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   là, la tuile garde son état, marquée `doubt`, et la dispo ne note rien. Le second essai attend 8 s au lieu de 3 : lent
   n'est pas mort. Les ratés se retiennent par adresse, hors de `createPing`, pour survivre à un changement de config.
   Au démarrage, un service muet est `unknown` avant d'être `off`. Un invité Proxmox surveillé à l'arrêt compte toujours comme une panne.
+  Les disques suivent la même idée : pour les alertes seules, une source de stockage muette garde sa dernière lecture
+  (`lastStorage`, `index.server.js`), sauf retirée de la config ou éteinte exprès ; en mémoire, donc un redémarrage en
+  pleine panne note l'alerte rétablie, puis née au retour. Glances répond 400 pour un module absent (aucun disque) et 404
+  pour une lecture ratée (`storage()` échoue).
   Une tranche sans relevé reste grise. Le taux compte le temps hors panne sur le temps
   surveillé, maintenance à part ; journal des alertes dans `history/alerts.json`, un an, 5 000 au plus ;
   `maintenance:` plage ou créneau, alertes en sourdine marquées de son nom) ; `/api/health` et `/metrics` Prometheus (faits) ; thème

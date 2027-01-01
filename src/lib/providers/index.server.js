@@ -510,6 +510,22 @@ async function optional(load) {
 	}
 }
 
+/** Le dernier stockage lu de chaque genre de source, et son adresse. @type {Map<string, { url: unknown, read: any }>} */
+const STORAGE_READS = new Map();
+
+/**
+ * Ce que les alertes savent des disques d'une source : sa lecture, sinon la précédente. Un relevé manqué n'est pas
+ * une guérison. Pour les alertes seulement : la carte Stockage, elle, dit que la source ne répond pas.
+ * @param {string} kind
+ * @param {{ url?: unknown } | undefined} config Sans config (source retirée ou éteinte exprès), rien ne se garde.
+ * @param {any} read `null` : elle n'a pas répondu.
+ */
+function lastStorage(kind, config, read) {
+	if (read && config) STORAGE_READS.set(kind, { url: config.url, read });
+	else if (!config || STORAGE_READS.get(kind)?.url !== config.url) STORAGE_READS.delete(kind);
+	return read ?? STORAGE_READS.get(kind)?.read ?? null;
+}
+
 /**
  * Empreinte des parties de la config qui influencent réellement les données relevées par les sources.
  * Les options d'affichage (apparence, ordre des services, taille/tri/socles de Services, vue Stockage,
@@ -2283,6 +2299,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 		proxmox ||
 		unraid ||
 		linux ||
+		glances ||
 		truenas ||
 		synology ||
 		scrutiny ||
@@ -2462,58 +2479,41 @@ function build(config, revision, providers, named, onlyNames = []) {
 					.filter((entry) => !entry.data)
 					.map(({ instance }) => ({ id: instance.name, name: instance.name }))
 			].filter((source) => source !== null && source !== false && source !== undefined);
+			const quiet = switchedOff(
+				config.topology?.switchedOff ?? [],
+				providerInstances(config.providers),
+				withLabelled(config.services ?? [], docker?.services).flatMap((group) => group.items ?? [])
+			);
+			const storages = Object.entries({
+				proxmox: storage,
+				unraid: nas,
+				'node-exporter': machine,
+				glances: glancesStorage,
+				truenas: pools,
+				synology: synologyStorage,
+				incus: incusStorage,
+				xcpng: xcpngStorage,
+				scrutiny: scrutinyDisks
+			}).map(([kind, read]) => {
+				const source = providers[kind]?.sourceName ?? kind;
+				const kept = quiet.sources.includes(source) ? undefined : providers[kind];
+				return { kind, source, read: lastStorage(kind, kept, read) };
+			});
 			return {
 				alerts: tracker.update(
 					buildAlerts(
 						{
 							services: pings?.services,
-							// Les disques d'Unraid se surveillent aussi, à leur nom : « unraid disk1 ».
-							volumes: [
-								...(storage?.volumes ?? []),
-								...(nas?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `unraid ${volume.name}`
-								})),
-								// Ceux d'une machine Linux, au nom de sa source : « node-exporter /mnt/data ».
-								...(machine?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `${providers['node-exporter'].sourceName ?? 'node-exporter'} ${volume.name}`
-								})),
-								...(glancesStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `${providers.glances.sourceName ?? 'glances'} ${volume.name}`
-								})),
-								...(pools?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `${providers.truenas.sourceName ?? 'truenas'} ${volume.name}`
-								})),
-								...(synologyStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `${providers.synology.sourceName ?? 'synology'} ${volume.name}`
-								})),
-								...(incusStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `${providers.incus.sourceName ?? 'incus'} ${volume.name}`
-								})),
-								...(xcpngStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `${providers.xcpng.sourceName ?? 'xcpng'} ${volume.name}`
-								}))
-							],
+							// Ceux du nœud Proxmox gardent leur nom ; les autres portent celui de leur source : « nas disk1 ».
+							volumes: storages.flatMap(({ kind, source, read }) =>
+								(read?.volumes ?? []).map((/** @type {any} */ volume) =>
+									kind === 'proxmox'
+										? volume
+										: { ...volume, name: `${kind === 'unraid' ? kind : source} ${volume.name}` }
+								)
+							),
 							// Les disques physiques : un SMART en défaut, un disque d'Unraid désactivé.
-							disks: [
-								{ source: providers.proxmox?.sourceName ?? 'proxmox', disks: storage?.disks },
-								{ source: providers.unraid?.sourceName ?? 'unraid', disks: nas?.disks },
-								{ source: providers.truenas?.sourceName ?? 'truenas', disks: pools?.disks },
-								{
-									source: providers.synology?.sourceName ?? 'synology',
-									disks: synologyStorage?.disks
-								},
-								{
-									source: providers.scrutiny?.sourceName ?? 'scrutiny',
-									disks: scrutinyDisks?.disks
-								}
-							],
+							disks: storages.map(({ source, read }) => ({ source, disks: read?.disks })),
 							// La température du processeur, jugée sur la durée et avec hystérésis (`heat.js`).
 							metrics: judgeHeat('node', node?.metrics, heatRule(thresholds)),
 							checks: net?.checks,
@@ -2560,16 +2560,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 						{
 							...thresholds,
 							providers,
-							switchedOff: [
-								...quietGuests(config.topology),
-								...switchedOff(
-									config.topology?.switchedOff ?? [],
-									providerInstances(config.providers),
-									withLabelled(config.services ?? [], docker?.services).flatMap(
-										(group) => group.items ?? []
-									)
-								).ids
-							]
+							switchedOff: [...quietGuests(config.topology), ...quiet.ids]
 						}
 					)
 				)
