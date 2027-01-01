@@ -139,6 +139,26 @@ test('Silo : un champ absent ne fait pas tomber la carte', () => {
 	assert.deepEqual(mapSiloSessions({ items: [away] }, 'silo').bandwidth, { lan: 0, wan: 100_000 });
 });
 
+test('Silo : le compte et son profil, en lecture comme dans l’historique', () => {
+	for (const [username, profile_name, user] of [
+		['alex', 'Kids', 'alex · Kids'],
+		['alex', ' ALEX ', 'alex'],
+		[' alex ', ' Kids ', 'alex · Kids'],
+		['alex', undefined, 'alex'],
+		['alex', null, 'alex'],
+		['alex', '  ', 'alex'],
+		[undefined, 'Kids', 'Kids'],
+		['', 'Kids', 'Kids'],
+		[undefined, undefined, '—'],
+		['', ' ', '—']
+	]) {
+		const answer = { items: [{ ...SEEN, username, profile_name }] };
+		const label = `${username} / ${profile_name}`;
+		assert.equal(mapSiloSessions(answer, 'silo', NOW).streams[0].user, user, label);
+		assert.equal(mapSiloHistory(answer)[0].user, user, label);
+	}
+});
+
 test('Silo : l’historique ne se fie pas à `completed`', () => {
 	const row = { title: 'Mire Alpha', user: 'spectateur-a', at: 1798807780, source: 'silo' };
 	assert.deepEqual(mapSiloHistory({ items: [SEEN, { ...SEEN, completed: false }] }), [row, row]);

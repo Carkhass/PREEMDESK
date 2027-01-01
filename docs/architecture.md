@@ -333,7 +333,8 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   `position_updated_at`, sauf en pause, de 60 s au plus (la borne de son client web) et jamais au-delà de la durée.
   `completed` n'est pas lu (vrai dès qu'on saute à la fin) ; un temps vu se lirait dans `played_seconds`. L'affiche est un
   chemin signé qui expire : relu dans les sessions à chaque demande, sur l'hôte de Silo seulement, sans la clé, relayé par
-  `/api/plex/poster`. `/admin/users`, qui rend les e-mails, n'est jamais appelé, et seuls les champs affichés sortent. La
+  `/api/plex/poster`. `/admin/users`, qui rend les e-mails, n'est jamais appelé, et seuls les champs affichés sortent. Le
+  profil (`profile_name`) est joint au compte dans `user` (« compte · profil ») : il suit partout la règle du compte. La
   carte ne montre ni affiche dans l'historique, ni résolution : `catalog/items` et `source_video_height` ne sont pas lus
   (à savoir : `content_ids` se répète, une virgule rend une liste vide ; une source haute de 360 px y est dite « 480p »).
   TESTER (`silo.server.js`) lit d'abord `/api/v2/system/info` sans la clé : `/health` répond 200 avec une page web, et la

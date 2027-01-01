@@ -24,6 +24,18 @@ const siloTitle = (item) =>
 		? episodeTitle(item.series_title, item.season_number, item.episode_number, item.media_title)
 		: item.media_title || '—';
 
+/**
+ * Qui regarde : « compte · profil », une seule fois quand les deux portent le même nom.
+ * @param {any} item Une lecture ou une ligne d'historique.
+ */
+function siloUser(item) {
+	const [account, profile] = [item.username, item.profile_name].map((name) =>
+		String(name ?? '').trim()
+	);
+	const same = account.toLowerCase() === profile.toLowerCase();
+	return [account, same ? '' : profile].filter(Boolean).join(' · ') || '—';
+}
+
 /** @param {any} session @param {number} index */
 const sessionId = (session, index) => String(session.session_id ?? index);
 
@@ -75,7 +87,7 @@ export function mapSiloSessions(answer, name, now = Date.now()) {
 		return {
 			id: `silo:${name}:${sessionId(session, index)}`,
 			title: siloTitle(session),
-			user: session.username || '—',
+			user: siloUser(session),
 			state: session.is_paused ? 'paused' : 'playing',
 			progress: progressOf(session, now),
 			decision:
@@ -98,7 +110,7 @@ export function mapSiloSessions(answer, name, now = Date.now()) {
 export const mapSiloHistory = (answer) =>
 	itemsOf(answer).map((item) => ({
 		title: siloTitle(item),
-		user: item.username || '—',
+		user: siloUser(item),
 		at: Math.round(Date.parse(item.ended_at) / 1000) || null,
 		source: 'silo'
 	}));
