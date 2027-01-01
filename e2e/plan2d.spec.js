@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { LOGOS } from '../src/lib/widgets/services/logos.js';
+import { fetchMockWidgets } from '../src/lib/providers/mock.js';
 import { MARK, markedHomelab, markedLan } from '../tests/fixtures/homelab.js';
 
 /** Le Plan 2D et les exports, sur un homelab factice dont chaque champ libre porte un repère unique. */
@@ -508,6 +509,7 @@ test('topologie (finition 3) : compteur d’anomalies identique en 3D ISO et Pla
 /** Un bout de texte que la fonction garde une fois réduite par le build : il la retrouve. */
 const PLAN = 'footText:';
 const MODEL = 'dockerHost:';
+const TILES = ':scope > .git-tile';
 
 /**
  * Compte les appels d'une fonction de la page, sans rien y ajouter : la couverture du moteur, remise à zéro à chaque
@@ -571,4 +573,150 @@ test('édition : redimensionner une autre carte ne recalcule pas le plan', async
 	const [plans, models] = await calls(PLAN, MODEL);
 	expect(plans).toBeGreaterThan(0);
 	expect(models).toBeGreaterThan(0);
+});
+
+/** Le plan remplit la scène : une feuille faite pour sa taille, pas une ancienne étirée. @param {import('@playwright/test').Page} page */
+const planFits = (page) =>
+	page.evaluate(() => {
+		const svg = /** @type {SVGSVGElement} */ (document.querySelector('.bp-svg'));
+		const stage = /** @type {Element} */ (svg.closest('.bp-stage'));
+		const { width, height } = svg.viewBox.baseVal;
+		return Math.abs((width / height) * (stage.clientHeight / stage.clientWidth) - 1) < 0.01;
+	});
+
+/** Un dessin tenu pendant un geste reste entier dans sa place. @param {import('@playwright/test').Page} page @param {string} room @param {string} drawing */
+const held = (page, room, drawing) =>
+	page.evaluate(
+		([outer, inner]) => {
+			const [a, b] = [outer, inner].map((name) =>
+				/** @type {Element} */ (document.querySelector(name)).getBoundingClientRect()
+			);
+			return (
+				b.height > 50 &&
+				b.top >= a.top - 1 &&
+				b.left >= a.left - 1 &&
+				b.bottom <= a.bottom + 1 &&
+				b.right <= a.right + 1
+			);
+		},
+		[room, drawing]
+	);
+
+/** Prend le bord droit de la Topologie et le tire sans le lâcher. @param {import('@playwright/test').Page} page */
+async function pullEdge(page) {
+	const box = await page.locator('[data-key="topology"] .edge.right').boundingBox();
+	if (!box) throw new Error('bord introuvable');
+	const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	await page.mouse.move(x - 260, y, { steps: 20 });
+}
+
+test('édition : le plan et les tuiles Git attendent le lâcher, sans rien couper', async ({
+	page
+}) => {
+	const { git } = fetchMockWidgets(['git']);
+	await page.route('**/api/widgets/git*', (route) => route.fulfill({ json: git }));
+	await openEditing(page);
+	const tiles = page.locator('[data-key="git"] .git-tile');
+	await expect(tiles.first()).toBeVisible();
+	const size = page.locator('[data-key="topology"] .size');
+	const before = await size.textContent();
+	const cut = () =>
+		tiles.evaluateAll((all) => all.some((el) => el.scrollHeight > el.clientHeight + 2));
+
+	const calls = await callCounter(page);
+	await pullEdge(page);
+	// Immobile, le bouton toujours enfoncé : ce n'est pas un lâcher.
+	await page.waitForTimeout(500);
+	expect(await size.textContent()).not.toBe(before);
+	expect(await calls(PLAN, TILES)).toEqual([0, 0]);
+	expect(await planFits(page)).toBe(false);
+	expect((await badTexts(page)).bad).toEqual([]);
+	expect(await held(page, '.bp-stage', '.bp-svg')).toBe(true);
+	expect(await cut()).toBe(false);
+	await page.mouse.up();
+	await expect.poll(() => planFits(page)).toBe(true);
+	await page.waitForTimeout(300);
+	expect(await calls(PLAN, TILES)).toEqual([1, 1]);
+	expect(await cut()).toBe(false);
+	// Git rétrécie pendant le geste : ses tuiles se réduisent d'un bloc dans leur place.
+	const box = await page.locator('[data-key="git"] .edge.bottom').boundingBox();
+	if (!box) throw new Error('bord introuvable');
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width / 2, box.y - 50, { steps: 10 });
+	expect(await held(page, '.tiles-room', '.m1-body')).toBe(true);
+	expect(await cut()).toBe(false);
+	await page.mouse.up();
+	await page.waitForTimeout(300);
+	// La Topologie n'a pas bougé : pas de plan pour rien au lâcher.
+	expect(await calls(PLAN, TILES)).toEqual([0, 1]);
+});
+
+test('édition : quelle que soit la fin du geste, le plan n’est jamais laissé étiré', async ({
+	page
+}) => {
+	await openEditing(page);
+	for (const [name, end] of /** @type {[string, () => Promise<unknown>][]} */ ([
+		['pointercancel', () => page.evaluate(() => dispatchEvent(new PointerEvent('pointercancel')))],
+		['capture', () => page.evaluate(() => dispatchEvent(new PointerEvent('lostpointercapture')))],
+		['focus', () => page.evaluate(() => dispatchEvent(new Event('blur')))],
+		[
+			'lâcher hors de la fenêtre',
+			() => page.evaluate(() => dispatchEvent(new PointerEvent('pointermove', { buttons: 0 })))
+		],
+		[
+			'sortie du mode édition',
+			() => page.getByRole('button', { name: 'ANNULER', exact: true }).evaluate((el) => el.click())
+		]
+	])) {
+		await pullEdge(page);
+		expect(await planFits(page), `${name} : pendant`).toBe(false);
+		await end();
+		await expect.poll(() => planFits(page), { message: name }).toBe(true);
+		await page.mouse.up();
+		if (await page.locator('[data-key="topology"] .editor').count()) {
+			await page.keyboard.press('Control+z');
+			await expect.poll(() => planFits(page), { message: `${name} : annulé` }).toBe(true);
+		}
+	}
+	await expect(page.locator('.editor')).toHaveCount(0);
+});
+
+test('édition : déplacer puis Échap remet le plan ; des données reçues en plein geste s’affichent au lâcher', async ({
+	page
+}) => {
+	/** @type {any} */
+	let shown = homelab;
+	await openEditing(page);
+	await page.route('**/api/widgets/topology*', (route) =>
+		route.fulfill({ json: { status: 'ok', data: shown } })
+	);
+	const grip = await page.locator('[data-key="uptime"] .grip').boundingBox();
+	if (!grip) throw new Error('poignée introuvable');
+	const sheet = () => page.locator('.bp-svg').getAttribute('viewBox');
+	const start = await sheet();
+	await page.mouse.move(grip.x + 10, grip.y + 10);
+	await page.mouse.down();
+	await page.mouse.move(grip.x + 60, grip.y - 300, { steps: 10 });
+	await page.waitForTimeout(500);
+	await page.keyboard.press('Escape');
+	await page.mouse.up();
+	await page.waitForTimeout(300);
+	expect(await sheet()).toBe(start);
+	expect(await planFits(page)).toBe(true);
+
+	await pullEdge(page);
+	shown = structuredClone(homelab);
+	shown.nodes.find((/** @type {any} */ n) => n.kind === 'host').name = 'nouveau-nom';
+	const answered = page.waitForResponse('**/api/widgets/topology*');
+	await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+	await answered;
+	await page.waitForTimeout(300);
+	const fresh = page.locator('.bp-svg text', { hasText: 'NOUVEAU-NOM' });
+	await expect(fresh).toHaveCount(0);
+	await page.mouse.up();
+	await expect(fresh).toHaveCount(1);
+	expect(await planFits(page)).toBe(true);
 });

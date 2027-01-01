@@ -12,6 +12,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 ### Corrections
 - **Mode édition plus fluide** : modifier une carte ne fait plus recalculer les autres. Sur un desk avec une Topologie
   chargée en `PLAN 2D`, chaque case franchie bloquait la page, même en tirant une carte sans rapport.
+- **Le `PLAN 2D` et les tuiles de la carte Git suivent le geste d'un bloc**, et se remettent en page au lâcher. Un geste se
+  termine aussi quand la fenêtre perd le focus ou que le bouton est relâché hors d'elle.
 - **Plan 2D de la Topologie calculé plus vite**, près de deux fois sur un homelab chargé : les règles de pluriel de la
   langue ne sont plus reconstruites à chaque texte.
 

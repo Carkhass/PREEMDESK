@@ -37,5 +37,12 @@ export const CARD_SOURCE = Symbol('source de la carte');
  */
 export const CONFIG_EDITS = Symbol('écriture de la config');
 
+/**
+ * Clé de contexte : une carte du plateau est en main (tirée ou déplacée). Une carte dont la mise en page coûte cher
+ * garde la sienne tant que `held` est vrai, et la refait au lâcher.
+ * @typedef {{ readonly held: boolean }} PlateauGesture
+ */
+export const PLATEAU_GESTURE = Symbol('geste sur le plateau');
+
 /** Clé de contexte : la page offre la détection de la topologie quand elle peut écrire le YAML. */
 export const TOPOLOGY_DETECT = Symbol('détection de la topologie');

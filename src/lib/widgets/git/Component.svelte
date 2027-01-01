@@ -533,6 +533,9 @@
 
 	let lastFitKey = '';
 	let fitQueued = false;
+	/** La place des tuiles : pendant un geste du mode édition, elles gardent leur taille et s'y réduisent. */
+	let roomW = $state(0);
+	let roomH = $state(0);
 	let isFitting = false;
 	let lastNarrowInlineActivity = false;
 
@@ -1388,16 +1391,20 @@
 			</div>
 		{:else if inOverview && resolvedView === 'tiles'}
 			<!-- ==================== VUE D'ENSEMBLE M1 : TUILES ==================== -->
-			<GitTilesView
-				{repos}
-				{hidden}
-				{uid}
-				{rootFontPx}
-				{fontsTick}
-				{isCoarse}
-				outside={isOutside}
-				onopen={openRepoDetail}
-			/>
+			<div class="tiles-room" bind:clientWidth={roomW} bind:clientHeight={roomH}>
+				<GitTilesView
+					{repos}
+					{hidden}
+					{uid}
+					{rootFontPx}
+					{fontsTick}
+					{isCoarse}
+					outside={isOutside}
+					{roomW}
+					{roomH}
+					onopen={openRepoDetail}
+				/>
+			</div>
 			{#if activeData?.note}
 				<p class="card-note m-0 font-mono" role="status">{activeData.note}</p>
 			{/if}
@@ -3041,5 +3048,13 @@
 		font-family: var(--font-mono);
 		font-size: 0.72rem;
 		color: var(--color-label);
+	}
+	.tiles-room {
+		flex: 1 1 0;
+		min-height: 0;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		overflow: hidden;
 	}
 </style>

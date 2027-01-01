@@ -1,6 +1,6 @@
 <script>
 	import { onMount, setContext, tick, untrack } from 'svelte';
-	import { CONFIG_EDITS, TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
+	import { CONFIG_EDITS, PLATEAU_GESTURE, TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
 	import { version } from '../../package.json';
 	import { version as build } from '$app/env';
 	import { goto, invalidateAll } from '$app/navigation';
@@ -885,7 +885,14 @@
 	let table = $state(/** @type {{ scale: number, x: number, y: number } | null} */ (null));
 	let barHeight = $state(0);
 	/** Un geste est en cours : le desk ne change pas d'échelle sous le pointeur. */
-	let holdTable = false;
+	let holdTable = $state(false);
+	/** Finit le geste en cours. @type {((kept: boolean) => void) | undefined} */
+	let endGesture;
+	setContext(PLATEAU_GESTURE, {
+		get held() {
+			return holdTable;
+		}
+	});
 
 	function fitTable() {
 		if (holdTable || !sheet) return;
@@ -1711,6 +1718,7 @@
 	}
 
 	function stopEditing(silent = false, targetDeskId = undefined) {
+		endGesture?.(false);
 		if (!silent) playUi('close');
 		editHistory = createHistory();
 		libraryOpen = false;
@@ -1987,7 +1995,7 @@
 		let lastCell = `${start.x},${start.y}`;
 		let lastGeom = original.map((c) => `${c.x},${c.y},${c.w},${c.h}`).join(';');
 		holdGesture();
-		followPointer({
+		endGesture = followPointer({
 			move: (moved) => {
 				const cell = cellAt(moved, frame);
 				const cellKey = `${cell.x},${cell.y}`;
@@ -2073,7 +2081,7 @@
 			editMessage = dropMessage(title, outcome, x, y, (i) => titleOf(original[i].type));
 		};
 
-		followPointer({
+		endGesture = followPointer({
 			escape: true,
 			move: (moved) => {
 				if (!ghost) {
@@ -2271,7 +2279,8 @@
 	$effect(() => {
 		if (!editing || appearance.smallCards) return;
 		void draft?.[scope]?.widgets;
-		if (holdTable) return;
+		// Sans suivre `holdTable` : au lâcher, `releaseGesture` mesure déjà.
+		if (untrack(() => holdTable)) return;
 		let cancelled = false;
 		tick().then(() =>
 			requestAnimationFrame(() => !cancelled && !holdTable && untrack(fitContents))

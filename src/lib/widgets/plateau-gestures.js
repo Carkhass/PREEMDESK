@@ -110,24 +110,36 @@ export function dropMessage(title, outcome, x, y, nameOf) {
 
 /**
  * Suit le pointeur jusqu'au lâcher : `move` à chaque mouvement, `end(true)` au lâcher, `end(false)` si
- * le geste est annulé (pointeur perdu, ou Échap quand `escape` est demandé).
+ * le geste est annulé (pointeur ou fenêtre perdus, ou Échap quand `escape` est demandé). `end` vient une seule fois.
  * @param {{ move: (event: PointerEvent) => void, end: (kept: boolean) => void, escape?: boolean }} gesture
+ * @returns {(kept: boolean) => void} Finit le geste tout de suite, sans effet s'il l'est déjà.
  */
 export function followPointer({ move, end, escape = false }) {
+	let done = false;
 	const stop = (/** @type {boolean} */ kept) => {
-		removeEventListener('pointermove', move);
+		if (done) return;
+		done = true;
+		removeEventListener('pointermove', follow);
 		removeEventListener('pointerup', up);
 		removeEventListener('pointercancel', cancel);
+		removeEventListener('lostpointercapture', cancel);
+		removeEventListener('blur', cancel);
 		removeEventListener('keydown', key);
 		end(kept);
 	};
+	// Plus aucun bouton enfoncé : le lâcher a eu lieu hors de la fenêtre, sans `pointerup`.
+	const follow = (/** @type {PointerEvent} */ moved) =>
+		moved.buttons === 0 ? stop(true) : move(moved);
 	const up = () => stop(true);
 	const cancel = () => stop(false);
 	const key = (/** @type {KeyboardEvent} */ pressed) => {
 		if (escape && pressed.key === 'Escape') stop(false);
 	};
-	addEventListener('pointermove', move);
+	addEventListener('pointermove', follow);
 	addEventListener('pointerup', up);
 	addEventListener('pointercancel', cancel);
+	addEventListener('lostpointercapture', cancel);
+	addEventListener('blur', cancel);
 	addEventListener('keydown', key);
+	return stop;
 }

@@ -4,6 +4,7 @@ import {
 	cellAt,
 	dropMessage,
 	edgeMoves,
+	followPointer,
 	limitReason,
 	resizeMessage
 } from '#lib/widgets/plateau-gestures.js';
@@ -44,4 +45,43 @@ test('gestes : ce que dit la barre, taille, limite et placement', () => {
 		'Météo prend la place ; Onduleur, BOX se décalent.'
 	);
 	assert.equal(dropMessage('Météo', { kind: 'free' }, 3, 4, nameOf), 'Météo : colonne 4, rangée 5');
+});
+
+test('gestes : chaque fin possible termine le geste, une seule fois', (ctx) => {
+	const page = new EventTarget();
+	Object.assign(globalThis, {
+		addEventListener: page.addEventListener.bind(page),
+		removeEventListener: page.removeEventListener.bind(page)
+	});
+	ctx.after(() => {
+		Reflect.deleteProperty(globalThis, 'addEventListener');
+		Reflect.deleteProperty(globalThis, 'removeEventListener');
+	});
+	/** @param {string} type @param {Record<string, unknown>} [more] */
+	const send = (type, more = {}) => page.dispatchEvent(Object.assign(new Event(type), more));
+	for (const [type, more, kept] of /** @type {[string, any, boolean][]} */ ([
+		['pointerup', {}, true],
+		// Le bouton relâché hors de la fenêtre : le premier mouvement au retour n'a plus de bouton.
+		['pointermove', { buttons: 0 }, true],
+		['pointercancel', {}, false],
+		['lostpointercapture', {}, false],
+		['blur', {}, false],
+		['keydown', { key: 'Escape' }, false]
+	])) {
+		let moves = 0;
+		/** @type {boolean[]} */
+		const ends = [];
+		const stop = followPointer({
+			move: () => (moves += 1),
+			end: (value) => ends.push(value),
+			escape: true
+		});
+		send('pointermove', { buttons: 1 });
+		send(type, more);
+		send('pointermove', { buttons: 1 });
+		send('pointerup');
+		stop(false);
+		assert.deepEqual(ends, [kept], type);
+		assert.equal(moves, 1, type);
+	}
 });

@@ -218,6 +218,12 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   cartes. `slotCard` lit donc la clé de données à part (`{@const dataKey}`) : elle ne change pas, et une carte qui ne
   bouge pas ne refait rien. Lue dans `slot`, elle faisait passer ses données pour nouvelles, et la Topologie recalculait
   son Plan 2D (50 à 150 ms) à chaque case, pour n'importe quelle carte tirée. `e2e/plan2d.spec.js` compte les calculs.
+- **Une carte en main** — Tant qu'une carte est tirée ou déplacée, le contexte `PLATEAU_GESTURE` (`held`) dit aux cartes dont
+  la mise en page coûte cher de garder la leur : le Plan 2D et les tuiles Git ne se recalculent pas, tiennent leur taille et
+  leurs données, et suivent leur carte par un `transform` (le plan s'étire, les tuiles ne font que rétrécir : rien n'est
+  coupé). Ils se refont au lâcher, si quelque chose a changé. `followPointer` connaît toutes les fins : lâcher, lâcher hors
+  de la fenêtre (un mouvement sans bouton), `pointercancel`, capture ou focus perdus, Échap pour un déplacement ;
+  `stopEditing` finit aussi le geste. Un pointeur immobile ne le finit pas. Au clavier, pas de geste : chaque pas se calcule.
 - **Alerte critique** — `src/lib/ui/alert-banner.js` (logique pure testée : textes, titre propre hors panne,
   correspondance incident → desk via `tileOf` et `CARD_SOURCES`) ; `AlertButton.svelte`, seul bouton pour tous les écrans ;
   `AlertTab.svelte`, le tracé, les effets, le cycle de vie et la liste. `Header.place()` pose le bouton, hors du flux, à

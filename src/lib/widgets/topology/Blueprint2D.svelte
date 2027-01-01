@@ -1,5 +1,7 @@
 <script>
+	import { getContext } from 'svelte';
 	import { t } from '#lib/i18n/t.js';
+	import { PLATEAU_GESTURE } from '#lib/ui/panel-context.js';
 	import { layoutPlan, planModel } from './blueprint.js';
 	import PlanDrawing from './PlanDrawing.svelte';
 
@@ -39,18 +41,39 @@
 	let height = $state(0);
 	let toolsW = $state(0);
 	let toolsH = $state(0);
-	const plan = $derived(
-		width > 0 && height > 0
-			? layoutPlan(data, {
-					width,
-					height,
-					showLan,
-					lite: !fullscreen,
-					foot: toolsH + 10,
-					tools: toolsW + 14
-				})
-			: null
-	);
+	/** @type {import('#lib/ui/panel-context.js').PlateauGesture | undefined} */
+	const gesture = getContext(PLATEAU_GESTURE);
+	/** Ce que dessine le dernier plan. @type {{ data: any, width: number, height: number, showLan: boolean, lite: boolean, foot: number, tools: number } | null} */
+	let drawn = null;
+	// Une carte en main sur le plateau : le plan reste tel quel, et se refait au lâcher si quelque chose a changé.
+	const wanted = $derived.by(() => {
+		if (gesture?.held && drawn) return drawn;
+		if (!(width > 0 && height > 0)) return null;
+		const next = {
+			data,
+			width,
+			height,
+			showLan,
+			lite: !fullscreen,
+			foot: toolsH + 10,
+			tools: toolsW + 14
+		};
+		const keys = /** @type {(keyof typeof next)[]} */ (Object.keys(next));
+		return keys.every((key) => next[key] === drawn?.[key]) ? drawn : (drawn = next);
+	});
+	const plan = $derived(wanted && layoutPlan(wanted.data, wanted));
+	/** Ce plan tenu s'étire d'un bloc, centré : redimensionner son SVG remettrait chaque texte en page à chaque case. */
+	const stretch = $derived.by(() => {
+		if (!gesture?.held || !wanted) return null;
+		const k = Math.min(width / wanted.width, height / wanted.height);
+		const x = (width - wanted.width * k) / 2;
+		const y = (height - wanted.height * k) / 2;
+		return {
+			w: wanted.width,
+			h: wanted.height,
+			transform: `translate(${x}px, ${y}px) scale(${k})`
+		};
+	});
 	const hasLan = $derived(planModel(data).hasLan);
 
 	const home = $derived(
@@ -198,7 +221,12 @@
 	onfocusin={focusin}
 >
 	{#if plan}
-		<div class="bp-canvas" style:transform="translate({at.x}px, {at.y}px) scale({at.zoom})">
+		<div
+			class="bp-canvas"
+			style:width={stretch && `${stretch.w}px`}
+			style:height={stretch && `${stretch.h}px`}
+			style:transform="{stretch?.transform ?? ''} translate({at.x}px, {at.y}px) scale({at.zoom})"
+		>
 			<PlanDrawing {plan} focusId={lockedId ?? isolatedId} {lockedId} {onhover} {onpick} />
 		</div>
 	{/if}

@@ -1,8 +1,9 @@
 <script>
-	import { flushSync } from 'svelte';
+	import { flushSync, getContext } from 'svelte';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import { t } from '#lib/i18n/t.js';
 	import { repoNeedsAction } from '#lib/providers/git.js';
+	import { PLATEAU_GESTURE } from '#lib/ui/panel-context.js';
 	import { placeMenu } from '#lib/ui/place-menu.js';
 	import {
 		activityCells,
@@ -32,10 +33,34 @@
 	 *   fontsTick: number,
 	 *   isCoarse: boolean,
 	 *   outside?: boolean,
+	 *   roomW: number,
+	 *   roomH: number,
 	 *   onopen: (repoId: string, pos: { clientX: number, clientY: number, keyboard: boolean }) => void
 	 * }}
 	 */
-	let { repos, hidden, uid, rootFontPx, fontsTick, isCoarse, outside = false, onopen } = $props();
+	let {
+		repos,
+		hidden,
+		uid,
+		rootFontPx,
+		fontsTick,
+		isCoarse,
+		outside = false,
+		roomW,
+		roomH,
+		onopen
+	} = $props();
+
+	/** @type {import('#lib/ui/panel-context.js').PlateauGesture | undefined} */
+	const gesture = getContext(PLATEAU_GESTURE);
+	/** La boîte du dernier calibrage. */
+	let fitBox = $state.raw(/** @type {{ w: number, h: number } | null} */ (null));
+	// Une carte en main sur le plateau : les tuiles gardent leur mise en page et leurs données, réduites d'un bloc si la
+	// place manque (rien n'est coupé), et se recalibrent au lâcher.
+	const still = $derived(gesture?.held ? fitBox : null);
+	/** @type {import('#lib/providers/git.js').GitRepo[]} */
+	let heldRepos = [];
+	const shownRepos = $derived(still ? heldRepos : (heldRepos = repos));
 
 	const showVersion = $derived(!hidden.has('version'));
 	const showActivity = $derived(!hidden.has('activity'));
@@ -51,7 +76,7 @@
 	/** @type {HTMLElement | undefined} */
 	let unreadableEl = $state();
 
-	const sortedRepos = $derived(sortGitRepos(repos));
+	const sortedRepos = $derived(sortGitRepos(shownRepos));
 	const readableRepos = $derived(sortedRepos.filter((r) => !r.error));
 	const unreadableRepos = $derived(sortedRepos.filter((r) => Boolean(r.error)));
 	const isSoloReadable = $derived(readableRepos.length === 1);
@@ -461,6 +486,10 @@
 		try {
 			fitTilesDom();
 			lastFitKey = key;
+			// Au centième de pixel : arrondie, la boîte tenue pendant un geste renverrait un mot à la ligne.
+			const box = wrapEl && getComputedStyle(wrapEl);
+			const [w, h] = box ? [parseFloat(box.width), parseFloat(box.height)] : [0, 0];
+			fitBox = w > 0 && h > 0 ? { w, h } : null;
 		} finally {
 			isFitting = false;
 		}
@@ -468,6 +497,7 @@
 
 	$effect(() => {
 		void fitKey;
+		if (still) return;
 		if (typeof window === 'undefined' || isFitting || fitQueued) return;
 		fitQueued = true;
 		queueMicrotask(runFit);
@@ -705,7 +735,16 @@
 	{/if}
 {/snippet}
 
-<div class="m1-body" bind:this={wrapEl} bind:clientWidth={wrapW} bind:clientHeight={wrapH}>
+<div
+	class="m1-body"
+	class:still
+	style:width={still && `${still.w}px`}
+	style:height={still && `${still.h}px`}
+	style:transform={still && `scale(${Math.min(1, roomW / still.w, roomH / still.h)})`}
+	bind:this={wrapEl}
+	bind:clientWidth={wrapW}
+	bind:clientHeight={wrapH}
+>
 	{#if readableRepos.length > 0}
 		<div
 			class="m1-grid"
@@ -983,6 +1022,10 @@
 		flex-direction: column;
 		gap: 0.5rem;
 		overflow: hidden;
+	}
+	.m1-body.still {
+		flex: none;
+		transform-origin: 0 0;
 	}
 	.m1-grid {
 		flex: 1 1 0;
