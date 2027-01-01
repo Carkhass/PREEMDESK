@@ -506,6 +506,36 @@ function buildCatalog(state) {
 		'feat(metrics): exposer le compteur de requêtes',
 		'refactor(init): simplifier le script d’entrée'
 	];
+	// Une version et des compteurs longs, avec une PR : ce que la ligne de version a de plus large à montrer.
+	catalog['nova/version-longue'] = {
+		...catalog['nova/user-real'],
+		meta: {
+			private: false,
+			default_branch: 'main',
+			stargazers_count: 41870,
+			open_issues_count: 12345
+		},
+		release: {
+			tag_name: 'release-2027.01.01-beta.12+build.20270101',
+			prerelease: true,
+			published_at: iso(4 * day)
+		},
+		pulls: [
+			{
+				number: 12,
+				title: 'feat: carte GitHub en deux colonnes',
+				draft: false,
+				updated_at: iso(hr),
+				created_at: iso(day),
+				head: { sha: 'f'.repeat(40), ref: 'colonnes' },
+				base: { ref: 'main' },
+				user: { login: 'nova' },
+				requested_reviewers: [],
+				labels: []
+			}
+		]
+	};
+
 	catalog['nova/pre-dock'] = {
 		meta: { private: false, default_branch: 'main', stargazers_count: 87, open_issues_count: 3 },
 		release: [
@@ -844,47 +874,62 @@ async function auditGitCard(page) {
 }
 
 /**
- * La hauteur où commence vraiment chaque colonne d'un dépôt seul, lue sur les pixels : la matrice, ou les capitales
- * du premier titre (ses deux premières lettres, sans accent).
+ * Un dépôt seul en deux colonnes, lu sur les pixels : où commencent et combien de haut font la matrice et les titres
+ * (leurs deux premières lettres, sans accent), colonne par colonne. Vide en une seule colonne.
  * @param {import('@playwright/test').Page} page
  * @param {import('@playwright/test').Page} lab Une page vide, pour décoder les captures.
  */
-async function columnTops(page, lab) {
-	const zones = await page.evaluate(() =>
-		[...document.querySelectorAll('.git-panel .tile-solo-cols > *')].map((col) => {
-			const first = col.querySelector('.tile-matrix, .tile-sec-head span, .tile-empty-line');
-			const rect = first?.getBoundingClientRect() ?? new DOMRect();
-			return {
-				x: Math.floor(rect.left),
-				y: Math.floor(col.getBoundingClientRect().top) - 2,
-				width: first?.matches('.tile-matrix') ? Math.ceil(rect.width / 2) : 14,
-				height: 22
-			};
-		})
+async function columnInk(page, lab) {
+	const columns = await page.evaluate(() =>
+		[...document.querySelectorAll('.git-panel .tile-solo-cols > *')].map((col) =>
+			[
+				...col.querySelectorAll('.tile-matrix, .tile-sec-head > span:first-child, .tile-empty-line')
+			].map((el) => {
+				const { left, top, width, height } = el.getBoundingClientRect();
+				const isMatrix = el.matches('.tile-matrix');
+				return {
+					x: left,
+					y: top - 3,
+					width: isMatrix ? width / 2 : 14,
+					height: isMatrix ? 12 : height + 3
+				};
+			})
+		)
 	);
-	const tops = [];
-	for (const clip of zones) {
-		const shot = (await page.screenshot({ clip })).toString('base64');
-		const row = await lab.evaluate(async (data) => {
+	const scale = await page.evaluate(() => devicePixelRatio);
+	const shot = (await page.screenshot()).toString('base64');
+	return lab.evaluate(
+		async ({ shot, columns, scale }) => {
 			const image = new Image();
-			image.src = `data:image/png;base64,${data}`;
+			image.src = `data:image/png;base64,${shot}`;
 			await image.decode();
 			const canvas = new OffscreenCanvas(image.width, image.height);
 			const context = /** @type {OffscreenCanvasRenderingContext2D} */ (canvas.getContext('2d'));
 			context.drawImage(image, 0, 0);
-			const pixels = context.getImageData(0, 0, image.width, image.height).data;
-			// Le pixel le plus clair de chaque rangée ; la première rangée nettement au-dessus du fond ouvre la colonne.
-			const rows = Array.from({ length: image.height }, (_, y) =>
-				Math.max(
-					...Array.from({ length: image.width }, (_, x) => pixels[(y * image.width + x) * 4 + 1])
-				)
+			return columns.map((zones) =>
+				zones.map((zone) => {
+					const [x, y, width, height] = [zone.x, zone.y, zone.width, zone.height].map((value) =>
+						Math.floor(value * scale)
+					);
+					const pixels = context.getImageData(x, y, width, height).data;
+					// Le pixel le plus clair de chaque rangée ; l'encre va de la première rangée au-dessus du fond à la suivante vide.
+					const rows = Array.from({ length: height }, (_, row) =>
+						Math.max(
+							...Array.from({ length: width }, (_, col) => pixels[(row * width + col) * 4 + 1])
+						)
+					);
+					const [low, high] = [Math.min(...rows), Math.max(...rows)];
+					const inked = [...rows.map((value) => value > low + (high - low) * 0.4), false];
+					const start = inked.indexOf(true);
+					return {
+						top: (y + start) / scale,
+						height: (inked.indexOf(false, start) - start) / scale
+					};
+				})
 			);
-			const [low, high] = [Math.min(...rows), Math.max(...rows)];
-			return rows.findIndex((value) => value > low + (high - low) * 0.4);
-		}, shot);
-		tops.push(clip.y + row);
-	}
-	return tops;
+		},
+		{ shot, columns, scale }
+	);
 }
 
 /** @type {(() => Promise<void>)[]} */
@@ -2271,21 +2316,25 @@ test('point 2 : tableau forcé à 3 dépôts en 900×800 — le titre long du co
 	expect(audit.panelOverflowY).toBeLessThanOrEqual(2);
 });
 
-test('dépôt seul : les deux colonnes commencent à la même hauteur, au pixel', async ({
-	page,
-	context
-}) => {
-	test.setTimeout(90_000);
-	const lab = await context.newPage();
-	for (const scale of [100, 125]) {
-		for (const hide of [[], ['activity'], ['prs']]) {
+for (const scale of [100, 125]) {
+	test(`dépôt seul, échelle ${scale} : colonnes à la même hauteur, titres entiers, compteurs au bord de la colonne de droite`, async ({
+		browser
+	}) => {
+		test.setTimeout(120_000);
+		const lab = await browser.newPage();
+		for (const [repo, hide, densities] of /** @type {[string, string[], number[]][]} */ ([
+			['nova/version-longue', [], [1, 1.25, 1.5]],
+			['nova/user-real', [], [1, 1.25, 1.5]],
+			['nova/user-real', ['activity'], [1]],
+			['nova/user-real', ['prs'], [1]]
+		])) {
 			await setConfig({
 				title: 'GIT//COLONNES',
 				locale: 'fr-FR',
-				appearance: { theme: 'jaune', background: 'oled', cards: 'holo', scale },
+				appearance: { theme: 'jaune', background: 'oled', cards: 'holo', cardTitle: 'tab', scale },
 				providers: {
 					github: {
-						repos: ['nova/user-real', 'nova/inexistant-priv'],
+						repos: [repo, 'nova/inexistant-priv'],
 						key: '${GITHUB_TOKEN}',
 						severity: 'warning'
 					}
@@ -2295,28 +2344,70 @@ test('dépôt seul : les deux colonnes commencent à la même hauteur, au pixel'
 					desks: []
 				}
 			});
-			await page.goto(`${baseUrl}/`);
-			await expect(page.locator('.git-panel .git-tile')).toBeVisible();
-			await expect(page.locator('.git-panel .tile-act-empty')).toHaveCount(0, { timeout: 25_000 });
-			for (const [width, height] of [
-				[820, 770],
-				[1085, 1090],
-				[1460, 880],
-				[2560, 1440]
-			]) {
-				await page.setViewportSize({ width, height });
-				await page.waitForTimeout(260);
-				const tops = await columnTops(page, lab);
-				// Assez de place pour tout : une seule colonne, rien à aligner.
-				if (!tops.length) continue;
-				const label = `${width}×${height}, échelle ${scale}, sans ${hide.join() || 'rien'}`;
-				expect(Math.abs(tops[0] - tops[1]), label).toBeLessThanOrEqual(1);
+			for (const density of densities) {
+				const page = await browser.newPage({ deviceScaleFactor: density });
+				await page.goto(`${baseUrl}/`);
+				await expect(page.locator('.git-panel .git-tile')).toBeVisible();
+				await expect(page.locator('.git-panel .tile-act-empty')).toHaveCount(0, {
+					timeout: 25_000
+				});
+				let split = 0;
+				for (const [width, height, card] of /** @type {[number, number, string?][]} */ ([
+					[820, 770],
+					[1085, 1090],
+					[1460, 880],
+					[2560, 1440],
+					// Une carte parmi d'autres sur un écran 1440p.
+					[2560, 1440, 'width: 793px; height: 728px']
+				])) {
+					await page.setViewportSize({ width, height });
+					await page
+						.locator('.git-panel')
+						.evaluate((el, css) => (el.style.cssText = css), card ?? '');
+					await page.locator('.git-panel .git-tile').hover({ position: { x: 5, y: 5 } });
+					await page.waitForTimeout(260);
+					const label = `${repo} ${card ?? `${width}×${height}`}, densité ${density}, sans ${hide.join() || 'rien'}`;
+					const [left, right] = await columnInk(page, lab);
+					// Assez de place pour tout : une seule colonne, rien à aligner.
+					if (!left) continue;
+					split += 1;
+					expect(Math.abs(left[0].top - right[0].top), label).toBeLessThanOrEqual(1);
+					// Un titre rogné par le haut de sa colonne perd une rangée sur celui d'en dessous. La phrase qui dit « aucune
+					// PR » ne se compare pas : la pointe de son A est trop fine.
+					if (repo === 'nova/version-longue')
+						expect(right[0].height, label).toBeGreaterThanOrEqual(right[1].height);
+					const meta = await page.evaluate(() => {
+						const box = (/** @type {string} */ css) => {
+							const el = /** @type {Element} */ (document.querySelector(`.git-panel ${css}`));
+							const { left, right, top, bottom } = el.getBoundingClientRect();
+							return { left, right, top, bottom, hidden: el.scrollWidth - el.clientWidth };
+						};
+						return {
+							version: box('.tile-rel'),
+							counts: box('.tile-counts'),
+							column: box('.tile-solo-right'),
+							first: box('.tile-counts > *'),
+							tile: box('.git-tile')
+						};
+					});
+					expect(Math.abs(meta.first.left - meta.column.left), label).toBeLessThanOrEqual(1);
+					expect(meta.version.right, label).toBeLessThanOrEqual(meta.counts.left);
+					expect(meta.version.hidden, label).toBeLessThanOrEqual(1);
+					expect(meta.counts.right, label).toBeLessThanOrEqual(meta.tile.right);
+					expect(Math.max(meta.version.bottom, meta.counts.bottom), label).toBeLessThanOrEqual(
+						meta.column.top
+					);
+				}
+				expect(
+					split,
+					`${repo}, densité ${density} : deux colonnes au moins une fois`
+				).toBeGreaterThan(0);
+				await page.close();
 			}
-			await page.setViewportSize({ width: 820, height: 770 });
-			await expect(page.locator('.git-panel .tile-solo-cols')).toBeVisible();
 		}
-	}
-});
+		await lab.close();
+	});
+}
 
 test('point B : tuiles Git grille complète, vide mesuré avant le pied, zéro coupe franche, dépôt illisible en bande basse (5 tailles × 2/3/4/6 dépôts)', async ({
 	page

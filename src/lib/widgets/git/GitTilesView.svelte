@@ -716,6 +716,7 @@
 			{#each plan.visible as repo (repo.id)}
 				{@const latest = repo.commits[0]}
 				{@const body = bodyPlanFor(repo)}
+				{@const split = isSoloReadable && canSplit(repo) && !body.stack}
 				{@const tileState =
 					repo.mainCi === 'fail'
 						? 'is-fail'
@@ -764,7 +765,7 @@
 					</div>
 
 					{#if showVersion}
-						<div class="tile-meta font-mono">
+						<div class="tile-meta font-mono" class:is-split={split}>
 							{#if repo.release}
 								<span class="tile-rel">
 									<strong class="rel-tag">{repo.release.tag}</strong>
@@ -794,7 +795,7 @@
 						</div>
 					{/if}
 
-					{#if isSoloReadable && canSplit(repo) && !body.stack}
+					{#if split}
 						<div class="tile-solo-cols">
 							<div
 								class="tile-solo-left"
@@ -1104,12 +1105,27 @@
 	}
 
 	/* Solo 1 dépôt lisible : 2 colonnes (matrice + actions à gauche, PR + commits à droite) */
-	.tile-solo-cols {
-		flex: 1 1 0;
-		min-height: 0;
+	.tile-solo-cols,
+	.tile-meta.is-split {
 		display: grid;
 		grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.15fr);
 		gap: 0.9rem;
+	}
+	/* Les compteurs ouvrent la colonne de droite ; une version longue passe à la ligne dans la sienne. */
+	.tile-meta.is-split {
+		.tile-rel,
+		.tile-counts {
+			flex-wrap: wrap;
+			justify-self: start;
+		}
+		.rel-tag {
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+	}
+	.tile-solo-cols {
+		flex: 1 1 0;
+		min-height: 0;
 		overflow: hidden;
 	}
 	.tile-solo-left,
@@ -1127,6 +1143,16 @@
 	.is-solo > .tile-activity + .tile-rich:not(:empty) {
 		border-top: 1px solid var(--color-line);
 		padding-top: min(calc(0.45rem * var(--b)), 0.7rem);
+	}
+
+	/* La matrice descend au haut des capitales du titre voisin, sous le blanc de sa ligne ; au pixel entier, comme le
+	   navigateur pose les lettres. Rogner ce blanc collait les lettres au bord de la colonne, qui coupe. */
+	.tile-solo-left > .tile-activity {
+		margin-top: round(0.215rem, 1px);
+	}
+	/* Sans PR, cette ligne tient lieu de titre : à sa taille, ses lettres se posent à la même hauteur. */
+	.tile-solo-right > .tile-empty-line {
+		font-size: 0.62rem;
 	}
 
 	/* Activité 12 semaines : matrice bornée, cases quasi carrées (12/7), stats à côté */
@@ -1240,13 +1266,6 @@
 		color: var(--color-label);
 		border-bottom: 1px solid var(--color-line-soft);
 		padding-bottom: 0.1rem;
-	}
-	/* À côté de la matrice, le premier titre part du haut de ses capitales, pas de celui de sa ligne. */
-	.tile-solo-left:has(> .tile-activity) + .tile-solo-right > :first-child {
-		&.tile-empty-line,
-		> .tile-sec-head > span {
-			text-box: trim-start cap alphabetic;
-		}
 	}
 	.tile-list {
 		list-style: none;
