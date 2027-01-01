@@ -1241,6 +1241,13 @@
 		border-bottom: 1px solid var(--color-line-soft);
 		padding-bottom: 0.1rem;
 	}
+	/* À côté de la matrice, le premier titre part du haut de ses capitales, pas de celui de sa ligne. */
+	.tile-solo-left:has(> .tile-activity) + .tile-solo-right > :first-child {
+		&.tile-empty-line,
+		> .tile-sec-head > span {
+			text-box: trim-start cap alphabetic;
+		}
+	}
 	.tile-list {
 		list-style: none;
 		margin: 0;

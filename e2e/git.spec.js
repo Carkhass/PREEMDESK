@@ -843,6 +843,50 @@ async function auditGitCard(page) {
 	});
 }
 
+/**
+ * La hauteur où commence vraiment chaque colonne d'un dépôt seul, lue sur les pixels : la matrice, ou les capitales
+ * du premier titre (ses deux premières lettres, sans accent).
+ * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Page} lab Une page vide, pour décoder les captures.
+ */
+async function columnTops(page, lab) {
+	const zones = await page.evaluate(() =>
+		[...document.querySelectorAll('.git-panel .tile-solo-cols > *')].map((col) => {
+			const first = col.querySelector('.tile-matrix, .tile-sec-head span, .tile-empty-line');
+			const rect = first?.getBoundingClientRect() ?? new DOMRect();
+			return {
+				x: Math.floor(rect.left),
+				y: Math.floor(col.getBoundingClientRect().top) - 2,
+				width: first?.matches('.tile-matrix') ? Math.ceil(rect.width / 2) : 14,
+				height: 22
+			};
+		})
+	);
+	const tops = [];
+	for (const clip of zones) {
+		const shot = (await page.screenshot({ clip })).toString('base64');
+		const row = await lab.evaluate(async (data) => {
+			const image = new Image();
+			image.src = `data:image/png;base64,${data}`;
+			await image.decode();
+			const canvas = new OffscreenCanvas(image.width, image.height);
+			const context = /** @type {OffscreenCanvasRenderingContext2D} */ (canvas.getContext('2d'));
+			context.drawImage(image, 0, 0);
+			const pixels = context.getImageData(0, 0, image.width, image.height).data;
+			// Le pixel le plus clair de chaque rangée ; la première rangée nettement au-dessus du fond ouvre la colonne.
+			const rows = Array.from({ length: image.height }, (_, y) =>
+				Math.max(
+					...Array.from({ length: image.width }, (_, x) => pixels[(y * image.width + x) * 4 + 1])
+				)
+			);
+			const [low, high] = [Math.min(...rows), Math.max(...rows)];
+			return rows.findIndex((value) => value > low + (high - low) * 0.4);
+		}, shot);
+		tops.push(clip.y + row);
+	}
+	return tops;
+}
+
 /** @type {(() => Promise<void>)[]} */
 const cleanups = [];
 let baseUrl = '';
@@ -2225,6 +2269,53 @@ test('point 2 : tableau forcé à 3 dépôts en 900×800 — le titre long du co
 	const audit = await auditGitCard(page);
 	expect(audit.panelOverflowX).toBeLessThanOrEqual(2);
 	expect(audit.panelOverflowY).toBeLessThanOrEqual(2);
+});
+
+test('dépôt seul : les deux colonnes commencent à la même hauteur, au pixel', async ({
+	page,
+	context
+}) => {
+	test.setTimeout(90_000);
+	const lab = await context.newPage();
+	for (const scale of [100, 125]) {
+		for (const hide of [[], ['activity'], ['prs']]) {
+			await setConfig({
+				title: 'GIT//COLONNES',
+				locale: 'fr-FR',
+				appearance: { theme: 'jaune', background: 'oled', cards: 'holo', scale },
+				providers: {
+					github: {
+						repos: ['nova/user-real', 'nova/inexistant-priv'],
+						key: '${GITHUB_TOKEN}',
+						severity: 'warning'
+					}
+				},
+				layouts: {
+					desktop: { columns: ['1fr'], widgets: [{ type: 'git', col: 1, options: { hide } }] },
+					desks: []
+				}
+			});
+			await page.goto(`${baseUrl}/`);
+			await expect(page.locator('.git-panel .git-tile')).toBeVisible();
+			await expect(page.locator('.git-panel .tile-act-empty')).toHaveCount(0, { timeout: 25_000 });
+			for (const [width, height] of [
+				[820, 770],
+				[1085, 1090],
+				[1460, 880],
+				[2560, 1440]
+			]) {
+				await page.setViewportSize({ width, height });
+				await page.waitForTimeout(260);
+				const tops = await columnTops(page, lab);
+				// Assez de place pour tout : une seule colonne, rien à aligner.
+				if (!tops.length) continue;
+				const label = `${width}×${height}, échelle ${scale}, sans ${hide.join() || 'rien'}`;
+				expect(Math.abs(tops[0] - tops[1]), label).toBeLessThanOrEqual(1);
+			}
+			await page.setViewportSize({ width: 820, height: 770 });
+			await expect(page.locator('.git-panel .tile-solo-cols')).toBeVisible();
+		}
+	}
 });
 
 test('point B : tuiles Git grille complète, vide mesuré avant le pied, zéro coupe franche, dépôt illisible en bande basse (5 tailles × 2/3/4/6 dépôts)', async ({
