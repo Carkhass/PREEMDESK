@@ -597,6 +597,49 @@ test.describe('avec les sources factices', () => {
 		await expect.poll(async () => (await cut()).every(([, runs]) => runs)).toBe(true);
 	});
 
+	test('Lecture : le nom d’un dernier vu n’est pas coupé tant que la ligne a la place', async ({
+		page
+	}) => {
+		const long = 'alexandrine-du-grand-salon · Chambre des cousins en vacances';
+		const title =
+			'Un titre de film assez long pour remplir toute la ligne, même sur une carte large';
+		const recent = ['alex', 'alex · Salon', long].map((user) => ({
+			user,
+			title,
+			at: Math.floor(Date.now() / 1000) - 3700
+		}));
+		const data = { source: 'silo', streams: [], idle: '', upcoming: [], recent };
+		await page.route(/\/api\/widgets\/plex-now/, (route) =>
+			route.fulfill({ json: { status: 'ok', source: 'live', data } })
+		);
+		await configure(
+			page,
+			original
+				.replace('providers:\n', 'providers:\n  silo: { url: "http://127.0.0.1:9", key: x }\n')
+				.trimEnd() +
+				'\n    - { id: lecture, name: LECTURE, plateau: { cols: 78, rows: 39 }, widgets: [{ type: plex-now, x: 0, y: 0, w: 46, h: 20 }, { type: plex-now, x: 50, y: 0, w: 14, h: 9 }] }\n'
+		);
+		await page.setViewportSize({ width: 1920, height: 1080 });
+		await page.goto('/?desk=lecture');
+		const names = page.locator('.desk:not(.off) .who');
+		await expect(async () => {
+			await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+			await expect(names).toHaveCount(6, { timeout: 1000 });
+		}).toPass();
+		const cut = () =>
+			names.evaluateAll((all) =>
+				all.map(
+					(el) => /** @type {HTMLElement} */ (el.firstElementChild).offsetWidth > el.clientWidth
+				)
+			);
+		await expect.poll(cut).toEqual([false, false, true, false, false, true]);
+		await expect(names.nth(2)).toHaveClass(/run/);
+		const shares = await names.evaluateAll((all) =>
+			all.map((el) => (el.nextElementSibling?.clientWidth ?? 0) / el.clientWidth)
+		);
+		expect(Math.min(...shares), 'le titre reste le plus large').toBeGreaterThan(1);
+	});
+
 	test('en-tête : le titre se décode sans que rien ne bouge autour', async ({ page }) => {
 		await page.setViewportSize({ width: 1920, height: 1080 });
 		// Un titre plus large que le badge, aux places d’origine puis réglées.

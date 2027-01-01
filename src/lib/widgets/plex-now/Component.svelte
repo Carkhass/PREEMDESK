@@ -427,7 +427,8 @@
 	.who {
 		flex: 0 1 auto;
 		min-width: 0;
-		max-width: 7rem;
+		/* Plus large quand la ligne a la place ; le titre en garde toujours la plus grande part. */
+		max-width: max(7rem, 35%);
 		color: var(--sec);
 		font-family: var(--font-mono);
 		font-size: 0.68rem;
