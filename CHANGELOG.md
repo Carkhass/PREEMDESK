@@ -23,6 +23,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
   est maintenant réduite à la taille de la carte, hors du fil d’affichage, et les six dernières restent prêtes.
 - **POULS : un glitch au changement d’onglet.** Les cartes qui arrivent glitchent une fois, comme au changement de desk, avec le même
   dédoublement cyan/rouge, y compris sur le texte d’une grande carte seule (ALERTES), où le fond opaque le cachait.
+- **Culture et Galerie : la taille du texte n’est plus recalculée pour rien.** Revenir sur la carte ou recevoir les mêmes données
+  relançait tout le calcul, qui force une mise en page à chaque essai. Seuls la boîte, l’échelle ou le texte le relancent.
 - **POULS : la colonne de droite reste montée avec Services.** Météo, notes et galerie ne sont plus reconstruites pendant le glitch du retour.
 - **Carte Alertes plus légère.** L'historique des dernières 24 h dessinait un élément par barre et par service (près de
   3 000), recalculés à chaque seconde et à chaque image d'un glitch. Les barres voisines du même état n'en font plus qu'un.

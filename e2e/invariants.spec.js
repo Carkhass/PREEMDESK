@@ -325,6 +325,46 @@ test.describe('Règles permanentes de l’interface', () => {
 		await expect(home.getByText('Svc neuf').first()).toBeVisible();
 	});
 
+	// Sous 1181 px, Services caché est en `display: none` : sa carte retrouve sa taille au retour, et le navigateur prévient.
+	for (const width of [1460, 1100])
+		test(`POULS : revenir sur Services ne recalcule pas le texte de la carte Culture (${width} px)`, async ({
+			page
+		}) => {
+			await configure(
+				page,
+				yaml().replace('labels: {}', 'labels: { home: [facts] }, widgets: [{ type: facts }]')
+			);
+			await page.setViewportSize({ width, height: 880 });
+			await page.goto('/?desk=pouls');
+			const story = page.locator('.rail .story');
+			await expect(story).toHaveAttribute('style', /font-size/);
+			await page.evaluate(() => document.fonts.ready);
+			await page.waitForTimeout(500);
+			await story.evaluate((el) => {
+				window.__story = el;
+				window.__fits = 0;
+				new MutationObserver((list) => (window.__fits += list.length)).observe(el, {
+					attributeFilter: ['style']
+				});
+			});
+			const fits = () => page.evaluate(() => window.__fits);
+			const views = page.getByRole('navigation', { name: 'Vues' });
+			await views.getByRole('button', { name: /^ALERTES/ }).click();
+			await expect(story).not.toBeVisible();
+			await page.waitForTimeout(300);
+			await views.getByRole('button', { name: /^SERVICES/ }).click();
+			await expect(story).toBeVisible();
+			await page.waitForTimeout(500);
+			expect(await story.evaluate((el) => el === window.__story), 'même bloc').toBe(true);
+			expect(await fits(), 'aucun calcul au retour').toBe(0);
+			await page.setViewportSize({ width: width - 200, height: 800 });
+			await expect.poll(fits, 'une autre taille de fenêtre').toBeGreaterThan(0);
+			await page.waitForTimeout(300);
+			const before = await fits();
+			await page.addStyleTag({ content: ':root { --ui-scale: 1.2 }' });
+			await expect.poll(fits, 'une autre échelle').toBeGreaterThan(before);
+		});
+
 	test('POULS : la carte qui arrive glitche une fois au changement d’onglet', async ({ page }) => {
 		await configure(page, yaml());
 		await page.setViewportSize({ width: 1460, height: 880 });
