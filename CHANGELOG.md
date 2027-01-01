@@ -5,6 +5,8 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+## 0.14.0 — 1 janvier 2027
+
 ### À savoir avant de mettre à jour
 - **Plus de sources sont critiques par défaut.** Une panne de Plex, Jellyfin, Emby, Caddy, Traefik, Nginx Proxy Manager,
   Home Assistant, AdGuard, Pi-hole ou Technitium passe de `warning` à `critical` : rouge partout, bouton d'alerte dans

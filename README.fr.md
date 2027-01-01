@@ -131,8 +131,8 @@ dans `/settings` et ajoute ta première API. Derrière un reverse proxy, `ORIGIN
 [docker-compose.yml](docker-compose.yml), le [guide](docs/guide.md#installer-avec-docker) et
 [docs/sondes.md](docs/sondes.md) détaillent réseau Docker, socket proxy, secrets et sondes.
 
-Chaque version est publiée pour amd64 et arm64 (Raspberry Pi 4 et 5, en 64 bits) : `0.13` suit la dernière version
-`0.13.x`, `latest` est la dernière version, et `edge` suit chaque push sur `main` (amd64) et peut casser. Pour être
+Chaque version est publiée pour amd64 et arm64 (Raspberry Pi 4 et 5, en 64 bits) : `0.14` suit la dernière version
+`0.14.x`, `latest` est la dernière version, et `edge` suit chaque push sur `main` (amd64) et peut casser. Pour être
 prévenu des nouvelles versions : **Watch › Custom › Releases** sur GitHub.
 
 ## Sources prises en charge (86)

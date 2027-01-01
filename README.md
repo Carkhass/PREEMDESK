@@ -125,8 +125,8 @@ Open `http://localhost:3000`, grab the one-time setup code from `docker logs pre
 [docker-compose.yml](docker-compose.yml), [docs/guide.en.md](docs/guide.en.md#installing-with-docker) and
 [docs/probes.en.md](docs/probes.en.md) for container networking, socket proxies, secrets and host probes.
 
-Releases publish multi-arch images (`linux/amd64` and `linux/arm64` for Raspberry Pi 4/5): `0.13` follows the newest
-`0.13.x` release, `latest` is the newest release, and `edge` follows pushes to `main` (`linux/amd64`) and may break. Use
+Releases publish multi-arch images (`linux/amd64` and `linux/arm64` for Raspberry Pi 4/5): `0.14` follows the newest
+`0.14.x` release, `latest` is the newest release, and `edge` follows pushes to `main` (`linux/amd64`) and may break. Use
 **Watch › Custom › Releases** on GitHub for release notifications.
 
 ## Supported Sources (86)
