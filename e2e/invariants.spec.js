@@ -365,6 +365,43 @@ test.describe('Règles permanentes de l’interface', () => {
 			await expect.poll(fits, 'une autre échelle').toBeGreaterThan(before);
 		});
 
+	test('POULS : une boîte de texte qui revient à une taille connue reprend son résultat', async ({
+		page
+	}) => {
+		await configure(
+			page,
+			yaml().replace('labels: {}', 'labels: { home: [facts] }, widgets: [{ type: facts }]')
+		);
+		await page.setViewportSize({ width: 1655, height: 1316 });
+		await page.goto('/?desk=pouls');
+		const story = page.locator('.rail .story');
+		await expect(story).toHaveAttribute('style', /font-size/);
+		await page.evaluate(() => document.fonts.ready);
+		await page.waitForTimeout(500);
+		/** Force la hauteur de la cellule (vide : la sienne) ; rend la taille du texte et les changements de style. @param {string} height */
+		const resize = (height) =>
+			story.evaluate(async (el, height) => {
+				let changes = 0;
+				const observer = new MutationObserver((list) => (changes += list.length));
+				observer.observe(el, { attributeFilter: ['style'] });
+				const cell = /** @type {HTMLElement} */ (el.closest('.scene-cell'));
+				cell.style.flex = height ? `0 0 ${height}` : '';
+				await new Promise((done) => setTimeout(done, 300));
+				observer.disconnect();
+				return { changes, size: el.style.fontSize, box: el.offsetHeight };
+			}, height);
+		const a = await resize('');
+		const b = await resize('12rem');
+		expect(b.changes, 'première fois : calculée').toBeGreaterThan(1);
+		expect(b.size).not.toBe(a.size);
+		for (const [height, known] of /** @type {[string, typeof a][]} */ ([
+			['', a],
+			['12rem', b],
+			['', a]
+		]))
+			expect(await resize(height)).toEqual({ ...known, changes: 1 });
+	});
+
 	test('POULS : la carte qui arrive glitche une fois au changement d’onglet', async ({ page }) => {
 		await configure(page, yaml());
 		await page.setViewportSize({ width: 1460, height: 880 });

@@ -450,8 +450,8 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   ouverture, colonne de droite comprise (la refaire au retour tombait en plein glitch), animations en pause ; sous 1181 px,
   `display: none`. Les autres vues, et une carte Caméras de la colonne, se démontent : caméras et terminal travailleraient cachés pour rien.
   Au changement d’onglet (`openTab`), les cartes qui arrivent glitchent une fois la page fluide (`waitSmooth`, `glitchCard`).
-  `fitText` (Culture, Galerie) retient par bloc la boîte, la taille racine et le texte de son dernier calcul, et ne refait rien
-  s’ils n’ont pas changé : chaque essai force une mise en page. `contain` sur le bloc, mesuré, n’y gagne rien.
+  `fitText` (Culture, Galerie) retient par bloc le résultat des huit derniers états calculés (boîte et taille racine) et le
+  repose sans essai, car chaque essai force une mise en page. Un autre texte ou l’arrivée des polices repart à vide. `contain` sur le bloc, mesuré, n’y gagne rien.
   Une ombre portée ne se voit pas sous le fond opaque d’une carte : son contenu, transparent, porte donc aussi le
   dédoublement (`cw-glitch-split`), sauf dans Services, dont les socles ont déjà le leur.
   Deux seuils de largeur, à changer ensemble dans le CSS et le script de `LabelsView.svelte` : sous 961 px, dock et scène

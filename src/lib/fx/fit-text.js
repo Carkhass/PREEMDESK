@@ -1,10 +1,13 @@
 /** Les bornes de la taille, en rem. */
 const MIN_REM = 0.7;
 const STEPS = 7;
+/** Assez pour une boîte qui hésite entre quelques tailles, sans garder chaque pas d'un redimensionnement. */
+const MAX_STATES = 8;
 
 /**
- * Ce qui a donné la taille en place. Par bloc, pas par attache : un relevé aux mêmes données refait l'attache.
- * @type {WeakMap<HTMLElement, string>}
+ * Les résultats déjà calculés pour le contenu en place, par boîte et taille racine. Par bloc, pas par attache : un
+ * relevé aux mêmes données refait l'attache.
+ * @type {WeakMap<HTMLElement, { content: string, states: Map<string, { fontSize: string, overflowY: string }> }>}
  */
 const fitted = new WeakMap();
 
@@ -23,9 +26,16 @@ export const fitText =
 			if (node.clientHeight < 16 || node.clientWidth < 16) return;
 			const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 			// `offset*` : la barre de défilement du texte trop long n'y compte pas.
-			const state = `${node.offsetWidth}|${node.offsetHeight}|${rem}|${maxRem}|${key}`;
-			if (fitted.get(node) === state) return;
-			fitted.set(node, state);
+			const state = `${node.offsetWidth}|${node.offsetHeight}|${rem}`;
+			const content = `${maxRem}|${key}`;
+			let memo = fitted.get(node);
+			if (memo?.content !== content) fitted.set(node, (memo = { content, states: new Map() }));
+			const { states } = memo;
+			const known = states.get(state);
+			if (known) {
+				Object.assign(node.style, known);
+				return;
+			}
 			// Une barre de défilement prendrait de la largeur pendant la mesure.
 			node.style.overflowY = 'hidden';
 			let [low, high] = [MIN_REM * rem, maxRem * rem];
@@ -40,6 +50,8 @@ export const fitText =
 			node.style.fontSize = `${low}px`;
 			// Trop long même au plus petit : il défile, il n'est jamais coupé.
 			if (node.scrollHeight > node.clientHeight + 1) node.style.overflowY = 'auto';
+			if (states.size >= MAX_STATES) states.delete([...states.keys()][0]);
+			states.set(state, { fontSize: node.style.fontSize, overflowY: node.style.overflowY });
 		};
 		fit();
 		// La boîte ne dépend pas de son texte (`min-height: 0`) : la mesurer ne la fait pas bouger.
