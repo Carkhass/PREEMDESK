@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { Http } from './common.js';
+import { Http, Severity } from './common.js';
 
 /** @type {import('./common.js').Source} */
 export default {
@@ -19,7 +19,8 @@ export default {
 	// Point de métriques de Caddy, jamais son API d'administration. `caddyfile` est lu en lecture seule.
 	schema: v.object({
 		url: Http,
-		caddyfile: v.optional(v.pipe(v.string(), v.nonEmpty()))
+		caddyfile: v.optional(v.pipe(v.string(), v.nonEmpty())),
+		severity: Severity
 	}),
 	docs: {
 		'': "Débits par service. Son point de métriques (option per_host), jamais son API d'administration.",
@@ -27,5 +28,6 @@ export default {
 		caddyfile:
 			'Chemin d’un Caddyfile monté en lecture seule (relatif au dossier de la config) pour relier chaque hôte à son amont dans la chaîne d’impact.'
 	},
+	severity: 'critical',
 	probe: (values) => ({ url: values.url })
 };

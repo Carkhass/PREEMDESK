@@ -4,7 +4,7 @@
 	import BlackBox from '#lib/widgets/alerts/BlackBox.svelte';
 	import HistoryDialog from '#lib/widgets/alerts/HistoryDialog.svelte';
 	import { watchBoxes } from '#lib/widgets/alerts/boxes.svelte.js';
-	import { untrack } from 'svelte';
+	import { flushSync, tick, untrack } from 'svelte';
 	import { autoScroll } from '#lib/fx/auto-scroll.js';
 	import BarePanel from '#lib/ui/BarePanel.svelte';
 	import Biotrace from '#lib/ui/Biotrace.svelte';
@@ -16,7 +16,7 @@
 	import { decode } from '#lib/fx/decode.js';
 	import { playUi } from '#lib/fx/ui-sound.js';
 	import { elapsedLabel } from '#lib/freshness.js';
-	import { glitchCard, glitchSection } from '#lib/fx/glitch.js';
+	import { glitchCard, glitchSection, waitSmooth } from '#lib/fx/glitch.js';
 	import { SOURCES } from '#lib/sources/index.js';
 	import { CARD_SIZES, PLATEAU_CELL_REM } from '#lib/widgets/plateau.js';
 	import { sceneLayout } from '#lib/widgets/scene.js';
@@ -42,6 +42,7 @@
 	 *   homeKeys?: string[],
 	 *   available?: string[],
 	 *   vital?: boolean,
+	 *   incidentsShown?: boolean,
 	 *   showDock?: boolean,
 	 *   propsOf: (key: string) => any,
 	 *   card: import('svelte').Snippet<[any]>,
@@ -56,7 +57,8 @@
 	 *   critical?: { id: string, title: string, meta?: string, href?: string, service?: string, seen?: boolean, since: number, fixed?: boolean }[],
 	 *   onsee?: (ids: string[]) => void,
 	 *   now?: number,
-	 *   instances?: { name: string, kind: string }[]
+	 *   instances?: { name: string, kind: string }[],
+	 *   providers?: { id: string, severity: import('#lib/sources/common.js').Severity }[]
 	 * }}
 	 * `critical` : les incidents critiques de la page (ceux de l'onglet ALERTE, absent de ce desk) ; `onsee` les
 	 * dit vus, ce qui arrête les effets de l'alerte. `instances` : les sources déclarées, pour nommer celle d'une
@@ -71,6 +73,7 @@
 		homeKeys,
 		available = [],
 		vital = $bindable(true),
+		incidentsShown = $bindable(false),
 		showDock = true,
 		propsOf,
 		card,
@@ -85,7 +88,8 @@
 		critical = [],
 		onsee,
 		now = Date.now(),
-		instances = []
+		instances = [],
+		providers = []
 	} = $props();
 	const uid = $props.id();
 
@@ -152,6 +156,33 @@
 			: summary;
 	}
 
+	/**
+	 * Gravité d'une carte : utilise la gravité calculée côté serveur (`alerts.js` / `severityOf`),
+	 * sinon la pire gravité parmi les sources de la carte dans `providers`.
+	 * @param {import('#lib/widgets/layout.js').Slot} slot
+	 * @returns {import('#lib/sources/common.js').Severity | undefined}
+	 */
+	function severityOfSlot(slot) {
+		const w = propsOf(slot.dataKey);
+		if (w?.severity) return w.severity;
+		const { sources } = parseDataKey(slot.dataKey);
+		const names = sources.length
+			? sources
+			: [cardSource({ type: slot.type }, instances)].filter(Boolean);
+		if (!names.length) return undefined;
+		const byId = new Map(providers.map((p) => [p.id, p.severity]));
+		const rank = { info: 0, warning: 1, critical: 2 };
+		/** @type {import('#lib/sources/common.js').Severity | undefined} */
+		let worst;
+		for (const name of names) {
+			if (!name) continue;
+			const sev = byId.get(name);
+			if (!sev) continue;
+			if (!worst || rank[sev] > rank[worst]) worst = sev;
+		}
+		return worst;
+	}
+
 	const labels = $derived(
 		slots
 			.filter((slot) => WIDGETS[slot.type])
@@ -163,7 +194,7 @@
 					family: familyOf(slot),
 					category,
 					host: hostOfCard(slot, { instances, hosts, machines, category }),
-					summary: quiet(slot, summaryOf(slot.type, propsOf(slot.dataKey)))
+					summary: quiet(slot, summaryOf(slot.type, propsOf(slot.dataKey), severityOfSlot(slot)))
 				};
 			})
 			// Deux cartes du même titre (deux hyperviseurs) : chacune dit sa source.
@@ -391,6 +422,10 @@
 			'|'
 		)
 	);
+	const criticalIncidents = $derived(
+		incidents.filter((incident) => (incident.severity ?? 'critical') === 'critical')
+	);
+	const warnIncidents = $derived(incidents.filter((incident) => incident.severity === 'warning'));
 	const drawerCount = $derived(incidents.length + loose.length);
 	/** La boîte noire de chaque incident du tiroir, et celle qu'on a ouverte. */
 	const boxes = watchBoxes(() => drawerCount > 0);
@@ -640,6 +675,20 @@
 		/** @param {string[]} names */
 		const list = (names) =>
 			names.slice(0, 3).join(' · ') + (names.length > 3 ? ` · +${names.length - 3}` : '');
+		const incidentLabel = (/** @type {import('#lib/providers/impact.js').Incident} */ incident) =>
+			said(
+				incident.root.name,
+				[
+					incident.root.reason,
+					cardsHit(incident).length &&
+						t(
+							{ one: '{n} carte touchée', other: '{n} cartes touchées' },
+							{ n: cardsHit(incident).length }
+						)
+				]
+					.filter(Boolean)
+					.join(' · ')
+			);
 		// Tiroir ouvert, les incidents sont déjà affichés juste dessous : inutile de les répéter dans l'en-tête.
 		const drawerShown = bioOpen && drawerOpen;
 		const lines = [
@@ -651,28 +700,20 @@
 						...(drawerShown
 							? []
 							: [
-									...incidents.map((incident) =>
-										said(
-											incident.root.name,
-											[
-												incident.root.reason,
-												cardsHit(incident).length &&
-													t(
-														{ one: '{n} carte touchée', other: '{n} cartes touchées' },
-														{ n: cardsHit(incident).length }
-													)
-											]
-												.filter(Boolean)
-												.join(' · ')
-										)
-									),
+									...criticalIncidents.map(incidentLabel),
 									...loose.map((alert) => alert.service ?? alert.title)
 								]),
 						...namesOf('down')
 					])
 				]
 			},
-			{ level: 'warn', label: t('Avertissement'), names: namesOf('warn') }
+			{
+				level: 'warn',
+				label: t('Avertissement'),
+				names: [
+					...new Set([...(drawerShown ? [] : warnIncidents.map(incidentLabel)), ...namesOf('warn')])
+				]
+			}
 		]
 			.filter((line) => line.names.length)
 			.map((line) => ({ ...line, text: list(line.names) }));
@@ -692,7 +733,8 @@
 	});
 	const worst = $derived.by(() => {
 		if (
-			drawerCount > 0 ||
+			criticalIncidents.length > 0 ||
+			loose.length > 0 ||
 			labels.some(
 				(item) =>
 					item.family !== 'none' && item.slot.type !== 'services' && item.summary.level === 'down'
@@ -701,6 +743,7 @@
 			return 'down';
 		}
 		if (
+			warnIncidents.length > 0 ||
 			labels.some(
 				(item) =>
 					item.family !== 'none' &&
@@ -737,23 +780,28 @@
 				})
 		).values()
 	]);
-	/** Ce qui est tombé : les racines et les incidents du tiroir, sinon les cartes en panne. */
+	let bioMounted = $state(false);
+	let bioClosing = $state(false);
+	let bioOpening = $state(false);
+	/** Ce qui est tombé (critique seul) : les racines critiques du tiroir, sinon les sondes en panne critique. */
 	const fallen = $derived.by(() => {
-		if (!drawerCount)
+		const critCount = criticalIncidents.length + loose.length;
+		if (!critCount)
 			return labels
 				.filter((l) => l.family === 'probe' && l.slot.type !== 'node' && l.summary.level === 'down')
 				.map((l) => (l.twin ? `${l.name} ${l.source}` : l.name));
 		const known = new Set(bodies.flatMap(({ names }) => names.map((name) => compact(name))));
 		const list = [
-			...incidents.map((incident) => incident.root.name),
+			...criticalIncidents.map((incident) => incident.root.name),
 			...loose.map((alert) => {
 				// « source:proxmox » : la machine de cette source, déjà là sous son nom.
 				const id = alert.id.slice(alert.id.indexOf(':') + 1);
 				return known.has(compact(id)) ? id : (alert.service ?? alert.title);
 			})
 		];
-		// Tiroir ouvert, un conteneur sans sonde CPU n'ajoute pas de tracé plat redondant : il est déjà dans le tiroir.
-		return drawerOpen ? list.filter((name) => known.has(compact(name))) : list;
+		// Tiroir visible (ouvert ou en fermeture), un conteneur sans sonde CPU n'ajoute pas de tracé plat redondant :
+		// il est déjà dans le tiroir, et le contenu ne doit pas se réorganiser pendant la fermeture.
+		return drawerOpen || bioClosing ? list.filter((name) => known.has(compact(name))) : list;
 	});
 	const carriers = $derived(
 		incidents.flatMap(({ path }) => path.filter(({ kind }) => kind === 'host').map((l) => l.name))
@@ -799,21 +847,148 @@
 	const bioOpen = $derived(
 		drawerCount ? drawerOpen : vital && (unfolded || recovering) && bio.leads.length > 0
 	);
-	/** Garde le canvas multi-tracés monté le temps de l'enroulé (220 ms), puis coupe sa boucle. */
-	let bioMounted = $state(false);
+	// Tiroir des incidents à l'écran : l'en-tête n'a alors pas besoin de son bouton d'alerte.
 	$effect(() => {
-		if (bioOpen) {
+		incidentsShown = bioOpen && drawerCount > 0;
+	});
+	/**
+	 * Animation FLIP en miroir du tiroir du biomoniteur : hors flux pendant le glissement GPU
+	 * (`transform` + `opacity`) à l'ouverture comme à la fermeture, entrée dans le flux en fin
+	 * d'ouverture (synchronisée par `flushSync`, bas de `.deck` stable). Bascule immédiate si les
+	 * animations sont coupées ou `prefers-reduced-motion`.
+	 */
+	/** @type {HTMLElement | undefined} */
+	let sceneEl = $state();
+	/** @type {HTMLElement | undefined} */
+	let deckEl = $state();
+	/** @type {HTMLElement | undefined} */
+	let bioDrawerEl = $state();
+	/** @type {HTMLElement | undefined} */
+	let bioBodyEl = $state();
+	/** @type {Animation[]} */
+	let bioAnims = [];
+	let bioAnimToken = 0;
+	/** @type {boolean | undefined} */
+	let bioPrevOpen;
+	/** @type {{ opening: boolean, tops: Map<HTMLElement, number>, prevBodyTop: number | null, bodyOpacity: number } | null} */
+	let bioSnapshot = null;
+
+	const canAnimateBio = () =>
+		animated &&
+		typeof matchMedia === 'function' &&
+		!matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+	const bioFollowers = () => {
+		if (!deckEl) return [];
+		const stacked = sceneEl && getComputedStyle(sceneEl).display === 'contents';
+		return stacked && dock ? [dock, deckEl] : [deckEl];
+	};
+
+	const stopBioAnims = () => {
+		bioAnimToken++;
+		for (const anim of bioAnims) anim.cancel();
+		bioAnims = [];
+	};
+
+	$effect.pre(() => {
+		const openNow = bioOpen;
+		if (bioPrevOpen === undefined) {
+			bioPrevOpen = openNow;
+			bioMounted = openNow;
+			bioClosing = false;
+			bioOpening = false;
+			return;
+		}
+		if (openNow === bioPrevOpen) return;
+		const wasOpen = bioPrevOpen;
+		bioPrevOpen = openNow;
+		if (!canAnimateBio()) {
+			stopBioAnims();
+			bioClosing = false;
+			bioOpening = false;
+			bioMounted = openNow;
+			bioSnapshot = null;
+			return;
+		}
+		const tops = new Map(bioFollowers().map((el) => [el, el.getBoundingClientRect().top]));
+		const wasVisible = wasOpen || bioClosing || bioOpening;
+		const prevBodyTop = wasVisible && bioBodyEl ? bioBodyEl.getBoundingClientRect().top : null;
+		const bodyOpacity =
+			bioBodyEl && bioAnims.length
+				? parseFloat(getComputedStyle(bioBodyEl).opacity) || 0
+				: wasOpen
+					? 1
+					: 0;
+		stopBioAnims();
+		if (openNow) {
+			bioClosing = false;
+			bioOpening = true;
 			bioMounted = true;
-			return;
+		} else {
+			bioOpening = false;
+			bioClosing = true;
 		}
-		if (!animated) {
-			bioMounted = false;
-			return;
+		bioSnapshot = { opening: openNow, tops, prevBodyTop, bodyOpacity };
+	});
+
+	$effect(() => {
+		void bioOpen;
+		const snap = bioSnapshot;
+		if (!snap) return;
+		bioSnapshot = null;
+		const duration = snap.opening ? 260 : 220;
+		const easing = snap.opening ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.4, 0, 1, 1)';
+		const newDrawerTop = bioDrawerEl?.getBoundingClientRect().top ?? 0;
+		const drawerH = bioBodyEl?.getBoundingClientRect().height ?? 0;
+		const targetFollowerY = snap.opening ? Math.max(0, drawerH - 1) : 0;
+		/** @type {[HTMLElement, number, number][]} */
+		const moves = [];
+		for (const [el, prevTop] of snap.tops) {
+			const startY = prevTop - el.getBoundingClientRect().top;
+			if (Math.abs(startY - targetFollowerY) > 0.5) moves.push([el, startY, targetFollowerY]);
 		}
-		const timer = setTimeout(() => {
-			bioMounted = false;
-		}, 240);
-		return () => clearTimeout(timer);
+		/** @type {Animation[]} */
+		const anims = [];
+		for (const [el, startY, endY] of moves) {
+			anims.push(
+				el.animate(
+					[{ transform: `translateY(${startY}px)` }, { transform: `translateY(${endY}px)` }],
+					{
+						duration,
+						easing,
+						fill: snap.opening ? 'forwards' : 'none'
+					}
+				)
+			);
+		}
+		if (bioBodyEl && drawerH > 0) {
+			const fromY = snap.prevBodyTop !== null ? snap.prevBodyTop - newDrawerTop : -drawerH;
+			const toY = snap.opening ? 0 : -drawerH;
+			const toOp = snap.opening ? 1 : 0;
+			anims.push(
+				bioBodyEl.animate(
+					[
+						{ transform: `translateY(${fromY}px)`, opacity: snap.bodyOpacity },
+						{ transform: `translateY(${toY}px)`, opacity: toOp }
+					],
+					{ duration, easing, fill: 'forwards' }
+				)
+			);
+		}
+		bioAnims = anims;
+		const token = ++bioAnimToken;
+		Promise.all(anims.map((a) => a.finished.catch(() => {}))).then(() => {
+			if (token !== bioAnimToken) return;
+			flushSync(() => {
+				if (snap.opening) bioOpening = false;
+				else {
+					bioClosing = false;
+					bioMounted = false;
+				}
+			});
+			for (const a of anims) a.cancel();
+			bioAnims = [];
+		});
 	});
 	function toggleBio() {
 		const opening = !bioOpen;
@@ -864,6 +1039,13 @@
 		}))
 	]);
 	const viewSlot = $derived(shownViews.find((label) => label.slot.key === scene)?.slot);
+
+	const atHome = $derived(scene === 'home' || (scene !== 'cards' && !viewSlot));
+	/** Services déjà ouvert : il reste monté, caché, sous les autres onglets. Le refaire à chaque retour figeait la page. */
+	let homeSeen = $state(false);
+	$effect(() => {
+		if (atHome) homeSeen = true;
+	});
 	// Une vue qui disparaît (desk modifié), ou l'onglet CARTES sur un écran étroit, qui n'en a pas : retour à l'accueil.
 	$effect(() => {
 		if (scene !== 'home' && (scene === 'cards' ? !wide : !viewSlot)) scene = 'home';
@@ -892,6 +1074,21 @@
 		setTimeout(() => {
 			if (jacking === key) jacking = '';
 		}, 420);
+	}
+	/**
+	 * Change d'onglet : ce qui arrive glitche une fois, dès que la page est fluide.
+	 * @param {string} id
+	 */
+	async function openTab(id) {
+		if (scene === id) return;
+		playUi('tab');
+		scene = id;
+		if (!animated) return;
+		await tick();
+		await waitSmooth();
+		if (scene !== id) return;
+		for (const cell of deckEl?.querySelectorAll('.content > :not(.asleep) .scene-card') ?? [])
+			glitchCard(cell.querySelector('section'));
 	}
 	/** @param {string} key */
 	function close(key) {
@@ -1606,7 +1803,12 @@
 		</div>
 	</aside>
 
-	<div class="scene" aria-label={t('Scène')}>
+	<div
+		class="scene"
+		bind:this={sceneEl}
+		class:bio-sliding={bioOpening || bioClosing}
+		aria-label={t('Scène')}
+	>
 		<section
 			class="bio {worst}"
 			class:open={bioOpen}
@@ -1705,15 +1907,17 @@
 				</div>
 			</div>
 			<div
+				bind:this={bioDrawerEl}
 				id="{uid}-bio"
 				class="bio-drawer"
 				class:open={bioOpen}
-				class:animated
+				class:opening={bioOpening}
+				class:closing={bioClosing}
 				aria-hidden={!bioOpen}
 			>
-				<div class="bio-drawer-clip">
+				<div class="bio-drawer-body" bind:this={bioBodyEl}>
 					<div class="bio-drawer-plate">
-						<div class="bio-deep" class:with-incidents={drawerOpen}>
+						<div class="bio-deep" class:with-incidents={drawerCount > 0}>
 							{#if bioMounted && vital && bio.leads.length}
 								<div class="bio-leads font-mono" style="--rows:{bio.leads.length}">
 									<ul>
@@ -1741,7 +1945,7 @@
 										>{/if}
 								</div>
 							{/if}
-							{#if bioMounted && drawerOpen}
+							{#if bioMounted && drawerCount > 0}
 								<section class="incidents" aria-label={t('Incidents')} aria-live="polite">
 									{#each loose.filter((alert) => alert.fixed) as alert (alert.id)}{@render lone(
 											alert
@@ -1876,17 +2080,14 @@
 			</div>
 		</section>
 
-		<div class="deck">
+		<div class="deck" bind:this={deckEl}>
 			<nav class="tabs" aria-label={t('Vues')}>
 				{#each tabs as tab (tab.id)}
 					<button
 						type="button"
 						class="tab"
 						aria-current={scene === tab.id ? 'page' : undefined}
-						onclick={() => {
-							if (scene !== tab.id) playUi('tab');
-							scene = tab.id;
-						}}
+						onclick={() => openTab(tab.id)}
 						>{tab.label}{#if tab.badge}<span class="bd font-mono {tab.badge.level}"
 								>{tab.badge.text}</span
 							>{/if}</button
@@ -1929,7 +2130,7 @@
 						type="button"
 						class="tab cardtab"
 						aria-current={scene === 'cards' ? 'page' : undefined}
-						onclick={() => (scene = 'cards')}
+						onclick={() => openTab('cards')}
 						>◆ {t('CARTES')}<span class="bd font-mono">{open.length}</span></button
 					>
 					<button
@@ -2156,8 +2357,14 @@
 							<BarePanel>{@render card(viewSlot)}</BarePanel>
 						</div>
 					</div>
-				{:else}
-					<div class="home" class:solo={!rail.length || !servicesLabel}>
+				{/if}
+				{#if atHome || (homeSeen && servicesLabel)}
+					<div
+						class="home"
+						class:solo={!rail.length || !servicesLabel}
+						class:asleep={!atHome}
+						inert={!atHome}
+					>
 						{#if servicesLabel}
 							{@const slot = servicesLabel.slot}
 							<div class="scene-cell" style={bounded ? '' : heightOf('services')}>
@@ -2170,7 +2377,8 @@
 						{/if}
 						{#if rail.length}
 							<div class="rail" style="--n:{rail.length}">
-								{#each rail as label (label.slot.key)}
+								<!-- Une caméra cachée tirerait ses images pour rien : elle seule se démonte. -->
+								{#each rail.filter((label) => atHome || label.slot.type !== 'cameras') as label (label.slot.key)}
 									<div class="scene-cell">
 										<div class="scene-card">{@render card(label.slot)}</div>
 									</div>
@@ -2188,7 +2396,9 @@
 		<div
 			class="hud {levelOf(label)}"
 			role="tooltip"
+			popover="manual"
 			bind:this={hudBox}
+			{@attach (/** @type {HTMLElement} */ box) => box.showPopover()}
 			style="left:{hud.x}px;top:{hud.y}px"
 		>
 			<div class="hud-head">
@@ -2838,6 +3048,13 @@
 		flex-direction: column;
 		gap: 0.75rem;
 	}
+	/* En bureau, coupe uniquement le débordement vertical de .deck pendant le glissement FLIP
+	   (sans créer de zone défilable ni couper les lueurs horizontales ou popovers). */
+	@media (min-width: 1181px) {
+		.scene.bio-sliding {
+			overflow-y: clip;
+		}
+	}
 	/*
 	 * Le biomoniteur : une plaque, son liseré à la couleur de l'état. Replié : l'état, le pouls, trois signes ;
 	 * déplié : un tracé par machine, et le tiroir d'incident à côté.
@@ -2870,6 +3087,8 @@
 		--live: var(--color-red);
 	}
 	.bio-head-wrap {
+		position: relative;
+		z-index: 2;
 		padding: 1px;
 		background: color-mix(in srgb, var(--live) 50%, #222);
 		clip-path: var(--plate-cut);
@@ -2914,40 +3133,32 @@
 		transform: rotate(180deg);
 	}
 	.bio-drawer {
-		display: grid;
-		grid-template-rows: 0fr;
-		margin-top: 0;
-		padding: 0;
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: calc(100% - 1px);
+		z-index: 1;
+		visibility: hidden;
+		pointer-events: none;
+		clip-path: inset(0 -48px -48px -48px);
+	}
+	.bio-drawer.open:not(.opening) {
+		position: relative;
+		top: auto;
+		margin-top: -1px;
+		visibility: visible;
+		pointer-events: auto;
+	}
+	.bio-drawer.opening,
+	.bio-drawer.closing {
+		visibility: visible;
+		pointer-events: none;
+	}
+	.bio-drawer-body {
+		padding: 1px;
 		background: color-mix(in srgb, var(--live) 55%, #222);
 		box-shadow: 0 18px 42px rgb(0 0 0 / 0.82);
-		opacity: 0;
-		pointer-events: none;
-		visibility: hidden;
-		will-change: grid-template-rows, opacity;
-	}
-	.bio-drawer.animated {
-		transition:
-			grid-template-rows 220ms cubic-bezier(0.4, 0, 1, 1),
-			opacity 180ms ease,
-			visibility 0s linear 220ms;
-	}
-	.bio-drawer.open {
-		grid-template-rows: 1fr;
-		margin-top: -1px;
-		padding: 1px;
-		opacity: 1;
-		pointer-events: auto;
-		visibility: visible;
-	}
-	.bio-drawer.animated.open {
-		transition:
-			grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
-			opacity 220ms ease,
-			visibility 0s linear 0s;
-	}
-	.bio-drawer-clip {
-		min-height: 0;
-		overflow: hidden;
+		will-change: transform, opacity;
 	}
 	.bio-drawer-plate {
 		max-height: min(40vh, 22rem);
@@ -3174,6 +3385,19 @@
 		box-shadow:
 			inset 0 0 0 1px rgb(255 26 26 / 0.45),
 			inset 0 2px 0 var(--color-red);
+	}
+	.bio.plain.warn .incidents {
+		background: linear-gradient(180deg, rgb(48 28 4 / 0.92), rgb(16 10 4 / 0.94));
+		box-shadow:
+			inset 0 0 0 1px rgb(255 159 28 / 0.45),
+			inset 0 2px 0 var(--color-warn);
+	}
+	.bio.warn .incidents :global(.root-tag) {
+		background: var(--color-warn);
+		color: #000;
+	}
+	.bio.warn .incidents :global(.root-name) {
+		color: var(--color-warn);
 	}
 	.bio-deep.with-incidents:has(.bio-leads) {
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
@@ -3595,6 +3819,7 @@
 	}
 
 	.content {
+		position: relative;
 		flex: 1;
 		min-height: 0;
 		display: flex;
@@ -3611,6 +3836,18 @@
 	}
 	.home.solo {
 		grid-template-columns: minmax(0, 1fr);
+	}
+	/* Caché sans perdre sa mise en page, comme un desk quitté (`.desk.off`). */
+	.home.asleep {
+		position: absolute;
+		inset: 0;
+		content-visibility: hidden;
+	}
+	/* Comme un desk en veille : ses animations n'avancent plus. */
+	.home.asleep :global(*),
+	.home.asleep :global(*::before),
+	.home.asleep :global(*::after) {
+		animation-play-state: paused !important;
 	}
 	.rail {
 		min-height: 0;
@@ -3736,6 +3973,10 @@
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-rows: auto;
 		}
+		/* La page défile : la vue cachée ne doit pas y prendre de hauteur. */
+		.home.asleep {
+			display: none;
+		}
 		.rail > :global(*) {
 			flex: none;
 			min-height: 11rem;
@@ -3799,6 +4040,7 @@
 	.incident {
 		display: grid;
 		gap: 0.75rem;
+		min-width: 0;
 	}
 	.incident-row {
 		display: flex;
@@ -3806,12 +4048,16 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.6rem 0.9rem;
+		min-width: 0;
 	}
 	.root-line {
 		display: inline-flex;
 		flex-wrap: wrap;
 		align-items: baseline;
 		gap: 0 0.3rem;
+		min-width: 0;
+		max-width: 100%;
+		line-height: 1.2;
 	}
 	.root-why {
 		font-size: 0.7rem;
@@ -3914,18 +4160,23 @@
 		flex-wrap: wrap;
 		align-items: stretch;
 		row-gap: 0.5rem;
+		min-width: 0;
+		max-width: 100%;
 	}
 	.knot {
-		flex: none;
+		flex: 0 1 auto;
+		min-width: 0;
+		max-width: 100%;
 		display: grid;
 		align-content: center;
 		gap: 0.25rem;
 		padding: 0.55rem 0.8rem;
 		background: rgb(0 0 0 / 0.55);
 		box-shadow: inset 0 0 0 1px var(--color-line);
-		font: 700 1.06rem/1 var(--font-display);
+		font: 700 1.06rem/1.15 var(--font-display);
 		letter-spacing: 0.06em;
 		color: var(--color-bright);
+		overflow-wrap: anywhere;
 	}
 	.knot small {
 		font-size: 0.66rem;
@@ -3985,6 +4236,8 @@
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.25rem 0.5rem;
+		min-width: 0;
+		max-width: 100%;
 	}
 	.hit-g small {
 		flex-basis: 100%;
@@ -3993,18 +4246,22 @@
 		padding: 0.375rem 0;
 		font-size: 0.82rem;
 		color: var(--color-ink);
+		overflow-wrap: anywhere;
 	}
 	.hit.down {
 		color: #ff8a8a;
 	}
 	.mini {
 		min-height: var(--hit);
+		max-width: 100%;
 		padding: 0 0.7rem;
-		font: 600 0.94rem/1 var(--font-display);
+		font: 600 0.94rem/1.15 var(--font-display);
 		letter-spacing: 0.04em;
 		color: var(--off);
 		background: rgb(0 0 0 / 0.4);
 		box-shadow: inset 0 0 0 1px #4a2a2a;
+		overflow-wrap: anywhere;
+		text-align: left;
 	}
 	.mini:hover {
 		color: #fff;
@@ -4033,10 +4290,15 @@
 		border-left-color: var(--color-red);
 	}
 
-	/* La fiche de survol : angles coupés, liseré à la couleur de l'état. */
+	/* La fiche de survol : angles coupés, liseré à la couleur de l'état. Dans la couche supérieure (`popover`) : le
+	   `contain` du desk décalerait ses coordonnées, qui sont celles de l'écran. */
 	.hud {
 		position: fixed;
-		z-index: 50;
+		inset: auto;
+		margin: 0;
+		border: 0;
+		overflow: visible;
+		color: inherit;
 		width: 16rem;
 		padding: 0.6rem 0.75rem;
 		pointer-events: none;
@@ -4056,7 +4318,6 @@
 			10px 100%,
 			0 calc(100% - 10px)
 		);
-		transform: translateY(-50%);
 	}
 	.hud.warn {
 		border-left-color: var(--color-warn);

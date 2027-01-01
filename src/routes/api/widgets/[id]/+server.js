@@ -2,7 +2,7 @@ import { t } from '#lib/i18n/t.js';
 import { error, json } from '@sveltejs/kit';
 import { parseDataKey } from '#lib/config/instances.js';
 import { getConfig } from '#lib/config/load.server.js';
-import { dataKeyProblem, fetchWidget } from '#lib/providers/index.server.js';
+import { dataKeyProblem, fetchGitWidget, fetchWidget } from '#lib/providers/index.server.js';
 import { DEFAULTS, parseAppearance } from '#lib/theme/appearance.js';
 import { WIDGET_TYPES } from '#lib/widgets/types.js';
 import { screenWidget } from '#lib/zones.server.js';
@@ -21,10 +21,13 @@ export async function GET({ params, url, locals }) {
 		...DEFAULTS,
 		...config.appearance
 	});
-	const widget = screenWidget(
-		type,
-		await fetchWidget(params.id, offline, trafficRange),
-		locals.zone
-	);
+	const wantActivity = url.searchParams.get('activity') === '1';
+	const raw =
+		type === 'git'
+			? await fetchGitWidget(params.id, offline, url.searchParams.get('repo'), locals.zone, {
+					overviewActivity: wantActivity
+				})
+			: await fetchWidget(params.id, offline, trafficRange, locals.zone);
+	const widget = screenWidget(type, raw, locals.zone);
 	return json({ ...widget, revision });
 }

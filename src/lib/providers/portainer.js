@@ -312,6 +312,20 @@ export function mapContainers(containers, ignore = []) {
 }
 
 /**
+ * Les conteneurs du Plan 2D : leur nom, leur état et la machine qui les porte. Rien d'autre ne part au navigateur.
+ * @param {{ list?: { name: string, state: string }[] } | null | undefined} docker
+ * @param {string | undefined} ip L'adresse de l'hôte Docker.
+ */
+export const planContainers = (docker, ip) =>
+	ip
+		? (docker?.list ?? []).map(({ name, state }) => ({
+				name,
+				state: state === 'failing' ? 'down' : state === 'running' ? 'up' : 'off',
+				ip
+			}))
+		: [];
+
+/**
  * La version d'une image, telle qu'on la dit : son étiquette OCI, sinon son tag, sinon le début de son empreinte.
  * @param {any} container
  */

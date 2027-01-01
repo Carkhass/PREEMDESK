@@ -8,6 +8,7 @@ import {
 	openAddress,
 	parseDataKey,
 	cardInstances,
+	cardSource,
 	providerInstances,
 	providersView,
 	typeOfKey,
@@ -33,6 +34,7 @@ import {
 	buildAlerts,
 	containersAlert,
 	createAlertTracker,
+	severityOf,
 	stuckTorrentsAlert,
 	tileOf
 } from './alerts.js';
@@ -61,6 +63,7 @@ import {
 	createDockerTraffic,
 	createDockerUsage,
 	createPortainer,
+	planContainers,
 	tunnelClients,
 	watchedContainers,
 	withLabelled
@@ -160,6 +163,9 @@ import { readAutomationInstance } from './automations.server.js';
 import { mergeOllama } from './ollama.js';
 import { readOllamaInstance } from './ollama.server.js';
 import { createIncus, createXcpng } from './incus-xcpng.server.js';
+import { createGitHub } from './github.server.js';
+import { gitViewOf } from '#lib/widgets/git/views.js';
+import { hiddenOf } from '#lib/widgets/fields.js';
 import { wgeasyHeaders } from '#lib/sources/wgeasy.server.js';
 import { domainsOf } from './certificates.server.js';
 
@@ -467,6 +473,29 @@ function zabbixReader(revision, name, config, json) {
 }
 
 /**
+ * Un lecteur GitHub par instance et par révision : cache serveur, ETag 304 et pause quota partagés entre la carte
+ * Git et les alertes.
+ * @type {Map<string, ReturnType<typeof createGitHub>>}
+ */
+const GITHUB_READERS = new Map();
+/**
+ * @param {number} revision
+ * @param {string} name
+ * @param {any} config
+ */
+function githubReader(revision, name, config) {
+	const key = `${revision}:${name}`;
+	let reader = GITHUB_READERS.get(key);
+	if (!reader) {
+		for (const old of GITHUB_READERS.keys())
+			if (!old.startsWith(`${revision}:`)) GITHUB_READERS.delete(old);
+		reader = createGitHub({ ...config, sourceName: name });
+		GITHUB_READERS.set(key, reader);
+	}
+	return reader;
+}
+
+/**
  * Une source en panne ne doit pas empêcher les autres d'alimenter alertes et journal.
  * @template T
  * @param {(() => Promise<T>) | undefined} load
@@ -479,6 +508,22 @@ async function optional(load) {
 	} catch {
 		return null;
 	}
+}
+
+/** Le dernier stockage lu de chaque genre de source, et son adresse. @type {Map<string, { url: unknown, read: any }>} */
+const STORAGE_READS = new Map();
+
+/**
+ * Ce que les alertes savent des disques d'une source : sa lecture, sinon la précédente. Un relevé manqué n'est pas
+ * une guérison. Pour les alertes seulement : la carte Stockage, elle, dit que la source ne répond pas.
+ * @param {string} kind
+ * @param {{ url?: unknown } | undefined} config Sans config (source retirée ou éteinte exprès), rien ne se garde.
+ * @param {any} read `null` : elle n'a pas répondu.
+ */
+function lastStorage(kind, config, read) {
+	if (read && config) STORAGE_READS.set(kind, { url: config.url, read });
+	else if (!config || STORAGE_READS.get(kind)?.url !== config.url) STORAGE_READS.delete(kind);
+	return read ?? STORAGE_READS.get(kind)?.read ?? null;
 }
 
 /**
@@ -1425,6 +1470,24 @@ function build(config, revision, providers, named, onlyNames = []) {
 			return mergeAutomations(entries, sourceName);
 		}, 20_000);
 	}
+	// Git (GitHub) : dépôts, commits, PR, actions, activité étalée et trafic 14 j (détail sur le dépôt ouvert seul).
+	if (providers.github) {
+		const name = providers.github.sourceName ?? 'github';
+		const reader = githubReader(revision, name, providers.github);
+		found.git = Object.assign(
+			(
+				/** @type {string | undefined} */ repo,
+				/** @type {{ outside?: boolean, overview?: boolean, overviewActivity?: boolean }} */ opts = {}
+			) =>
+				reader.read({
+					repo: repo ?? null,
+					outside: Boolean(opts.outside),
+					overview: Boolean(opts.overview),
+					overviewActivity: Boolean(opts.overviewActivity)
+				}),
+			{ reader }
+		);
+	}
 	// Un onduleur par NUT : son état sert aussi aux alertes et au relevé de fond.
 	// Une API JSON quelconque (`kind: api`) : la réponse reste ici, la carte ne reçoit que les champs choisis.
 	const apiRaw = providers.api
@@ -1981,6 +2044,16 @@ function build(config, revision, providers, named, onlyNames = []) {
 				data: await optional(zabbixReader(revision, instance.name, instance.config, json))
 			}))
 		);
+	const githubSources = providerInstances(config.providers).filter(
+		(instance) => instance.kind === 'github'
+	);
+	const readAllGit = async () =>
+		Promise.all(
+			githubSources.map(async (instance) => ({
+				instance,
+				data: await optional(() => githubReader(revision, instance.name, instance.config).read())
+			}))
+		);
 
 	/** Les derniers débits du graphe, que le zoom reprend : un compteur ne se lit qu'à un endroit. */
 	/** @type {Record<string, number | null>} */
@@ -2226,6 +2299,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 		proxmox ||
 		unraid ||
 		linux ||
+		glances ||
 		truenas ||
 		synology ||
 		scrutiny ||
@@ -2255,6 +2329,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 		xcpng ||
 		snmpSources.length ||
 		zabbixSources.length ||
+		githubSources.length ||
 		watchedApi.length ||
 		!!readEventsHash() ||
 		hasWebhookAlerts()
@@ -2293,7 +2368,8 @@ function build(config, revision, providers, named, onlyNames = []) {
 				printer3d,
 				kvm,
 				sync,
-				automations
+				automations,
+				allGit
 			] = await Promise.all([
 				optional(ping),
 				optional(proxmox?.storage),
@@ -2328,7 +2404,8 @@ function build(config, revision, providers, named, onlyNames = []) {
 				optional(found.printer3d),
 				optional(found.kvm),
 				optional(found.sync),
-				optional(found.automations)
+				optional(found.automations),
+				githubSources.length ? readAllGit() : null
 			]);
 			const down = [
 				proxmox && !node && { id: 'proxmox', name: 'Proxmox' },
@@ -2402,58 +2479,41 @@ function build(config, revision, providers, named, onlyNames = []) {
 					.filter((entry) => !entry.data)
 					.map(({ instance }) => ({ id: instance.name, name: instance.name }))
 			].filter((source) => source !== null && source !== false && source !== undefined);
+			const quiet = switchedOff(
+				config.topology?.switchedOff ?? [],
+				providerInstances(config.providers),
+				withLabelled(config.services ?? [], docker?.services).flatMap((group) => group.items ?? [])
+			);
+			const storages = Object.entries({
+				proxmox: storage,
+				unraid: nas,
+				'node-exporter': machine,
+				glances: glancesStorage,
+				truenas: pools,
+				synology: synologyStorage,
+				incus: incusStorage,
+				xcpng: xcpngStorage,
+				scrutiny: scrutinyDisks
+			}).map(([kind, read]) => {
+				const source = providers[kind]?.sourceName ?? kind;
+				const kept = quiet.sources.includes(source) ? undefined : providers[kind];
+				return { kind, source, read: lastStorage(kind, kept, read) };
+			});
 			return {
 				alerts: tracker.update(
 					buildAlerts(
 						{
 							services: pings?.services,
-							// Les disques d'Unraid se surveillent aussi, à leur nom : « unraid disk1 ».
-							volumes: [
-								...(storage?.volumes ?? []),
-								...(nas?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `unraid ${volume.name}`
-								})),
-								// Ceux d'une machine Linux, au nom de sa source : « node-exporter /mnt/data ».
-								...(machine?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `${providers['node-exporter'].sourceName ?? 'node-exporter'} ${volume.name}`
-								})),
-								...(glancesStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `${providers.glances.sourceName ?? 'glances'} ${volume.name}`
-								})),
-								...(pools?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `${providers.truenas.sourceName ?? 'truenas'} ${volume.name}`
-								})),
-								...(synologyStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `${providers.synology.sourceName ?? 'synology'} ${volume.name}`
-								})),
-								...(incusStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `${providers.incus.sourceName ?? 'incus'} ${volume.name}`
-								})),
-								...(xcpngStorage?.volumes ?? []).map((/** @type {any} */ volume) => ({
-									...volume,
-									name: `${providers.xcpng.sourceName ?? 'xcpng'} ${volume.name}`
-								}))
-							],
+							// Ceux du nœud Proxmox gardent leur nom ; les autres portent celui de leur source : « nas disk1 ».
+							volumes: storages.flatMap(({ kind, source, read }) =>
+								(read?.volumes ?? []).map((/** @type {any} */ volume) =>
+									kind === 'proxmox'
+										? volume
+										: { ...volume, name: `${kind === 'unraid' ? kind : source} ${volume.name}` }
+								)
+							),
 							// Les disques physiques : un SMART en défaut, un disque d'Unraid désactivé.
-							disks: [
-								{ source: providers.proxmox?.sourceName ?? 'proxmox', disks: storage?.disks },
-								{ source: providers.unraid?.sourceName ?? 'unraid', disks: nas?.disks },
-								{ source: providers.truenas?.sourceName ?? 'truenas', disks: pools?.disks },
-								{
-									source: providers.synology?.sourceName ?? 'synology',
-									disks: synologyStorage?.disks
-								},
-								{
-									source: providers.scrutiny?.sourceName ?? 'scrutiny',
-									disks: scrutinyDisks?.disks
-								}
-							],
+							disks: storages.map(({ source, read }) => ({ source, disks: read?.disks })),
 							// La température du processeur, jugée sur la durée et avec hystérésis (`heat.js`).
 							metrics: judgeHeat('node', node?.metrics, heatRule(thresholds)),
 							checks: net?.checks,
@@ -2473,6 +2533,12 @@ function build(config, revision, providers, named, onlyNames = []) {
 							kvm,
 							sync,
 							automations,
+							git: (allGit ?? [])
+								.filter((entry) => entry.data)
+								.map(({ instance, data }) => ({
+									data,
+									severity: instance.config.severity ?? 'warning'
+								})),
 							switches: (allSwitches ?? [])
 								.filter((entry) => entry.data)
 								.map(({ instance, data }) => ({
@@ -2494,16 +2560,7 @@ function build(config, revision, providers, named, onlyNames = []) {
 						{
 							...thresholds,
 							providers,
-							switchedOff: [
-								...quietGuests(config.topology),
-								...switchedOff(
-									config.topology?.switchedOff ?? [],
-									providerInstances(config.providers),
-									withLabelled(config.services ?? [], docker?.services).flatMap(
-										(group) => group.items ?? []
-									)
-								).ids
-							]
+							switchedOff: [...quietGuests(config.topology), ...quiet.ids]
 						}
 					)
 				)
@@ -2838,12 +2895,14 @@ function build(config, revision, providers, named, onlyNames = []) {
 			});
 		};
 		found.topology = async () => {
-			const [built, router, stor, pings, place] = await Promise.all([
+			const [built, router, stor, pings, place, docker] = await Promise.all([
 				optional(graph),
 				optional(found.router),
 				optional(proxmox?.storage),
 				optional(ping),
-				optional(places)
+				optional(places),
+				// Déjà relevés pour le graphe : pas une requête de plus.
+				optional(containers)
 			]);
 			if (!built) return built;
 			const list = router?.devices?.list ? nameDevices(router.devices.list, config.devices) : null;
@@ -2852,13 +2911,18 @@ function build(config, revision, providers, named, onlyNames = []) {
 				name: s.name,
 				state: s.state,
 				meta: s.meta ?? '',
-				ip: place?.resolve?.(s.href) ?? ''
+				ip: place?.resolve?.(s.href) ?? '',
+				...(s.icon ? { icon: s.icon } : {})
 			}));
+			const boxed = planContainers(docker, place?.dockerIp);
 			return {
 				...built,
 				...(list ? { lanDevices: { list } } : {}),
 				...(volumes.length ? { volumes } : {}),
-				...(services.length ? { services } : {})
+				...(services.length ? { services } : {}),
+				...(boxed.length ? { containers: boxed } : {}),
+				// La ligne d'une Freebox, en octets par seconde : la seule vitesse que ce relevé connaît.
+				...(router?.maxDown ? { lineMbps: Math.round((router.maxDown * 8) / 1e6) } : {})
 			};
 		};
 		proposal = async () => {
@@ -2936,15 +3000,166 @@ export function availableWidgets() {
 }
 
 /**
+ * Lecture sécurisée de la carte Git pour `/api/widgets/[id]` :
+ * - `?repo=` est validé AVANT toute lecture et toute clé de cache (uniquement un dépôt configuré) ;
+ * - hors LAN (`zone !== 'lan'`), un dépôt privé ou inconnu est ignoré avant création de clé de cache
+ *   et produit une réponse strictement identique à un nom inexistant.
+ * @param {string} key
+/**
+ * Indique si au moins une carte Git active pour `key` affiche une vue d'ensemble (`auto`, `tiles`, `table`)
+ * et si l'activité 12 semaines y est visible.
+ * @param {string} key
+ * @param {number} repoCount
+ */
+function gitCardOverviewFlags(key, repoCount) {
+	if (repoCount < 2) return { overview: false, overviewActivity: false };
+	const { sources: names } = parseDataKey(key);
+	const { config } = getConfig();
+	const cards = configWidgets(config).filter((/** @type {any} */ w) => {
+		if (w.type !== 'git') return false;
+		const wSources = Array.isArray(w.sources) ? w.sources : [];
+		if (!names.length) return wSources.length === 0;
+		return wSources.join(',') === names.join(',');
+	});
+	if (!cards.length) return { overview: true, overviewActivity: true };
+	const overviewCards = cards.filter((/** @type {any} */ w) => gitViewOf(w.options) !== 'detail');
+	const overview = overviewCards.length > 0;
+	const overviewActivity = overviewCards.some(
+		(/** @type {any} */ w) => !hiddenOf('git', w.options?.hide).has('activity')
+	);
+	return { overview, overviewActivity };
+}
+
+/**
+ * Lecture dédiée de la carte Git : valide `?repo=` contre la liste configurée (et la visibilité publique hors LAN)
+ * avant toute création de clé de cache serveur ; accepte `?activity=1` pour avancer l'étalement horaire
+ * de l'activité 12 semaines uniquement lorsqu'une vue d'ensemble l'affiche.
+ * @param {string} key
+ * @param {Set<string>} offline
+ * @param {string | null | undefined} rawRepo
+ * @param {string} [zone]
+ * @param {{ overviewActivity?: boolean }} [opts]
+ */
+export async function fetchGitWidget(
+	key,
+	offline = new Set(),
+	rawRepo = null,
+	zone = 'lan',
+	opts = {}
+) {
+	const { sources: names } = parseDataKey(key);
+	const base = sources();
+	const gitFn = /** @type {any} */ ((names.length ? sourcesFor(names) : base).sources.git);
+	const reader = gitFn?.reader;
+	if (!reader || offline.has('git')) return fetchWidget(key, offline);
+
+	const outside = zone !== 'lan';
+	const candidate = typeof rawRepo === 'string' && reader.hasRepo(rawRepo) ? rawRepo : undefined;
+	const flags = gitCardOverviewFlags(key, reader.repoCount?.() ?? 0);
+
+	/**
+	 * Lit directement via le lecteur GitHub (qui gère ses propres TTL par endpoint, ETag 304,
+	 * déduplication in-flight, étalement et séparation stricte LAN/extérieur). Ainsi un rechargement
+	 * de page sert immédiatement toutes les activités et conflits déjà en cache sans aucun appel
+	 * supplémentaire à GitHub.
+	 * @param {string | null} repo
+	 * @param {{ overview: boolean, overviewActivity: boolean }} readFlags
+	 */
+	const readFromReader = async (repo, readFlags) => {
+		const sev = widgetSeverity(key);
+		try {
+			const data = await reader.read({
+				repo,
+				outside,
+				overview: readFlags.overview,
+				overviewActivity: readFlags.overviewActivity
+			});
+			return {
+				data,
+				status: /** @type {const} */ ('ok'),
+				source: /** @type {const} */ ('live'),
+				age: 0,
+				...(sev ? { severity: sev } : {})
+			};
+		} catch {
+			return {
+				data: null,
+				status: /** @type {const} */ ('down'),
+				source: /** @type {const} */ ('live'),
+				...(sev ? { severity: sev } : {})
+			};
+		}
+	};
+
+	// Avancement étalé de l'activité 12 sem. (`?activity=1`).
+	if (opts.overviewActivity && !candidate) {
+		return readFromReader(null, { overview: true, overviewActivity: true });
+	}
+
+	if (!outside) {
+		if (candidate) {
+			return readFromReader(candidate, { overview: false, overviewActivity: false });
+		}
+		return readFromReader(null, flags);
+	}
+
+	// Hors LAN : seul un dépôt explicitement public est accepté comme paramètre `?repo=`.
+	if (!candidate) {
+		return readFromReader(null, flags);
+	}
+	if (reader.isKnownPublic(candidate)) {
+		return readFromReader(candidate, { overview: false, overviewActivity: false });
+	}
+	if (reader.hasCheckedMeta(candidate)) {
+		// Déjà lu et non public (privé ou visibilité inconnue) : ignoré avant toute lecture détaillée.
+		return readFromReader(null, flags);
+	}
+	// Démarrage à froid : on lit d'abord le jeu par défaut, puis on vérifie la visibilité.
+	const defaultResult = await readFromReader(null, flags);
+	if (reader.isKnownPublic(candidate)) {
+		return readFromReader(candidate, { overview: false, overviewActivity: false });
+	}
+	return defaultResult;
+}
+
+/**
+ * Gravité effective d'une carte, calculée par la source de vérité unique `severityOf` (`alerts.js`).
+ * Pour une carte à plusieurs sources, retient la pire gravité parmi les sources configurées
+ * (`critical` > `warning` > `info`).
+ * @param {string} key
+ * @returns {import('#lib/sources/common.js').Severity | undefined}
+ */
+function widgetSeverity(key) {
+	const { type, sources: names } = parseDataKey(key);
+	const { config } = getConfig();
+	const providers = config.providers ?? {};
+	const instances = sources().instances;
+	const chosen = names.length ? names : [cardSource({ type }, instances)].filter(Boolean);
+	if (!chosen.length) return undefined;
+	const rank = { info: 0, warning: 1, critical: 2 };
+	/** @type {import('#lib/sources/common.js').Severity} */
+	let worst = 'info';
+	for (const name of chosen) {
+		if (!name) continue;
+		const sev = severityOf(name, providers);
+		if (rank[sev] > rank[worst]) worst = sev;
+	}
+	return worst;
+}
+
+/**
  * Données prêtes à afficher d'un widget, sans jamais de clé d'API. Une source en panne donne
  * un état `down` ; un widget sans source réelle reste sur les données factices.
  * @param {string} key Le type de la carte, suivi de ses sources si elle en choisit (`node@pve-garage`).
  * @param {Set<string>} [offline] Sources simulées en panne (`?offline=`).
- * @param {string} [range] Durée du graphique de trafic.
- * @returns {Promise<{ data: any, status: 'ok' | 'down', source: 'live' | 'mock', age?: number }>}
+ * @param {string} [range] Durée du graphique de trafic, ou dépôt GitHub validé.
+ * @param {string} [zone] Zone de la visite (`lan` ou `outside`).
+ * @returns {Promise<{ data: any, status: 'ok' | 'down', source: 'live' | 'mock', age?: number, severity?: import('#lib/sources/common.js').Severity }>}
  */
-export async function fetchWidget(key, offline = new Set(), range) {
-	const result = await readWidget(key, offline, range);
+export async function fetchWidget(key, offline = new Set(), range, zone = 'lan') {
+	const raw = await readWidget(key, offline, range, zone);
+	const sev = widgetSeverity(key);
+	const result = sev ? { ...raw, severity: sev } : raw;
 	// La sourdine se lit à chaque fois, après le cache : posée ou expirée, elle compte tout de suite.
 	if (parseDataKey(key).type !== 'alerts' || !Array.isArray(result?.data?.alerts)) return result;
 	const mutes = currentMutes();
@@ -2968,9 +3183,10 @@ export async function fetchWidget(key, offline = new Set(), range) {
  * @param {string} key
  * @param {Set<string>} offline
  * @param {string} [range]
+ * @param {string} [zone]
  * @returns {Promise<any>}
  */
-async function readWidget(key, offline, range) {
+async function readWidget(key, offline, range, zone = 'lan') {
 	const { type, sources: names } = parseDataKey(key);
 	const base = sources();
 	// Une carte qui réunit plusieurs sources (Invités, Stockage, Hyperviseur) les lit chacune à part, puis les assemble.
@@ -2999,7 +3215,31 @@ async function readWidget(key, offline, range) {
 	const intervals = refreshIntervals();
 	const refreshSeconds = intervals[key] ?? intervals[type] ?? 10;
 	const ttl = (refreshSeconds * 1000) / 2;
-	const cacheKey = type === 'traffic' ? `${key}:${range}` : key;
+	const outside = zone !== 'lan';
+	// Double garde-fou : pour `git`, seule une valeur dans la liste configurée (et publique hors LAN) crée une clé de cache.
+	let effectiveRange = range;
+	if (type === 'git') {
+		const reader = /** @type {any} */ (source).reader;
+		if (
+			!effectiveRange ||
+			!reader?.hasRepo(effectiveRange) ||
+			(outside && !reader?.isKnownPublic(effectiveRange))
+		) {
+			effectiveRange = undefined;
+		}
+	}
+	const cacheKey =
+		type === 'traffic'
+			? `${key}:${effectiveRange}`
+			: type === 'git'
+				? outside
+					? effectiveRange
+						? `${key}:out:${effectiveRange}`
+						: `${key}:out`
+					: effectiveRange
+						? `${key}:${effectiveRange}`
+						: key
+				: key;
 	// Un seul cache, celui des sources par défaut : il repart à zéro avec la config.
 	let entry = base.cache.get(cacheKey);
 	if (!entry) {
@@ -3007,7 +3247,26 @@ async function readWidget(key, offline, range) {
 		base.cache.set(cacheKey, entry);
 	}
 	const read = () =>
-		readEntry(entry, { ttl, refreshSeconds, label: key, load: () => source(range) });
+		readEntry(entry, {
+			ttl,
+			refreshSeconds,
+			label: key,
+			load: () => {
+				if (type === 'git') {
+					const reader = /** @type {any} */ (source).reader;
+					const flags =
+						!effectiveRange && reader
+							? gitCardOverviewFlags(key, reader.repoCount?.() ?? 0)
+							: { overview: false, overviewActivity: false };
+					return /** @type {any} */ (source)(effectiveRange, {
+						outside,
+						overview: flags.overview,
+						overviewActivity: flags.overviewActivity
+					});
+				}
+				return source(effectiveRange);
+			}
+		});
 	// Ses données changent en ce moment : on attend un vrai relevé, au plus un par seconde.
 	if (Date.now() < (CHANGING.get(type) ?? 0) && Date.now() - entry.at > 1000) {
 		entry.at = 0;
@@ -3060,13 +3319,18 @@ export function forgetWidget(key) {
  * @param {string} [range]
  * @param {number} [waitMs] Au-delà, une carte part en `loading` : un service lent ou éteint ne
  *   retient pas toute la page, et le navigateur la redemande aussitôt.
+ * @param {string} [zone] Zone de la visite (`lan` ou `outside`).
  */
-export async function fetchWidgets(keys, offline, range, waitMs = Infinity) {
+export async function fetchWidgets(keys, offline, range, waitMs = Infinity, zone = 'lan') {
 	const unique = [...new Set(keys)];
 	const loading = /** @type {const} */ ({ data: null, status: 'loading', source: 'live' });
 	const results = await Promise.all(
 		unique.map((key) => {
-			const result = fetchWidget(key, offline, range);
+			const { type } = parseDataKey(key);
+			const result =
+				type === 'git'
+					? fetchGitWidget(key, offline, undefined, zone)
+					: fetchWidget(key, offline, range, zone);
 			return Number.isFinite(waitMs) ? within(result, waitMs, loading) : result;
 		})
 	);

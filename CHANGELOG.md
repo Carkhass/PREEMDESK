@@ -5,24 +5,207 @@ toujours relu sans perte (l'ancien format se convertit au premier enregistrement
 
 ## Non publié
 
+- **Carte GitHub, un seul dépôt lisible : colonnes équilibrées.** À gauche la matrice puis les actions récentes, à droite
+  les pull requests ouvertes puis les derniers commits, un filet entre deux blocs. Chaque colonne se remplit pour
+  elle-même, et les deux commencent à la même hauteur, les compteurs (issues, étoiles) au bord de celle de droite ; un
+  dépôt avec trop peu d'actions ou de commits passe sur une seule colonne au lieu de laisser un trou.
+- **Fini les fausses coupures des services.** Une panne n'est retenue qu'après 20 s sans aucune réponse, sur plusieurs
+  relevés : la tuile, la barre de disponibilité et l'alerte basculent ensemble, et l'alerte compte depuis le premier
+  raté. Un relevé manqué isolé ne laisse plus de barre rouge. Un service lent a jusqu'à 8 s pour répondre au second essai :
+  il reste en ligne, avec son temps de réponse. L'historique déjà enregistré ne change pas.
+- **Une alerte de disque ne se rétablit plus sur un relevé manqué.** Tant qu'une source de stockage ne répond pas, ses
+  alertes de disque restent ouvertes, avec leur heure et leur état « vu » ; seule une vraie lecture les rétablit. La
+  source muette garde sa propre alerte, et la carte Stockage ne montre pas ces valeurs retenues.
+- Correctif : avec Glances pour seule source, la carte Alertes montrait les alertes de la démo.
+- **Réseau local : un bouton `FILTRES` dans la barre de la carte.**
+  - À gauche de `HORS LIGNE`, il ouvre un menu avec la connexion (Câble, Wi-Fi) et les types d’appareils, chacun avec sa
+    pastille et son compte, plus `TOUT AFFICHER`. Cocher agit aussitôt sans fermer le menu ; Échap ou un clic dehors le
+    ferme.
+  - Dès qu’un appareil est masqué, le bouton s’allume et le dit (`FILTRES · 3`), sans rien déplacer autour de lui.
+  - Choix gardés dans ce navigateur (`preemdesk.lan.filters`), jamais dans le YAML, et appliqués à l’export. Marche aussi
+    en visite extérieure et en lecture seule ; en mode kiosque, pas de bouton et les masquages sont ignorés.
+  - La roue crantée de la carte, à droite d’`EXPORT`, règle son rythme. Une roue crantée sans rien à régler ne s’affiche
+    plus, sur aucune carte.
+- **Glitch franc à l'arrivée et changement de desk sans changement de géométrie.**
+  - La piste (`.track`) ne change plus de largeur ni de direction pendant le glissement : le desk qui part se superpose
+    (`.desk.leaving`, `position: absolute; inset: 0`) et les deux desks glissent par `transform: translateX` (100 % → 0
+    et 0 → -100 %, inversé dans l'autre sens), avec `contain: layout style` hors édition.
+  - La mise en veille des animations du desk quitté (`.desk.off.sleeping`) et l'écriture de l'URL (`syncDeskUrl`) se font
+    au repos après la fin du glitch ; `rootRem`, `Header` (cache de `placeAlert`), `measurePlateau`, `Services` (`fit`)
+    et les roues crantées ne forcent plus de mise en page ni de démontage au changement de desk.
+  - Le glitch démarre à l'arrivée, dès que la page est fluide (deux images < 50 ms, attente bornée à 300 ms), en
+    animation CSS normale (sans boucle JS ni lecture de géométrie, `cw-glitch-tall` porté par `Panel.svelte`), sur
+    toutes les cartes et leurs cadres intérieurs (socles de Services, groupes du dock), décalé de 35 ms (réduit s'il y a
+    beaucoup de cadres pour finir ~500 ms après l'arrivée). Les grandes cartes (`cw-glitch-tall`) retrouvent le
+    dédoublement rouge/cyan (`drop-shadow`) et des décalages ≥ 6 px avec des bandes ≤ 1/3 (jamais de carte noire).
+- **POULS : retour instantané sur l’onglet Services.** Il reste monté, caché, sous les autres onglets, au lieu d’être détruit puis
+  reconstruit à chaque retour. Les autres onglets se ferment toujours.
+- **POULS : plus d’à-coup au retour sur Services.** La Galerie envoyait sa photo entière à la carte graphique à chaque retour. Elle
+  est maintenant réduite à la taille de la carte, hors du fil d’affichage, et les six dernières restent prêtes.
+- **POULS : un glitch au changement d’onglet.** Les cartes qui arrivent glitchent une fois, comme au changement de desk, avec le même
+  dédoublement cyan/rouge, y compris sur le texte d’une grande carte seule (ALERTES), où le fond opaque le cachait.
+- **Échelle de l’interface : les cartes se recalculent tout de suite.** Après un changement d’échelle, les mesures gardaient l’ancienne
+  taille jusqu’au rechargement de la page.
+- **POULS : la fiche de survol d’une sonde est à sa place.** Elle s’affichait trop bas, ou sortait de l’écran près du bord.
+- **Culture et Galerie : la taille du texte n’est plus recalculée pour rien.** Revenir sur la carte ou recevoir les mêmes données
+  relançait tout le calcul, qui force une mise en page à chaque essai. Seuls la boîte, l’échelle ou le texte le relancent.
+- **POULS : la colonne de droite reste montée avec Services.** Météo, notes et galerie ne sont plus reconstruites pendant le glitch du retour.
+- **Carte Alertes plus légère.** L'historique des dernières 24 h dessinait un élément par barre et par service (près de
+  3 000), recalculés à chaque seconde et à chaque image d'un glitch. Les barres voisines du même état n'en font plus qu'un.
+- **Tiroir du biomoniteur sur téléphone : bloc « EN CAUSE » entier.** Les maillons de la chaîne d'incident (`HÔTE`,
+  `EN CAUSE`, `IMPACTÉS`) passent désormais à la ligne dans le cadre du tiroir (`min-width: 0`, `max-width: 100%`,
+  `overflow-wrap: anywhere`), sans débordement ni texte coupé à 390 et 360 px.
+- **Tiroir du biomoniteur fluide (POULS).** Ouverture et fermeture ne passent plus par une transition `grid-template-rows`
+  recalculée à chaque image (22 à 26 recalculs par bascule) : glissement GPU en miroir (`transform` et `opacity`, tiroir
+  hors flux pendant l'ouverture et la fermeture, entrée dans le flux synchronisée par `flushSync` en fin d'ouverture)
+  synchronisé avec le contenu en dessous (`.deck`, et `.dock` sur mobile), contenu à taille constante sans jamais
+  recouvrir les onglets, créer de vide en bas d'écran ni faire apparaître de barre de défilement (`overflow-y: clip` sur
+  `.scene` pendant le glissement en bureau), reprise propre sur bascules rapides et bascule immédiate sans
+  animations / `prefers-reduced-motion`.
+- **Glitch calé sur le glissement.** Au changement de desk, le glitch part en même temps que le glissement : `glitchSections` lit
+  les hauteurs d'un bloc puis décale chaque carte par `animation-delay`, cartes `cw-panel` d'abord. Services glitche au même
+  moment sur POULS que sur les autres desks (100 ms de retard avant).
+- **Glitch de carte sans écran noir ni frange rouge/cyan au changement de vue.** Sur les grandes cartes (`>= 260 px`,
+  dont Services), `cw-glitch-tall` joue des bandes fines (15 % masqués au plus) et de brefs décalages sans `filter` sur
+  toute la carte, et `goToDesk` ne glitche plus les sections imbriquées déjà dans une carte qui glitche ; les petites
+  cartes restent sous 50 % avec leur allure et le glitch du logo ne change pas.
+- **En-tête à la même place partout.** Il n'est plus 7 à 9 px plus haut sur les desks que sur la vue en étiquettes (POULS),
+  et, réglé en bas, il y reste aussi sur la vue en étiquettes.
+- **Bouton d'alerte dans l'en-tête.**
+  - Il remplace l'onglet `ALERTE n` : une touche rouge à gauche de la loupe (ou des desks quand la disposition les lui
+    colle), qui se réduit (nom → compteur → `! 1`) sans jamais couper un texte ni rien déplacer, à toute taille et avec
+    l'en-tête en bas. Liste sous le bouton (`Entrée`/`Échap`, retour du focus, `VU`, `TOUT VU`, `ALLER`), état « vu »,
+    puis `PLEX RÉTABLI` en vert (jamais en sourdine).
+  - Le trait de l'en-tête garde seul son tracé ; les cartes des desks retrouvent leur place.
+  - Losange rouge sur l'onglet du desk qui porte la carte ou la tuile en panne uniquement lorsqu'elle se trouve ailleurs.
+  - Sur mobile / page empilée (`<= 1180 px`), le même bouton réduit à `! 1` (44 px), dans une case réservée en
+    permanence, et liste en feuille depuis le bas avec cibles de 44 px.
+- **POULS : alignement complet sur la gravité réglée (`critical` / `warning` / `info`).**
+  - `gallery`, `facts` et `weather` ont désormais la gravité par défaut `info` (réglable dans l'onglet GRAVITÉ et
+    acceptée dans leur schéma YAML) ; `plex`, `jellyfin`, `emby`, `caddy`, `traefik`, `npm`, `homeassistant`, `adguard`,
+    `pihole` et `technitium` passent à `critical` par défaut (`tautulli` reste `warning`, toutes réglables dans l'onglet
+    GRAVITÉ ; les alertes secondaires comme le filtrage DNS en pause, un certificat bientôt expiré ou une règle d'entité
+    Home Assistant gardent leur propre gravité). Une gravité écrite dans le YAML gagne toujours.
+  - Le POULS, le dock, les onglets, les cartes et les panneaux LCD suivent tous la gravité unique calculée par
+    `alerts.js` : `critical` → rouge (`DÉGRADÉ`, « Alerte critique », tiroir rouge, tracé plat), `warning` → orange
+    (`FONCTIONNEL`, « Avertissement », tiroir orange, tracé irrégulier — y compris un échec `main` Git avec `github` en
+    `warning`, qui reste rouge dans la carte Git), `info` → silencieux (carte propre en gris, journal conservé). Les
+    critiques par nature (disque/volume en défaut, quorum perdu, onduleur sur batterie) restent toujours rouges, et un
+    incident prend la pire gravité de ce qu'il entraîne.
+- **Vue à plusieurs dépôts et mesure DOM réelle de la carte Git (lot 5 & correctif `rem`).**
+  - Dès 2 dépôts visibles (en carte grande ou étroite), affichage d’une vue d’ensemble avant le détail : `AUTO` choisit
+    **Tuiles** (2 à 6 dépôts) ou **Tableau** avec bandeau « À traiter » (7 dépôts et plus, comptage strictement limité
+    aux dépôts publics hors LAN) ; 1 dépôt reste en détail, petite carte inchangée.
+  - Compartiment **VUE** (`AUTO / TUILES / TABLEAU / DÉTAIL`) dans la roue crantée, persisté dans `options.view`
+    (`cardGit`, validé par le schéma YAML, documenté dans `key-docs` FR+EN), avec blocs masquables propres à chaque vue.
+  - Clic ou `Entrée` sur un dépôt ouvre son détail dans la même carte (avec les onglets actuels) et ancre le bouton
+    « ← TOUS LES DÉPÔTS » à l’endroit du clic ; `Échap` ferme le détail et rend le focus au dépôt quitté (sélection
+    strictement locale au navigateur).
+  - Tuiles resserrées avec matrice 12×7 bornée à cases quasi carrées (`<= ~25 %` de la tuile et `<= 7,5 rem`, total et
+    semaine en cours à côté), la place libérée affichant PR ouvertes, dernières actions et derniers commits mesurés sur
+    la hauteur réelle (mode compact sur tuiles basses à 6 dépôts, tuile sobre pour un dépôt illisible) ; tableau en
+    `subgrid` aligné sans ellipse (version entière, lignes hautes enrichies à nombre de lignes libre), vrai bouton
+    « +1 autre / +N autres » sur le bandeau (popover clavier + `Échap` + `FERMER`), mini-courbe SVG 12 semaines calibrée
+    de 0 au maximum du dépôt, titres d'actions tronqués complétés par le commit de même `sha`, accord singulier/pluriel
+    des issues (`0 issue` / `1 issue`) et aucun « req/h » dans l’en-tête.
+  - Suppression complète des estimations en px fixes au profit de la mesure DOM synchrone en `rem` (racines 14 / 16 /
+    19,2 / 28,8 px), cadre Activité toujours collé à sa matrice, rééquilibrage de `Derniers commits` entre colonnes et
+    espaces insécables autour de « Administration : read ».
+  - Activité 12 semaines en vue d’ensemble lue 1×/h de façon étalée (avec jeton : 2 dépôts toutes les 4 s au premier
+    chargement ; sans jeton : 1 dépôt toutes les 20 s, uniquement si une carte active l’affiche) ; conflits PR en vue
+    d’ensemble et petite carte lus avec jeton via `/pulls/{n}` seul sur les 3 PR ouvertes les plus récentes de chaque
+    dépôt (toutes les 15 min, étalé ; « conflits non vérifiés » en infobulle sans jeton ou au-delà des 3) ; trafic,
+    actions toutes branches et actions par PR (5 plus récentes) lus pour le dépôt ouvert, relu en direct au rythme de la
+    carte (`< 2 000 req/h` pour 20 dépôts avec jeton, `<= 48 req/h` sans jeton avec réserve pour commits et `main`) ;
+    réponses hors LAN strictement identiques avec/sans dépôts privés et zéro lecture supplémentaire sur un dépôt privé.
+- **Retours d’essai réel de la carte Git (lot 4).**
+  - Versions lues via `/releases?per_page=10` (même rythme, un seul appel) : brouillons toujours ignorés (dedans comme
+    dehors), dernière stable retenue sinon dernière pré-version signalée `pré-version`.
+  - Titre du commit ou de la PR (`display_title` nettoyé, sinon repli sur le commit connu par `sha`) affiché avec le nom
+    du workflow et le `sha` discret, sans jamais couper un titre long.
+  - Pied de carte sans jeton indiquant le rythme réel de Preemdesk calculé depuis `anonTtlsFor` (ex. « Sans jeton :
+    relevé toutes les 15 min » pour 1 dépôt, FR + EN ; toujours neutre hors LAN).
+  - État « en cours » unifié en point cyan (animé uniquement lorsque les animations sont permises) sur toutes les vues
+    (petite carte, onglets, en-tête, actions, PR et commits).
+  - `Dépôt` puis `Activité commits` placés en premier en haut à gauche (ordre de lecture et de tabulation aligné sur
+    l’ordre visible), `Dépôt` visible en haut de l’APERÇU en mode étroit même avec un seul dépôt (avec `Activité`
+    dessous dès que la hauteur le permet), remplissage dynamique par colonne selon la hauteur libre (jusqu’à 15 commits
+    lus en un seul appel, agrandissement d’Activité/Trafic sur l’espace restant) et alignement en haut des lignes
+    « Pages vues ».
+- **Source GitHub (`github`), lecture REST v3 et filtrage extérieur.** Liste `propriétaire/nom` validée strictement sur
+  `https://api.github.com` fixe, jeton fin facultatif en `.env` (jamais renvoyé ni suivi en redirection), cache serveur
+  avec ETag `304`, détail des PR et trafic chargés pour le dépôt regardé seul, respect de `Retry-After` et
+  `x-ratelimit-reset`, isolation des pannes par bloc (`403`, `202`, `404`, JSON invalide, taille bornée). Hors LAN,
+  les dépôts privés ou de visibilité inconnue disparaissent de tous les chemins (carte, alertes, historique) et le
+  trafic ne part jamais ; aucune donnée Git n’entre dans l’assistant, MCP, la boîte noire ni les bilans.
+- **Correctifs ETag, workflows en cours et cibles tactiles Git.** Suppression systématique de l’ETag lors d’une
+  éviction (`401`/`403`/`404`) et `If-None-Match` envoyé uniquement si `goodData` existe (y compris après `202`) ;
+  repli sur la dernière exécution terminée de `main` pour un workflow encore en cours sur un nouveau commit (les
+  workflows supprimés ne comptent plus) ; cible tactile `>= 44 px` rétablie sur `.small-more-btn` sous
+  `@media (pointer: coarse)` et prise en compte dans `planSmallRows`.
+- **Finitions d’affichage et robustesse clavier de la carte Git.** Remplissage maximal selon la hauteur réelle en
+  petite carte et carte étroite 1080p avec mention `+N` dès qu’un élément est masqué ; déplacement automatique des
+  derniers commits en colonne droite sous l’activité lorsque le trafic est absent (masqué, 403 ou visite extérieure) ;
+  espace après le point médian des auteurs de PR ; annulation/ignorance des réponses tardives d’onglets et file
+  d’attente des cases dans la roue crantée.
+- **Isolation extérieure de la carte Git.** Paramètre `?repo=` limité aux dépôts configurés (et uniquement publics
+  hors LAN) avant toute lecture ou création de clé de cache ; suppression de la sélection partagée serveur
+  (`lastSelected`) ; réponses strictement identiques hors LAN entre un dépôt privé et un nom inconnu ; `note`,
+  `rateLimited` et `rateResetAt` neutralisés hors LAN.
+- **Fiabilisation des lectures GitHub.** Rétention `stale` sur erreur passagère (pas de fausse fin de panne) avec
+  éviction immédiate des données privées sur `401`/`403`/`404` ; backoff exponentiel 1→15 min sur toutes les erreurs,
+  un seul essai sur `401` pour toute la source et déduplication des requêtes simultanées ; actions de la branche
+  principale lues à part (`?branch=`) sans PR de forks et agrégées par workflow sur le dernier commit ; état des PR
+  déduit de `/actions/runs?head_sha=…` (retrait du droit inexistant `Checks`) ; rythme et budget `< 50 req/h` sans
+  jeton quel que soit le nombre de dépôts (1 à 20).
+- **Alertes et démo GitHub.** Échec de la dernière action de la branche principale remonté dans la carte Alertes
+  (gravité réglable, une seule alerte par dépôt, disparue au retour au vert, sans doublon avec Automatisations) ;
+  données de démo dans `mock.js` exposées dans `?demo=1` (sonde `POULS`, onglet `GIT` de `DESK` et mobile, sans
+  ajouter de desk ni modifier `NETWORK`).
+- **Carte `GIT` adaptative (petite, étroite 560–999 px, grande ≥ 1000 px).** S’adapte à sa largeur et sa hauteur
+  réelles sans défilement ni texte rogné : en petite carte, les dépôts à traiter passent sur une ligne quand la hauteur
+  manque puis dans `+N à voir` avec le compte exact par état ; en carte étroite, Actions et PR passent en premier et
+  Activité + Trafic dans le second onglet (tient sur un écran 1080p) ; en grande carte, Activité seule passe à
+  26 semaines avec des cases proportionnées, le trafic sans droit facultatif « Administration : read » se masque d’une
+  phrase courte, et la roue crantée écrit `options.hide` dans le YAML en rendant le focus à la roue sur Échap.
 - **Topologie, `PLAN 2D` redessiné.** Le réseau en haut, un bloc par hôte avec ses invités dedans, le stockage et le
   réseau local. Le texte prend la place disponible, sans jamais être coupé.
   - De l’air entre les blocs, et un couloir par lien : deux liens ne se longent jamais de près et se croisent à angle
     droit, l’un sous l’autre. Un point marque un vrai branchement.
   - Des équipements réseau sur plusieurs rangées restent tous reliés à la box.
   - Aucun lien ni débit ne passe sur la légende, le titre ou l’état du système.
-  - Les hôtes, le NAS et le réseau local ont un léger fond de la couleur de leur cadre : on voit d’un coup d’œil quels
-    blocs contiennent plusieurs tuiles. Les tuiles gardent leur fond sombre, une panne reste rouge.
+  - Les hôtes, le stockage et le réseau local sont des socles de leur couleur, fond et cadre : ils se détachent d’un
+    coup d’œil. Leurs tuiles restent neutres. Une panne prend tout le bloc en rouge, avec une croix.
+  - Un logo par machine et par service, celui de son genre quand le service n’est pas connu. Il grandit dans une tuile
+    qui n’a que son nom à montrer.
+  - Les conteneurs Docker se montrent en logos chez l’invité ou l’hôte qui les porte. Celui en panne est rouge et nommé ;
+    le nom des autres se lit au survol, ou au clavier avec les flèches.
+  - L’épaisseur d’un lien dit la vitesse du câble, écrite dessus, et la légende l’explique dès qu’au moins un câble a
+    une vitesse lue. Sans vitesse lue, le lien reste fin et la légende d’épaisseur ne s’affiche pas.
+  - Les invités qui portent un rôle réseau (`proxy`, `dns`, `broker`) gardent leur casse d’invité dans leur hôte au lieu
+    de rester en tout-majuscules ; les équipements du haut, les hôtes et le stockage restent en majuscules.
+  - Le compteur d’anomalies inclut les conteneurs en panne (sans doublon avec un nœud du graphe, hors éteints et non
+    surveillés) en `3D ISO` comme en `PLAN 2D`, dans la carte et en plein écran ; en 3D, le compteur nomme les éléments
+    en panne au survol et au clavier.
   - Une machine isolée ne montre que ses propres liens, chacun avec son débit posé sur lui.
   - Un tunnel VPN y nomme tous ses conteneurs, sans « +1 » ; le type et l’adresse d’un invité restent ensemble.
-  - La carte montre une version allégée qui suit sa taille, pannes d’abord ; le plein écran montre tout.
+  - La carte montre une version allégée qui suit sa taille, pannes d’abord ; le plein écran montre tout. Le plan y prend
+    toute la place : la fiche d’une machine s’y pose au clic, du côté opposé, et repart avec le choix.
   - Zoom sous le pointeur à la molette ou au pincement, déplacement à la souris et au doigt, parcours au clavier.
+  - Relâcher la souris hors du plan ne le laisse plus suivre le survol, et le premier appui du doigt après un glissé
+    compte.
   - Une panne ou une mesure qui change ne déplace rien.
+- **Topologie `3D ISO` : la scène ne suit plus le survol** après un bouton de souris relâché hors d’elle.
+- **Réseau local : étiquettes sur les arcs Wi-Fi et palette mieux différenciée.** Chaque arc de couleur d’une borne
+  affiche sa classe et son nombre (`ORDINATEURS · 8`), raccourcis puis retirés quand la place manque, présents aussi
+  dans l’export (anonyme compris). Les classes `tv` (`#3d7eff`) et `home` (`#809126`) sont mieux séparées du mauve
+  (`computer`), du rose (`phone`) et du sable (`server`).
+- **Réseau local : un appui compte de nouveau** après un glissé au doigt. Le premier, dans le vide, était ignoré.
 - **`EXPORT` sur la carte.** Le bouton est à côté de `3D ISO` et `PLAN 2D`, sans passer par le plein écran, et donne
   toujours le schéma complet. Les polices sont dans le fichier : un SVG ouvert seul garde son allure.
 - **Anonymisation complète des exports.** Conteneurs derrière un VPN, textes écrits à la main, domaines publics, volumes,
   services, appareils, IPv6 et numéros de VM ou LXC restaient lisibles ; ils sont maintenant remplacés dans les trois
-  schémas.
+  schémas. Dans le Plan 2D, les logos des services laissent la place à ceux de leur genre.
 - **Bouton actif d’un en-tête de carte.** `3D ISO`, `PLAN 2D` et tout bouton à état gardent leur accent dans les cinq
   styles de titre, survol compris, avec un trait plein en plus de la couleur. Le style `tab` ne le montrait pas du tout.
 - **En-tête : plus de tremblement.** Quand le titre se décode, il garde la largeur de son texte final : les desks, les

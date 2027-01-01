@@ -17,7 +17,7 @@ export default {
 	docs: {
 		'': "Technitium DNS Server (port 5380) : requêtes et blocages des dernières 24 h, état du blocage, additionnés à ceux d'AdGuard et de Pi-hole. key : un jeton d'API (menu de l'utilisateur › Create API Token), de préférence d'un utilisateur en lecture seule."
 	},
-	severity: 'warning',
+	severity: 'critical',
 	// Technitium répond 200 même à un mauvais jeton : c'est `status` qui le dit.
 	probe: (values) => ({
 		url: `${values.url}/api/dashboard/stats/get?type=LastHour&token=${encodeURIComponent(values.key)}`

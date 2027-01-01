@@ -94,7 +94,13 @@ export function markedHomelab({ hosts = 3, guests = 4, lan = 6 } = {}) {
 			services: nodes
 				.filter((other) => other.kind === 'guest')
 				.slice(0, 3)
-				.map((guest) => ({ name: free(), state: 'up', meta: free(), ip: guest.ip })),
+				.map((guest) => ({
+					name: free(),
+					state: 'up',
+					meta: free(),
+					ip: guest.ip,
+					icon: 'jellyfin'
+				})),
 			volumes: [1, 2].map(() => ({
 				id: free(),
 				name: free(),
@@ -111,6 +117,15 @@ export function markedHomelab({ hosts = 3, guests = 4, lan = 6 } = {}) {
 					ip: ip()
 				}))
 			},
+			// Chez le premier invité ; un nom de service connu amène son logo, que l'export anonyme doit perdre aussi.
+			containers: ['sonarr', 'radarr', 'grafana', 'nextcloud', 'immich']
+				.slice(0, hosts * guests ? undefined : 0)
+				.map((name, i) => ({
+					name: `${name}-${free()}`,
+					state: i === 1 ? 'down' : i === 2 ? 'off' : 'up',
+					ip: nodes.find((other) => other.kind === 'guest')?.ip
+				})),
+			lineMbps: 2000,
 			note: free(),
 			detected: false,
 			lenses: []

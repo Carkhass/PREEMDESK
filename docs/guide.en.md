@@ -188,8 +188,9 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   services don't penalize uptime and stay quiet in grey.
 - **Uptime & history.** Click **HISTORY** on the Alerts card for 24 h / 7 d / 30 d / 1 y uptime timelines per service
   and Proxmox guest (polled every 30 s even with the browser closed, stored in `history/`).
-  Unmonitored services and services deliberately switched off contribute no uptime samples. Short outages
-  remain visible even on longer timelines.
+  Unmonitored services and services deliberately switched off contribute no uptime samples. An outage
+  counts after 20 s without an answer, confirmed by a second check: one missed check or a slow service never draws a red
+  bar. Short confirmed outages remain visible even on longer timelines.
 - **Periodic reports.** **HISTORY › REPORTS** shows the current period so far plus past periods (weekly, monthly,
   quarterly, semiannual, yearly—configured under **Settings › Alerts › Reports**). At 9 AM on Monday / the 1st, the
   completed report is sent to your notification destinations, optionally commented on by the AI assistant.
@@ -241,17 +242,19 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   MySpeed), per-interface traffic graphs, Freebox/OPNsense/pfSense/MikroTik/UniFi/OpenWrt router metrics (+ WAN IP), Cloudflare Tunnel + DNS filters
   (AdGuard, Pi-hole, Technitium), automatic HTTPS certificate + RDAP domain expiry checks (`domains:`, Caddy, NPM, Traefik), Uptime Kuma /
   Gatus, CrowdSec bans, Tailscale / Headscale / WireGuard (`wgeasy`: wg-easy 13 or 14, not v15, whose API changed) peers, interactive 3D PCB **Topology** (left/right-drag orbit,
-  wheel & `− / % / +` zoom, named floor zones, clickable `DATA` card, **`2D PLAN`**: network on top, one block per host with its guests inside, storage and LAN; the card shows a lighter version, fullscreen the whole plan, with wheel or pinch zoom under the pointer. **`EXPORT`**, next to the tabs and on **LOCAL NETWORK**, always gives the whole diagram as standalone SVG / 2× PNG; **Anonymize** replaces names, addresses, VM numbers, volumes, services and hand-written text, and keeps roles, states and measures), and 45° PCB **Flow** with collapsible macro
+  wheel & `− / % / +` zoom, named floor zones, clickable `DATA` card, **`2D PLAN`**: network on top, one block per host with its guests inside, storage and LAN; the card shows a lighter version, fullscreen the whole plan; Docker containers are logos inside their machine, named on hover or with Tab then the arrow keys; a thick link carries its cable speed, a thin one was not read; with wheel or pinch zoom under the pointer. **`EXPORT`**, next to the tabs and on **LOCAL NETWORK**, always gives the whole diagram as standalone SVG / 2× PNG; **Anonymize** replaces names, addresses, VM numbers, volumes, services and hand-written text, and keeps roles, states and measures), and 45° PCB **Flow** with collapsible macro
   hosts and per-host service zoom. Each declared Proxmox gets its own plate in Topology; a second one's guests carry its
   source name (`pve-garage/205`).
 - **Local network.** The LOCAL NETWORK card draws each device where it plugs in: one wire per port of the box or of an
   SNMP switch, coloured by speed, and one star per Wi-Fi access point, where a dot drifts away from the centre as its
-  signal weakens. The toggles at the top hide wired, Wi-Fi, offline (hidden at first) or a class; the choice stays in
-  the browser. A click opens the details: state, port or access point, signal, throughput. A class too crowded for the
+  signal weakens. The FILTERS button, left of OFFLINE, opens checkboxes for
+  Connection (Wired, Wi-Fi) and Device types, plus SHOW ALL—saved in this browser only, never in YAML, and applied to
+  exports as well. Whenever a device is hidden, the button lights up and shows how many ("FILTERS · 3"); kiosk mode
+  ignores these filters. A click opens the details: state, port or access point, signal, throughput. A class too crowded for the
   space folds into a numbered dot that UNFOLD opens. Several devices behind one port (an unmanaged switch) share a
   numbered pad, which keeps the port's throughput: unfolded when there is room, a click folds
   or unfolds it. The OFFLINE toggle adds a list of offline devices on the left, each opening its details.
-  A click on a Wi-Fi access point enlarges it to show its devices better; a click on empty space (or Escape) deselects. Toggle counts are online devices, unless offline
+  A click on a Wi-Fi access point enlarges it to show its devices better; a click on empty space (or Escape) deselects. Filter counts are online devices, unless offline
   ones are shown.
 - **Naming LAN devices (`devices:`).** Declare friendly names and optional categories (`phone`, `computer`, `server`,
   `media`, `console`, `home`, `network`, `other`) by MAC address under `devices:` in YAML; they apply across the Router
@@ -271,6 +274,22 @@ Things Preemdesk does out of the box—or that are worth knowing about.
   [Mounting an Obsidian Vault](#mounting-an-obsidian-vault)), embedded
   **Web Page** card, and generic JSON **API** card (visual field picker, alert rules, templates for Gitea/Forgejo,
   Bazarr, Healthchecks, Syncthing).
+- **GitHub (`GIT` card).** Add a `github` source (`api.github.com`) with your `owner/name` repository list and an
+  optional read-only fine-grained PAT in `.env` (`GITHUB_TOKEN`): `Metadata`, `Contents`, `Actions`, and
+  `Pull requests` permissions (plus optional “Administration: read” for 14-day traffic; without it, traffic hides
+  cleanly). With 2 or more visible repositories, wide and narrow cards open on an overview first (`AUTO`: **Tiles** for
+  2–6 repos, **Table** with a “Needs attention” banner for 7+; switchable via `AUTO / TILES / TABLE / DETAIL` in the
+  card gear, saved to `options.view`, with view-specific toggleable blocks). Clicking or pressing Enter on a repo opens
+  its detail inside the same card with a click-anchored “← ALL REPOS” return button (`Esc` returns and restores focus).
+  Detail view puts repository identity and commit activity top-left, measures real DOM line heights in `rem`, shows the
+  latest stable release (or latest pre-release labelled “pre-release”, never drafts) and each workflow run’s commit/PR
+  title. 12-week overview activity is staggered 1×/h (2 repos every 4 s on initial load with a token); with a token, PR
+  conflicts for the 3 most recent open PRs per repo are checked every 15 min in the overview (“conflicts not verified”
+  tooltip without a token or beyond 3 PRs); traffic, PR details (5 most recent) and per-PR runs are fetched only for the
+  opened repo, refreshed at the card's cadence. Without a token (60 req/h), polling stays at or under 48 req/h including
+  activity (pausing activity before commits or `main` CI if budget is tight). On outside visits
+  (`zone=outside`), private or unknown-visibility repositories never leave the server, trigger zero extra reads, and
+  traffic is always omitted.
 
 ### Security & Access
 
@@ -519,13 +538,12 @@ notify:
 Options per destination: `min: critical` (critical only), `remind: 6` (repeat ongoing alerts every 6 h, never muted
 ones), and `quiet: 23-7` (hold non-critical alerts overnight and send a single summary at wake-up).
 
-## Page Access
-
-Protect Preemdesk before anything is served using a password (set in **Settings › ADMIN › PAGE PASSWORD** as an
-`scrypt` hash `PREEMDESK_AUTH_PASSWORD_HASH`, generated with `npm run hash-password`, or passed as
-`PREEMDESK_AUTH_PASSWORD`; 30-day session, rate-limited after 5 failures), an auth-proxy header (`auth.header`, trusted
-**only** from IPs declared in `zones.proxies`), or both.
-
+- **Alert button & effects** (ECG trace, red edges, beacon, sound…): a critical outage brings up a red button in the
+  header, left of the magnifier (`! 1 PLEX`, `! 5 OUTAGES`, `→2` when the failure is on another desk, whose tab gets a
+  diamond). It opens the list (`SEEN`, `MARK ALL`, `GO TO`) and closes it from the same spot, as does `Esc`. Nothing
+  moves when it arrives. On mobile it shrinks to `! 1` and opens a bottom sheet. Settings panel, Alerts: TEST raises a
+  fake incident with the effects previewed; SEEN stops it. `?alerttest=1` in the address does the same, e.g. on a wall
+  screen. On a label desk (PULSE), the incident drawer already shows them: the button only appears when it is folded.
 - `auth.zones`: `outside` (default—LAN displays stay frictionless) or `all`.
 - `auth.edit`: `lan` (default) or `admin` (require an active `/settings` admin session even on LAN for layout, notes,
   mutes, wallpapers, and PTZ).

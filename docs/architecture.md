@@ -57,7 +57,7 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 | `ticker` (bandeau NET//FEED : une info à la fois, « SOURCE : titre », qui glisse vers le bas ; un clic ouvre l'article) | flux RSS ou Atom (`feeds:`), lus par le serveur ; les non-lus de Miniflux ou de FreshRSS (API Google Reader), mêlés aux flux (`reader.js`) ; sans flux, l'état du homelab ; phrases maison d'un fichier (`file:`), glissées au hasard |
 | `weather`, titré MÉTÉO (le temps qu'il fait ; puis les heures, puis 5 jours, selon sa largeur et la hauteur qu'il a sur le plateau ; en option sous l'horloge, `headerWeather`) | Open-Meteo, sans clé : une ville (`city`) ou des coordonnées |
 | `facts`, titré CULTURE ou CE JOUR-LÀ (une anecdote et sa puce, dont la matrice vient de l'empreinte du sujet ; ou un événement et son année en grand ; en alternance, 45 s chacun ; `options.hide` : `dyk`, `today`) | Wikipédia, sans clé (`facts.js`) : la page d'accueil française par `action=parse` (elle n'a pas de flux « Le saviez-vous »), le flux `featured` en anglais, `onthisday/selected` pour les deux ; l'une peut tomber sans l'autre |
-| `gallery`, titré GALERIE (image plein cadre, une minute chacune ; un texte la range à gauche, ou au-dessus en hauteur) | une source par galerie, choisie dans la roue crantée ; dès qu'une est déclarée, `wallhaven` et `nasa` se nomment aussi sans l'être (`cardInstances`, `galleryChoices`). `from` : Wallhaven, NASA APOD (`apod-basic`, l'ancienne API ne répond plus), dossier, Immich (`gallery.js`, `gallery.server.js`). Le navigateur ne reçoit que des identifiants, servis par `/api/gallery/[source]/[id]` : aucune adresse ne vient de lui. Format lu dans le contenu, 16 Mo et 8192 px au plus, 4 images gardées en mémoire, un jour dans le navigateur. Wallhaven et Immich : un tirage par jour. Dossier et Immich : réseau local seulement (`screenWidget`, `galleryImage`) |
+| `gallery`, titré GALERIE (image plein cadre, une minute chacune ; un texte la range à gauche, ou au-dessus en hauteur) | une source par galerie, choisie dans la roue crantée ; dès qu'une est déclarée, `wallhaven` et `nasa` se nomment aussi sans l'être (`cardInstances`, `galleryChoices`). `from` : Wallhaven, NASA APOD (`apod-basic`, l'ancienne API ne répond plus), dossier, Immich (`gallery.js`, `gallery.server.js`). Le navigateur ne reçoit que des identifiants, servis par `/api/gallery/[source]/[id]` : aucune adresse ne vient de lui. Format lu dans le contenu, 16 Mo et 8192 px au plus, 4 images gardées en mémoire, un jour dans le navigateur. La carte réduit l’image à sa taille (`createImageBitmap`, paliers de 320 px, 2560 au plus) et la dessine dans un `<canvas>` : entière, une photo 5K occupe 60 Mo de mémoire graphique et fige la page. Les six dernières images réduites restent prêtes. Wallhaven et Immich : un tirage par jour. Dossier et Immich : réseau local seulement (`screenWidget`, `galleryImage`) |
 | `links`, titré LIENS (favoris par groupe : logos ou initiales en petit, noms en grand ; `options.groups`) | section `bookmarks` du YAML, sans source |
 | `speed`, titré DÉBIT//LATENCE (latence, gigue et pertes de chaque cible, courbe sur 1, 6 ou 24 h selon l'âge de l'historique ; débit du dernier test, tendance sur 30 jours, bouton TESTER) | latence mesurée par Preemdesk (connexions TCP chronométrées, `latency:`, historique dans `/data/history`) ; débit : test LibreSpeed fait par Preemdesk, `speedtest:` seulement (`src/lib/providers/speedtest.server.js`), sinon Speedtest Tracker ou MySpeed (`speedsources.js`) ; INTERFACES ▾ : le trafic d'interfaces cochées (`options.interfaces` : Node Exporter `source:interface`, nœud Proxmox, Freebox), relevé dans `/data/history` (`src/lib/widgets/speed/interfaces.js`) ; alertes : coupure critique, le reste orange (`speedAlerts`) |
 | `router`, titré BOX (ligne et son état, débit reçu et envoyé face à la capacité, courbe sur 10 min, appareils connectés, Wi-Fi, tunnels VPN et services système sur OPNsense, température) | Freebox OS : `/connection`, `/lan/browser/pub`, `/system`, `/wifi` ; version d'API lue sur `/api_version`, session par défi HMAC-SHA1 rouverte à l'expiration ; appairage depuis `/settings` (APPAIRER), le jeton reste au serveur, le navigateur n'a qu'une référence `pairing:` échangée à l'enregistrement (`freebox.server.js`) ; ligne coupée critique (`routerAlerts`), `router.down`/`router.up` pour FLUX ; ou OPNsense (passerelles, compteurs du WAN, table ARP, températures, services système `/core/service/search`, VPN WireGuard/OpenVPN/IPsec, alertes sur `watch` uniquement, mesures `opnsense.vpn` / `opnsense.services`), UniFi sur UniFi OS (`stat/health`, clé d'API locale) ou OpenWrt (ubus, compte rpcd), dans la même forme (`routers.js`), débit calculé entre deux relevés de compteurs sauf UniFi ; capacité de la ligne inconnue : pas de jauge |
@@ -65,6 +65,7 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
 | `lan`, titrée RÉSEAU LOCAL (le câble en circuit, de la box aux switchs SNMP et à chaque appareil, le Wi-Fi en constellations par borne ; filtres à bascules retenus dans le navigateur, fiche au clic) | box ou routeur (ses appareils ; ports de la Freebox `/switch/status/`), table d'adresses des switchs SNMP, croisés par MAC (`lanScene`) ; ni MAC ni IP au navigateur |
 | `home`, titré MAISON (résumé : lumières allumées, ouvertures, mouvements, présences, liste au clic ; puis les entités de `options.entities`, lues selon leur domaine, courbe sur 24 h des capteurs chiffrés ; ENTITÉS ▾ les choisit, avec une colonne ALARME et ses seuils, celles de la carte en tête) | Home Assistant `/api/states` et `/api/history/period` (toutes les 5 min), jeton d'un utilisateur dédié non administrateur ; seules les entités nommées par une carte partent au navigateur, la liste complète seulement au menu (`/api/home/entities`, fermé de l'extérieur) ; alertes : détecteurs de danger critiques, seuils `alert:` par entité (`homeAlerts`) |
 | `ai`, titrée IA (jetons de l'assistant aujourd'hui face à son plafond, jauge, puis semaine, mois et année, niveau, modèle ; plafond atteint en rouge) | l'assistant lui-même (`assistantState`, `chat.server.js`), jour par jour dans `/data/history/assistant-usage.json`, avec une source `llm` |
+| `git`, titrée GIT (petite carte compacte ; dès 2 dépôts visibles en grande ou étroite : vue d'ensemble d'abord — `AUTO` : **Tuiles** `GitTilesView` de 2 à 6 dépôts, **Tableau** `GitTableView` + bandeau « À traiter » dès 7, forcée par `options.view: auto|tiles|table|detail` dans la roue crantée `cardGit`, blocs masquables propres à chaque vue ; clic/Entrée ouvre le détail dans la même carte avec retour `← TOUS LES DÉPÔTS` ancré au clic, `Échap` et retour du focus ; détail mesuré sur les vraies hauteurs DOM en `rem` sans constante px fixe, cadre Activité collé à la matrice, équilibrage de `Derniers commits` et échelle bornée ; un seul dépôt lisible en tuiles : matrice + actions à gauche, PR + commits à droite, listes et aération mesurées par colonne (`columnsOf`, `fitLists`), une seule colonne si l'une resterait vide à plus de 40 % ou sans liste, séparateurs en CSS entre blocs voisins seulement ; forme neutre `git.js`) | GitHub REST v3 sur `https://api.github.com` fixe (`github.js`, `github.server.js`) : liste `propriétaire/nom` validée strictement, jeton fin facultatif dans `.env` (`Metadata`, `Contents`, `Actions`, `Pull requests` en lecture seule ; `Administration` facultatif pour le trafic ; jamais suivi en redirection ni envoyé hors `api.github.com`), cache serveur + ETag `304` (jamais conservé sans `goodData`) + déduplication in-flight, rétention `stale` sur erreur passagère et backoff exponentiel 1→15 min (1 seul essai sur `401`), `/releases?per_page=10` (brouillons ignorés, pré-version retenue faute de stable), `/commits?per_page=15`, actions de `main` lues à part (`?branch=`) sans PR de forks et agrégées par workflow sur le dernier commit (repli sur la dernière exécution terminée si un workflow tourne encore), titres `display_title` ou commit par `sha`, activité 12 sem. en vue d'ensemble lue 1×/h étalée (`ACTIVITY_STAGGER_GAP_AUTH_MS = 4 s` par 2 avec jeton, `ACTIVITY_STAGGER_GAP_MS = 20 s` par 1 sans jeton, uniquement si une carte active l'affiche), conflits PR en vue d'ensemble et petite carte lus avec jeton via `/pulls/{n}` seul sur les 3 PR ouvertes les plus récentes/dépôt (15 min, étalé ; « conflits non vérifiés » en infobulle sans jeton ou au-delà des 3), trafic, actions toutes branches, détail PR (`/pulls/{n}`) et actions PR (`/actions/runs?head_sha=`) sur le dépôt ouvert seul (5 PR ouvertes les plus récentes par `updated_at`, relu au rythme de la carte via `mergeGitWidgetData`), `< 2 000 req/h` avec jeton pour 20 dépôts ; sans jeton `<= 48 req/h` activité comprise avec réserve `ANON_BASE_RESERVE` pour commits et `main` ; hors LAN (`screenGitData`, `zones.server.js`), dépôts privés ou inconnus absents partout, réponses identiques avec/sans dépôts privés, 0 lecture supplémentaire sur un dépôt privé, trafic/notes masqués ; aucune lecture assistant/MCP ni boîte noire ni bilan |
 | `tabs` (carte à onglets choisis : charge, flux, sorties…) | les widgets qu'elle contient |
 
 ## Sources, réglages et secrets
@@ -211,8 +212,16 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   retire l'en-tête et le bandeau. L'ancien format en colonnes (`columns`, `col`, `height`…) se lit encore : il se convertit
   à l'affichage (`fromColumns`) et passe au plateau au premier enregistrement. `layouts.wide` n'est plus lu. Maquette
   d'origine : artifact « Plateau Preemdesk ». L'en-tête se pose en haut ou en bas (`layouts.header.side`, EN-TÊTE HAUT /
-  BAS en édition) : en bas, le bandeau passe en haut et l'onglet d'alerte monte du bas ; la pile d'un écran étroit le
-  garde en haut.
+  BAS en édition) : en bas, le bandeau passe en haut la liste des alertes s'ouvre au-dessus du
+  bouton ; la pile d'un écran étroit garde l'en-tête en haut.
+- **Alerte critique** — `src/lib/ui/alert-banner.js` (logique pure testée : textes, titre propre hors panne,
+  correspondance incident → desk via `tileOf` et `CARD_SOURCES`) ; `AlertButton.svelte`, seul bouton pour tous les écrans ;
+  `AlertTab.svelte`, le tracé, les effets, le cycle de vie et la liste. `Header.place()` pose le bouton, hors du flux, à
+  gauche de la recherche (ou des desks quand la disposition réglée les colle) : un écart d'au moins la largeur réduite est
+  réservé là en permanence, et la forme la plus large qui tient est choisie (`data-form` : `full`, `count`, `icon`). À
+  1180 px et moins, une case fixe de 3.25rem dans la première ligne. Pas de bouton en kiosque, en édition, ni sur une vue
+  en étiquettes tant que son tiroir des incidents est ouvert (`incidentsShown`). Losange sur `DeskNav.svelte` quand la panne n'est que sur un
+  autre desk.
 - **Rythme des cartes** — Fait : chacune a le sien (`refresh` de la carte, roue crantée, `src/lib/widgets/refresh.js`),
   jamais plus vif que sa source (2 s pour l'Hyperviseur et la BOX) ; au survol de son titre, « ↻ toutes les 5 s · relevé
   il y a 2 s », ou à côté avec `showRefresh`. `refreshRate` reste le défaut des cartes sans rythme à elles.
@@ -244,9 +253,23 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   sur un onglet monte déjà son desk, caché (`mountDesk`), mais pas le survol : des cartes interrogent le serveur dès leur montage. Un desk caché l'est par `content-visibility: hidden`,
   pas `display: none` : ses cartes gardent leur taille, au lieu de se mesurer à 0 puis de se refaire en entier au retour.
   Une taille ne dit donc plus si une carte se voit : une minuterie demande `isHidden` (`src/lib/fx/hidden.js`), les
-  `IntersectionObserver` voient juste, et les animations CSS sont en pause.
-  Sans prise en charge du navigateur, `display: none` reste. L'adresse s'écrit une fois le glissement lancé (SvelteKit y lit
-  le défilement), et la taille racine se lit une fois par image pour toutes les cartes (`rootRem`, `src/lib/fx/rem.js`).
+  `IntersectionObserver` voient juste, et les animations CSS sont mises en veille (`.desk.off.sleeping`) au repos, après
+  le glitch (jamais pendant le trajet ni à l'arrivée).
+  Sans prise en charge du navigateur, `display: none` reste. Pendant le glissement, la piste (`.track`) ne change plus de
+  géométrie : le desk quitté se superpose (`.desk.leaving`, `position: absolute; inset: 0`) et les deux desks glissent
+  par `transform: translateX` (100 % → 0 et 0 → -100 %, ou inversement), avec `contain: layout style` hors édition.
+  L'adresse (`syncDeskUrl`) s'écrit aussi au repos après le glitch ; `rootRem` (`src/lib/fx/rem.js`) met en cache la
+  taille racine jusqu'au redimensionnement ou changement d'échelle sur `<html>`, `Header.svelte` réutilise son dernier
+  placement pour `alertHost`, et `measurePlateau` / `Services` ignorent les mesures redondantes.
+  À l'arrivée, une fois la page fluide (`waitSmooth` : deux images de suite < 50 ms, borné à 300 ms), `glitchSections`
+  (`src/lib/fx/glitch.js`) lance une animation CSS normale (sans boucle d'images ni lecture de géométrie : `Panel.svelte`
+  maintient déjà `cw-glitch-tall` via son `ResizeObserver`) sur toutes les cartes et cadres intérieurs (socles de Services,
+  groupes du dock, biomoniteur), décalés de 35 ms (réduit au besoin pour finir ~500 ms après l'arrivée). Les petits cadres
+  et socles jouent `cw-glitch` (tranches franches sous 50 %, décalages 4 à 6 px, `drop-shadow` rouge/cyan) et les grandes
+  cartes (`>= 260 px`) `cw-glitch-tall` (bandes ≤ 1/3, jamais de carte noire, décalages ≥ 6 px et `drop-shadow` rouge/cyan).
+  Comme l'animation CSS suit l'horloge réelle et revient à `none` dès 60 % (126 ms), chaque pose découpée dure 21 à 32 ms
+  et ne reste jamais figée en cas de ralentissement. Le réglage « Glitchs », « Animations » et `prefers-reduced-motion`
+  restent respectés.
 - **Recherche de l'en-tête** — Sa largeur change d'un coup et les blocs voisins se recalent dans la même image (`place`) : l'animer
   refaisait l'en-tête à chaque image, 250 ms durant. Seul le dessin se déroule (`unroll`) : une valeur, `--unroll`, va de 0
   (repliée) à 1 (ouverte), et la découpe du champ, le glissement des voisins et les fondus en sont tous des `calc()`, donc
@@ -399,7 +422,17 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   température la plus haute ; sans mesure, le signe se tait). Dépliée : un tracé par source de carte Hyperviseur, six au
   plus, les plus mal en point d'abord, puis dans l'ordre des machines (deux rythmes qui se croisent ne les permutent pas) ; ce qui tombe sans être une machine y a son tracé plat, et l'hôte qui le porte
   bat irrégulier. Le tiroir d'incident s'y loge (`bioOpen`) : ouvert seul, replié par ▴ ; RÉDUIRE et ROUVRIR ne sont
-  plus. Au retour, 3 s ouvert et un sursaut. Tous les tracés dans un seul canvas (`Biotrace.svelte`, `frameLoop`, 30
+  plus. Il reste dans le flux une fois ouvert (sans masquer les onglets) et s'ouvre ou se replie en miroir : hors flux
+  (`position: absolute` via `.opening` / `.closing`) pendant tout le glissement FLIP en `transform` et `opacity`
+  (`bioBodyEl` et les blocs dessous : `.deck`, plus `.dock` sous 961 px), avec entrée dans le flux synchronisée par
+  `flushSync` en fin d'ouverture (le bas de `.deck` ne remonte jamais au-dessus de sa place finale, et `.scene.bio-sliding`
+  pose `overflow-y: clip` au-dessus de 1180 px pendant l'animation seule pour que `.deck` décalé en `transform` ne crée
+  jamais de barre de défilement) et filtrage de
+  `fallen` maintenu pendant `.closing` pour que le contenu garde exactement sa taille et sa disposition ; les maillons
+  de la chaîne (`.chain`, `.knot`, `.hit`, `.mini`) portent `min-width: 0`, `max-width: 100%` et `overflow-wrap: anywhere`
+  pour passer à la ligne sans jamais sortir du tiroir sur téléphone ; bascules
+  rapides reprises depuis la position visuelle courante ; bascule immédiate sans animations ou `prefers-reduced-motion`.
+  Au retour, 3 s ouvert et un sursaut. Tous les tracés dans un seul canvas (`Biotrace.svelte`, `frameLoop`, 30
   images par seconde, figé en mode léger) : environ 1 % d'un cœur replié, 5 % déplié sur un incident (Edge sans
   écran, build de production, démo ; Firefox et téléphone à mesurer). Le dock ne bouge pas quand elle s'ouvre (`fit`
   retire la hauteur dépliée) ; au téléphone, elle passe avant le dock. Le tracé d'alerte de
@@ -413,6 +446,14 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   le même onglet) ; aucun ne la porte : le desk en étiquettes en reçoit une, dans ses `widgets`, par la même écriture
   (`labelCard`, `placeOf` dans la page). L'accueil se choisit aussi dans cette roue (ACCUEIL) : Services d'office (même vide, sans mock sur une instance réelle), Liens d'office s'il y a des favoris, Notes s'il n'y a pas de météo (`homeCards`, `layout.js`) ; décochée, une carte de l'accueil s'efface (`labels.hide`) ; cochée, celle que le desk n'a pas s'y pose (`labelCard`), sans passer par un autre desk. En anglais (P5) : BIOMONITOR.
   Refonte POULS (23 déc. 2026) : dock unifié en une seule carte `.cw-panel` sur 1 colonne (`minmax(17.5rem, 20.5rem)`) avec onglets `HÔTE` / `RUBRIQUE` biseautés à 45° soudés en tête et socles `.cw-socle` internes (machines seules regroupées dans `MACHINES`, puces cliquables sans préfixes redondants ; aucune alerte ni encart « À surveiller » dans le dock tant que le biomoniteur est actif) ; barre d'onglets de la scène soudée à 45° au haut de la carte active (`labels.tabs`, défaut `SERVICES` + `alerts` + `terminal`, bouton `+` et menu **SCÈNE → Onglets** proposant toutes les cartes compatibles configurées et les ajoutant via `labelCard` sans obliger à les poser sur un autre desk) ; menu déroulant cochable **SCÈNE → Accueil** (`labels.home`) incluant les cartes compactes compatibles dont `ups` (Onduleur).
+  L’onglet Services de POULS reste monté sous les autres (`.home.asleep`, `content-visibility: hidden` et `inert`) dès sa première
+  ouverture, colonne de droite comprise (la refaire au retour tombait en plein glitch), animations en pause ; sous 1181 px,
+  `display: none`. Les autres vues, et une carte Caméras de la colonne, se démontent : caméras et terminal travailleraient cachés pour rien.
+  Au changement d’onglet (`openTab`), les cartes qui arrivent glitchent une fois la page fluide (`waitSmooth`, `glitchCard`).
+  `fitText` (Culture, Galerie) retient par bloc le résultat des huit derniers états calculés (boîte et taille racine) et le
+  repose sans essai, car chaque essai force une mise en page. Un autre texte ou l’arrivée des polices repart à vide. `contain` sur le bloc, mesuré, n’y gagne rien.
+  Une ombre portée ne se voit pas sous le fond opaque d’une carte : son contenu, transparent, porte donc aussi le
+  dédoublement (`cw-glitch-split`), sauf dans Services, dont les socles ont déjà le leur.
   Deux seuils de largeur, à changer ensemble dans le CSS et le script de `LabelsView.svelte` : sous 961 px, dock et scène
   s'empilent (`wide`) ; sous 1181 px, la page défile et la grille calculée d'après la hauteur ne sert plus (`bounded`), car
   cette hauteur dépendrait des cartes qu'elle mesure. Jusqu'à 1180 px, les cartes ont donc une hauteur minimale, pas fixe.
@@ -463,12 +504,12 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   stockage et le réseau local à côté ou dessous. `blueprint.js` calcule tout sans DOM, dans des unités où un nom mesure
   toujours `NAME` : une dichotomie cherche le plus petit nombre d'unités par pixel qui tient, donc le plus gros texte.
   En plein écran, l'air passe avant le texte (`airOf`) : le plus d'écart possible tant que les noms gardent 20 px dans une
-  scène de 1951 px de large (2560 × 1440), en proportion ailleurs, jamais sous 16 px sans y être forcé ; des invités sur
+  scène de 1951 px de large (2560 × 1440), en proportion ailleurs, jamais sous 17 px sans y être forcé ; des invités sur
   une seule rangée par hôte d'abord, leurs liens arrivent droit. L'écart entre deux liens parallèles (`lane`) ne cède
   qu'en dernier. Une carte garde les écarts serrés (`TIGHT`).
   La place des états et des mesures est réservée d'avance : une panne ou un chiffre ne déplace rien, seul un ajout de
-  machine ou un nom changé réorganise. La carte passe par des niveaux de détail (tout, sans services, noms seuls, un
-  bloc par hôte, puis des cases sans câbles) tant que les noms resteraient sous 12 px. `focusLinks` (`lanes.js`) donne à
+  machine ou un nom changé réorganise. La carte passe par des niveaux de détail (tout, sans services
+  mais avec les logos des conteneurs, noms seuls, un bloc par hôte, puis des cases sans câbles) tant que les noms resteraient sous 12 px. `focusLinks` (`lanes.js`) donne à
   chaque lien d'une machine isolée son couloir : un A* par lien, où un virage et un croisement coûtent et où longer un
   autre lien à moins de `lane` est interdit. Une seconde passe reprend chaque piste une fois les autres connues ; une
   piste enfermée passe devant et tout se retrace. Un hôte non concerné se contourne, l'en-tête d'un hôte large laisse un
@@ -478,15 +519,37 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   `docker.<tunnel>.clients.all` porte la liste entière des conteneurs, que la vue 3D abrège. `PlanDrawing.svelte` ne fait que dessiner,
   à l'écran comme à l'export ; `Blueprint2D.svelte` porte le zoom, le pincement et le clavier. Un hôte chargé ne passe
   pas en rouge : aucun seuil de CPU ni de RAM n'est réglable, une deuxième règle contredirait celles des alertes. Seules
-  ses barres changent de couleur (75 et 90 %). Un socle (hôte, NAS, réseau local) a un fond opaque teinté à 10 % de la
-  couleur de son cadre (`tint`), une tuile garde son fond sombre. Au-delà de 10 %, le gris des libellés
-  (`--color-label`) descend sous 4,5:1 avec un accent clair ; le rail d'une barre posée sur un socle est plus sombre
-  que lui, pour rester visible.
+  ses barres changent de couleur (75 et 90 %). Un socle (hôte, stockage, réseau local) a un fond opaque
+  teinté à 10 % de la couleur de sa famille et un cadre de cette couleur ; ses tuiles et les équipements restent neutres
+  (`PAINT`). Entièrement neutres, les socles se fondaient dans leurs tuiles. Au-delà de 10 %, le gris des libellés
+  (`--color-label`) descend sous 4,5:1 avec un accent clair. Une panne teinte le bloc en rouge, avec une croix pour ne pas
+  dépendre de la couleur.
+- **Plan 2D : logos, conteneurs et câbles** — Fait (maquette gv-1, déc. 2026) : `logoFor` prend le logo du nom de la
+  machine, sinon celui de son seul service, sinon celui de son genre (`KIND_LOGOS`). Dans
+  les tuiles qui n'ont qu'un nom, il prend la place libre, à la même taille pour toutes (`growLogos`). `planContainers` (`portainer.js`)
+  ne donne que le nom, l'état et l'adresse de l'hôte Docker, tirés du relevé déjà fait pour le graphe ; `placeContainers`
+  les range chez la machine qui porte cette adresse (Docker sur l'hôte même : une tuile « Docker » de plus). Un nœud du
+  graphe qui est aussi un conteneur (tunnel, VPN) n'est pas dessiné deux fois (`homes`). Une machine à conteneurs prend
+  toute la largeur de son hôte ; sans la place des logos, elle porte la croix et le pied nomme ce qui est tombé. Le nom
+  d'un logo sort au survol et au clavier (un arrêt de Tab par machine, puis les flèches), jamais dans un `<title>` que
+  l'export emporterait. Un câble n'est épais (`thickness`, par paliers) que si sa vitesse est lue et si le chiffre tient
+  dessus ; aujourd'hui `lineMbps`, la ligne d'une Freebox (`maxDown`), et rien d'autre. La légende d'épaisseur (`footOf`)
+  ne s'affiche que si au moins un câble tracé porte cette vitesse (`hasSpeed`). Tunnel et partages montés sont en
+  tirets : ce ne sont pas des câbles. Dans un hôte (`guestTile`), un nœud réseau hébergé (`CORE_KINDS`) dont le nom
+  arrive tout en majuscules repasse en minuscules pour s'aligner sur ses voisins, tandis que les équipements du haut,
+  les hôtes et le stockage restent en majuscules. Le compteur d'anomalies (`downCount` dans `Component.svelte`) lit
+  `planModel(data).stats.down` en `3D ISO` comme en `PLAN 2D`, carte et plein écran, en dédoublonnant les conteneurs déjà
+  en panne dans le graphe (`c.node`, un nœud resté en ligne laissant tout de même compter son conteneur tombé) et en
+  excluant les machines éteintes ou non surveillées ; en 3D, ce bouton de compteur (cible 44 px, sans `title` redondant)
+  expose les noms en panne en infobulle au survol et au clavier (`alarm-tip`) et sélectionne l'hôte Docker au clic. En carte, stockage et réseau local ont aussi une disposition en colonnes à côté des
+  hôtes (`columns`), et la fiche se superpose au lieu de prendre sa colonne.
 - **Export et anonymisation** — Fait (déc. 2026) : `svg-export.js` rend une feuille à part, hors écran et à taille fixe
   (2D : 2400 × 1350, élargie pour un très grand homelab ; 3D : 1600 × 1000), puis la sérialise sans attributs `data-*`,
   `aria-*` ni classes, polices embarquées (`fonts.js`) : le fichier s'ouvre seul. L'anonymisation (`mask.js`) ne fouille
   pas le dessin : elle reconstruit les données avec ce qui a le droit d'apparaître (rôles, états, mesures, types) et le
   schéma se dessine d'après elles. Un champ ajouté un jour aux données reste donc caché tant que personne ne l'y inscrit.
+  Un logo se choisit d'après le nom : `icon` n'est pas transmis et un faux nom ne désigne aucun service, il ne reste que
+  le logo du genre.
   `tests/fixtures/homelab.js` porte un repère unique dans chaque champ libre ; les tests exigent qu'aucun n'en sorte.
 - **Fiche et titres de zone de la topologie** — Fait : le corps de la fiche (`.data-body`), sous ses boutons, se condense
   d'abord (`tight`, mesuré à chaque changement de taille ou de contenu), puis défile ; il ne prend le focus que s'il
@@ -566,7 +629,19 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   droite de la scène, qui garde toute la largeur au repos ; ouverte, `frameScene` fait glisser la scène à gauche dans la
   place restante et ne la rapetisse que si elle n'y tient pas. Plots dépliés, repliages et noms se décident sur la scène au
   repos (`rest`, sans rien de choisi) : ouvrir une fiche ne change que la position et l'échelle, sauf la taille des étoiles
-  quand il y a plusieurs bornes. À plat (carte étroite), la fiche ne décale rien. Restent : corriger la classe d'un appareil depuis
+  quand il y a plusieurs bornes. À plat (carte étroite), la fiche ne décale rien. Chaque arc de classe Wi-Fi reçoit son
+  étiquette (`arcLabels` calculée dans `layout.js`, `KIND_NAMES` / `KIND_SHORT`, `pointer-events: none`, présente dans
+  l'export anonyme compris) : placée hors du disque de l'étoile en évitant points, liens, fils, repères dBm, répéteurs,
+  autres étoiles et bords de scène, à taille ajustée selon `viewScale` pour rester ≥ 11 px à l'écran, raccourcie puis
+  omise plutôt que de chevaucher ; `KIND_COLORS` (`tv` en `#3d7eff`, `home` en `#809126`) garde un écart CIEDE2000 ≥ 19
+  en vision normale et un contraste ≥ 4,5:1 sur le fond sombre. Les filtres Connexion (Câble, Wi-Fi) et Types
+  d'appareils vivent dans le menu du bouton FILTRES (popover `cw-menu` posé par `placeMenu`, à gauche de HORS LIGNE),
+  stockés sous `preemdesk.lan.filters` côté navigateur et ignorés en mode kiosque, où le bouton est retiré. Le compte des
+  masqués (`countHiddenLanDevices`, `src/lib/widgets/lan/filters.js`) s'écrit dans le bouton, dont un libellé invisible
+  au plus grand compte possible (`.lan-room`) réserve la largeur : rien ne bouge quand il apparaît. Sous 310 px de carte,
+  EXPORT se réduit à son icône pour que la barre tienne sur une ligne. La roue (`CardGear`, à droite d'EXPORT) ne garde
+  que le rythme et l'assistant ; sans rien à montrer, `CardGear` ne s'affiche pas.
+  Restent : corriger la classe d'un appareil depuis
   la fiche (`devices:` par MAC, le serveur gardant la table identifiant → MAC), Omada et UniFi `stat/sta`.
 - **Titre des cartes** — `data-card-title` sur la page, le reste en CSS dans `Panel.svelte`. La carte déborde de `--over`
   (.35rem) sur la gouttière, en haut et en bas, et rend ce débord en marge intérieure : le titre et l'heure sortent du trait
@@ -737,7 +812,15 @@ les « fait » et les dates disent quand une décision a été prise. Ce qui res
   chaque tuile et invité Proxmox dans son historique, 3 mesures à 0 ou 1, en panne, dégradé, maintenance, sur un an ;
   `archive.js` conserve les fractions de temps de ces trois mesures sans arrondi, y compris pour la tranche en
   cours. Les autres courbes gardent l'arrondi au dixième. Pour les tuiles de Services, `uptimeItems` relève
-  uniquement les états `up`, `warn` et `off`. Un invité Proxmox surveillé à l'arrêt compte toujours comme une panne.
+  uniquement les états `up`, `warn` et `off`. Une panne se confirme dans la sonde elle-même (`http-ping.js`,
+  `CONFIRM_MS`, 20 s sans réponse depuis le premier raté), pour que tuile, barre et alerte aient le même verdict : d'ici
+  là, la tuile garde son état, marquée `doubt`, et la dispo ne note rien. Le second essai attend 8 s au lieu de 3 : lent
+  n'est pas mort. Les ratés se retiennent par adresse, hors de `createPing`, pour survivre à un changement de config.
+  Au démarrage, un service muet est `unknown` avant d'être `off`. Un invité Proxmox surveillé à l'arrêt compte toujours comme une panne.
+  Les disques suivent la même idée : pour les alertes seules, une source de stockage muette garde sa dernière lecture
+  (`lastStorage`, `index.server.js`), sauf retirée de la config ou éteinte exprès ; en mémoire, donc un redémarrage en
+  pleine panne note l'alerte rétablie, puis née au retour. Glances répond 400 pour un module absent (aucun disque) et 404
+  pour une lecture ratée (`storage()` échoue).
   Une tranche sans relevé reste grise. Le taux compte le temps hors panne sur le temps
   surveillé, maintenance à part ; journal des alertes dans `history/alerts.json`, un an, 5 000 au plus ;
   `maintenance:` plage ou créneau, alertes en sourdine marquées de son nom) ; `/api/health` et `/metrics` Prometheus (faits) ; thème
@@ -970,7 +1053,14 @@ format Anthropic en second adaptateur, fait), clé dans `.env`, mêmes gardes qu
      forme : textes et pluriels faits côté serveur (`alerts.js`), `'fr-FR'` en dur, heure du journal. Lot A fait : le journal
      et la dernière détection des caméras envoient l'heure en millisecondes (`at`, `seen`), le navigateur l'écrit dans
      son fuseau (le conteneur tourne en UTC : le journal retardait d'une heure). Lot B fait : gravités `critical | warning | info`
-     dans le YAML et le code, `critique` et `alerte` acceptés et convertis (`SeverityWord`). Lot C fait : alertes,
+     dans le YAML et le code, `critique` et `alerte` acceptés et convertis (`SeverityWord`). Le POULS, les cartes, les
+     panneaux LCD (`LcdPanel`) et le tiroir d'incidents suivent tous cette même source de vérité (`alerts.js` /
+     `severityOf` / `impactChain`) : `critical` en rouge (`DÉGRADÉ`, défaut de `plex`, `jellyfin`, `emby`, `caddy`,
+     `traefik`, `npm`, `homeassistant`, `adguard`, `pihole`, `technitium` en plus des hôtes ; les alertes secondaires
+     comme le filtrage DNS en pause, un certificat bientôt expiré ou une entité Home Assistant gardent leur gravité),
+     `warning` en orange (`FONCTIONNEL`, tiroir orange, tracé irrégulier — y compris un échec `main` Git dans le
+     POULS), `info` silencieux en gris (`gallery`, `facts`, `weather` par défaut) ; critiques par nature (quorum, disque,
+     batterie) toujours rouges, et chaque incident prend la pire gravité de ce qu'il entraîne. Lot C fait : alertes,
      journal, notifications sortantes et durées passent par `t()` (`src/lib/i18n`, catalogue français et anglais,
      pluriels de `Intl.PluralRules`) ; la langue est celle de `locale` dans le YAML, pour toute l'instance, choisie côté
      serveur (`setLocale` à chaque lecture de la config) ; une clé sans traduction reprend le français. Restent hors du

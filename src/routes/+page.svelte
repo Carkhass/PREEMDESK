@@ -4,7 +4,8 @@
 	import { version } from '../../package.json';
 	import { version as build } from '$app/env';
 	import { goto, invalidateAll } from '$app/navigation';
-	import { GLITCH_STEP_MS, glitchSection } from '#lib/fx/glitch.js';
+	import { glitchSections, resetGlitch, waitSmooth } from '#lib/fx/glitch.js';
+	import { rootRem } from '#lib/fx/rem.js';
 	import { playUi, setUiSound } from '#lib/fx/ui-sound.js';
 	import {
 		CARD_SOURCES,
@@ -24,6 +25,8 @@
 	import { preview } from '#lib/theme/preview.svelte.js';
 	import Background from '#lib/theme/Background.svelte';
 	import AlertTab from '#lib/ui/AlertTab.svelte';
+	import AlertButton from '#lib/ui/AlertButton.svelte';
+	import { formatPulseBanner, locateIncidentDesks } from '#lib/ui/alert-banner.js';
 	import OnboardingCoach from '#lib/ui/OnboardingCoach.svelte';
 	import OnboardingScreen from '#lib/ui/OnboardingScreen.svelte';
 	import ServiceFrame from '#lib/ui/ServiceFrame.svelte';
@@ -514,6 +517,17 @@
 		appearance.effects === 'state' && !incidents.some((/** @type {any} */ i) => !i.seen)
 	);
 
+	// État partagé entre la liste (`AlertTab`) et le bouton d'en-tête (`AlertButton`).
+	let alertOpen = $state(false);
+	let alertPhase = $state(/** @type {'none' | 'live' | 'seen' | 'back'} */ ('none'));
+	let alertLastSubject = $state('');
+	let alertLeaving = $state(false);
+	/** @type {HTMLButtonElement | undefined} */
+	let alertTrigger = $state();
+	const widgetSourceKinds = Object.fromEntries(
+		Object.entries(CARD_SOURCES).map(([type, spec]) => [type, spec.kinds])
+	);
+
 	const sources = $derived(
 		Object.values(data.widgets).map((widget) => /** @type {any} */ (widget).source)
 	);
@@ -952,8 +966,13 @@
 	const order = $derived(deskOrder(desks));
 	/** Desks déjà visités : un desk ne se monte qu'à la première visite. */
 	let visited = $state(untrack(() => [wantedDesk]));
-	/** Pendant le glissement, les deux desks concernés sont visibles côte à côte. @type {{ from: number, to: number } | null} */
+	/** Pendant le glissement, le desk qui part est superposé à celui qui arrive. @type {{ from: number, to: number } | null} */
 	let sliding = $state(null);
+	/** Le desk quitté reste éveillé jusqu'à la fin du glitch : sa mise en veille se fait au repos. @type {number | null} */
+	let awakeLeaving = $state(null);
+	let deskTransition = 0;
+	/** @type {ReturnType<typeof setTimeout> | null} */
+	let settleTimer = null;
 	/** Le desk demandé, le temps que son onglet s'affiche actif avant le travail des cartes. @type {number | null} */
 	let opening = $state(null);
 	/** @type {HTMLElement | undefined} */
@@ -991,11 +1010,11 @@
 	 */
 	const plateauOn = $derived.by(() => plateauWanted && Boolean(deskViews[current]?.onBoard));
 	/**
-	 * L'en-tête en bas : le bandeau passe en haut, l'onglet d'alerte monte du bas. Seulement sur le
-	 * plateau : la pile d'un écran étroit défile, et son en-tête reste en haut.
+	 * L'en-tête en bas : le bandeau passe en haut, l'onglet d'alerte monte du bas. Pas dans la pile d'un
+	 * écran étroit : elle défile, et son en-tête reste en haut.
 	 */
-	const headerLow = $derived(
-		plateauOn && (editing ? draft?.header?.side : data.layouts.header?.side) === 'bottom'
+	const headerLow = $derived.by(
+		() => !stacked && (editing ? draft?.header?.side : data.layouts.header?.side) === 'bottom'
 	);
 
 	/**
@@ -1101,17 +1120,23 @@
 		});
 
 	/**
-	 * Change de desk : le contenu glisse, l'en-tête et le bandeau restent en place.
+	 * Change de desk : les deux desks glissent par transform sans changer la géométrie de la piste,
+	 * puis les cartes et leurs socles glitchent une fois presque posés. Mise en veille et URL au repos.
 	 * @param {number} index
 	 */
 	async function goToDesk(index) {
 		if (index < 0 || index >= desks.length || index === current || sliding || opening !== null)
 			return;
+		const gen = ++deskTransition;
+		if (settleTimer !== null) {
+			clearTimeout(settleTimer);
+			settleTimer = null;
+		}
 		// L'onglet répond d'abord : monter ou réveiller un desk chargé bloque la page un instant.
 		opening = index;
 		await painted();
 		opening = null;
-		if (index >= desks.length) return;
+		if (index >= desks.length || gen !== deskTransition) return;
 		const from = current;
 		playUi('desk', { dir: order.indexOf(index) > order.indexOf(from) ? 1 : -1 });
 		if (editing) {
@@ -1123,33 +1148,75 @@
 
 		const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		if (!appearance.animations || reduced) {
+			awakeLeaving = null;
 			syncDeskUrl(index);
 			await tick();
 			return;
 		}
+		awakeLeaving = from;
 		sliding = { from, to: index };
 		await tick();
-		// Les cartes qui arrivent glitchent en léger décalé, comme un signal qui se recale.
-		desk?.querySelectorAll('section').forEach((card, i) => {
-			setTimeout(() => glitchSection(card), 40 + i * GLITCH_STEP_MS);
-		});
-		const forward = order.indexOf(index) > order.indexOf(from);
-		const slide = track?.animate(
+		if (gen !== deskTransition) return;
+
+		const fromEl = deskElements[from];
+		const toEl = deskElements[index];
+		const visibleSections = () =>
 			[
-				{ transform: forward ? 'translateX(0)' : 'translateX(-50%)' },
-				{ transform: forward ? 'translateX(-50%)' : 'translateX(0)' }
-			],
-			{ duration: SLIDE_MS, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+				...(toEl?.querySelectorAll(
+					'section.cw-panel, section.bio, section.cw-socle, section.manager'
+				) ?? [])
+			].filter((el) => !el.closest('[popover], dialog, [hidden], .asleep'));
+		for (const section of visibleSections()) resetGlitch(section);
+
+		const forward = order.indexOf(index) > order.indexOf(from);
+		const slideOpts = /** @type {KeyframeAnimationOptions} */ ({
+			duration: SLIDE_MS,
+			easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+			fill: 'forwards'
+		});
+		const enter = toEl?.animate(
+			[{ transform: `translateX(${forward ? '100%' : '-100%'})` }, { transform: 'translateX(0)' }],
+			slideOpts
 		);
-		// L'adresse une fois le trajet lancé : SvelteKit y lit le défilement, donc la mise en page.
-		painted().then(() => syncDeskUrl(index));
+		const leave = fromEl?.animate(
+			[{ transform: 'translateX(0)' }, { transform: `translateX(${forward ? '-100%' : '100%'})` }],
+			slideOpts
+		);
+
 		// Un onglet en arrière-plan n'avance pas ses animations : le glissement ne reste jamais suspendu.
 		await Promise.race([
-			slide?.finished.catch(() => {}),
+			Promise.all([enter?.finished, leave?.finished]).catch(() => {}),
 			new Promise((done) => setTimeout(done, SLIDE_MS + 200))
 		]);
-		slide?.cancel();
+		if (gen !== deskTransition) {
+			enter?.cancel();
+			leave?.cancel();
+			return;
+		}
 		sliding = null;
+		await tick();
+		enter?.cancel();
+		leave?.cancel();
+
+		// Le glitch démarre à l'arrivée (cartes en place), dès que la page est fluide (2 images < 50 ms, max 300 ms).
+		let glitchMs = 0;
+		if (appearance.glitches) {
+			await waitSmooth(300);
+			if (gen !== deskTransition) return;
+			glitchMs = glitchSections(visibleSections());
+		}
+
+		// Mise en veille du desk quitté et écriture de l'URL après le glitch, quand la page est au repos.
+		settleTimer = setTimeout(() => {
+			settleTimer = null;
+			if (gen !== deskTransition) return;
+			syncDeskUrl(index);
+			settleTimer = setTimeout(() => {
+				settleTimer = null;
+				if (gen !== deskTransition) return;
+				awakeLeaving = null;
+			}, 80);
+		}, glitchMs + 60);
 	}
 
 	/** @param {KeyboardEvent} event */
@@ -1344,7 +1411,7 @@
 				const over = document.documentElement.scrollHeight - bar - innerHeight;
 				if (over > 0) node.style.height = `${Math.max(240, height - over)}px`;
 			} else node.style.height = '';
-			const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+			const rem = rootRem();
 			const next = { width: node.clientWidth, height: node.clientHeight, rem };
 			if (
 				next.width !== plateauBox.width ||
@@ -1359,7 +1426,19 @@
 			cancelAnimationFrame(raf);
 			raf = requestAnimationFrame(read);
 		};
-		const observer = new ResizeObserver(schedule);
+		const observer = new ResizeObserver((entries) => {
+			if (!on || sliding) return;
+			const rect = entries[0]?.contentRect;
+			if (
+				rect &&
+				innerWidth > MOBILE_MAX_WIDTH &&
+				Math.round(rect.width) === plateauBox.width &&
+				Math.round(rect.height) === plateauBox.height
+			) {
+				return;
+			}
+			schedule();
+		});
 		observer.observe(node);
 		read();
 		addEventListener('resize', schedule);
@@ -1367,8 +1446,10 @@
 			/** @param {boolean} value */
 			update(value) {
 				on = value;
-				// Après les autres mises à jour du desk, avant l'image : une seule mise en page.
-				queueMicrotask(read);
+				if (!value) return;
+				// Sur ordinateur, la taille du plateau ne change pas d'un desk à l'autre.
+				if (plateauBox.width && innerWidth > MOBILE_MAX_WIDTH) return;
+				schedule();
 			},
 			destroy() {
 				cancelAnimationFrame(raf);
@@ -2565,6 +2646,28 @@
 		);
 	}
 
+	/** Gravité effective d'une carte (source de vérité `alerts.js` / `providers`). @param {import('#lib/widgets/layout.js').Slot} slot */
+	function severityOfSlot(slot) {
+		const w = widgetProps(slot.dataKey);
+		if (w?.severity) return w.severity;
+		const { sources } = parseDataKey(slot.dataKey);
+		const names = sources.length
+			? sources
+			: [cardSource({ type: slot.type }, data.edit.sources ?? [])].filter(Boolean);
+		if (!names.length) return null;
+		const byId = new Map((data.edit.providers ?? []).map((p) => [p.id, p.severity]));
+		const rank = { info: 0, warning: 1, critical: 2 };
+		/** @type {import('#lib/sources/common.js').Severity | null} */
+		let worst = null;
+		for (const name of names) {
+			if (!name) continue;
+			const sev = byId.get(name);
+			if (!sev) continue;
+			if (!worst || rank[sev] > rank[worst]) worst = sev;
+		}
+		return worst;
+	}
+
 	/**
 	 * Le menu de source d'une carte du desk affiché : seulement hors du mode édition, dont le brouillon
 	 * s'écrit d'un bloc, et quand la carte a vraiment le choix.
@@ -2697,7 +2800,7 @@
 	 * cette carte seule, en une écriture même s'il en touche plusieurs. Rend le refus du serveur, ou une
 	 * chaîne vide.
 	 * @param {any} slot
-	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardSwitch' | 'cardStorage' | 'cardServices' | 'cardHide' | 'cardEntities' | 'cardAlerts' | 'cardApi' | 'cardFrame', Record<string, unknown>>>} edits
+	 * @param {Partial<Record<'cardCams' | 'cardEvery' | 'cardRange' | 'cardRefresh' | 'cardMachines' | 'cardInterfaces' | 'cardViews' | 'cardSwitch' | 'cardStorage' | 'cardGit' | 'cardServices' | 'cardHide' | 'cardEntities' | 'cardAlerts' | 'cardApi' | 'cardFrame', Record<string, unknown>>>} edits
 	 */
 	async function writeCard(slot, edits) {
 		const { at, labelCard } = placeOf(slot);
@@ -2870,6 +2973,31 @@
 		return true;
 	}
 
+	const alertDeskLoc = $derived(
+		locateIncidentDesks(incidents, desks, current, {
+			services: (fresh.services ?? data.widgets.services)?.data?.services ?? [],
+			instances: data.edit.sources ?? [],
+			widgetSources: widgetSourceKinds
+		})
+	);
+	const alertBanner = $derived(
+		formatPulseBanner(incidents, now, {
+			phase: alertPhase,
+			lastSubject: alertLastSubject,
+			singleOtherDesk: alertDeskLoc.singleOtherDesk
+		})
+	);
+	/** Le biomoniteur d'une vue en étiquettes a son propre tracé. */
+	const alertPulseless = $derived(!!deskViews[current]?.labels && bioOf(deskViews[current]));
+	/** Les vues en étiquettes dont le tiroir des incidents est ouvert. @type {Record<string, boolean>} */
+	let incidentsShown = $state({});
+	// Pas de bouton quand l'alerte est déjà à l'écran.
+	const alertTabless = $derived(
+		editing ||
+			!!data.kiosk ||
+			(!!deskViews[current]?.labels && incidentsShown[deskViews[current].id])
+	);
+
 	const rootStyle = $derived(
 		`${themeVars(appearance)};${cardVars(appearance)};${paceVars(appearance)};--glow:${appearance.glowLevel / 100};--gap:${GAP_REM}rem`
 	);
@@ -2961,6 +3089,7 @@
 					picker={active ? pickerFor(slot) : null}
 					link={editing ? null : data.links[slot.dataKey]}
 					name={sourceNameOf(slot)}
+					severity={severityOfSlot(slot)}
 					rhythm={rhythmFor(slot, active)}
 					talk={assistantPanel.available && !editing && TALKABLE_CARDS.includes(slot.type)
 						? () => askAboutCard(slot)
@@ -2971,14 +3100,13 @@
 						options={slot.type === 'services' ? servicesOptionsOf(slot) : slot.options}
 						searching={!!query.trim()}
 						tabs={slot.type === 'services' ? servicesControls : undefined}
-						oncams={slot.type === 'cameras' && active && data.edit.enabled && !editing
+						oncams={slot.type === 'cameras' && data.edit.enabled && !editing
 							? (/** @type {string[]} */ cams) => writeCard(slot, { cardCams: { cams } })
 							: undefined}
-						onevery={slot.type === 'cameras' && active && data.edit.enabled && !editing
+						onevery={slot.type === 'cameras' && data.edit.enabled && !editing
 							? (/** @type {number | null} */ every) => writeCard(slot, { cardEvery: { every } })
 							: undefined}
 						onrange={(slot.type === 'ups' || slot.type === 'energy') &&
-						active &&
 						data.edit.enabled &&
 						!editing
 							? (/** @type {number | null} */ range) =>
@@ -2986,7 +3114,7 @@
 										cardRange: { type: slot.type, range }
 									})
 							: undefined}
-						onenergy={slot.type === 'energy' && active && data.edit.enabled && !editing
+						onenergy={slot.type === 'energy' && data.edit.enabled && !editing
 							? async (/** @type {Record<string, unknown>} */ energy) => {
 									const err = await postEdits({ energy });
 									if (!err) {
@@ -2996,15 +3124,15 @@
 									return err ?? '';
 								}
 							: undefined}
-						onmachines={slot.type === 'traffic' && active && data.edit.enabled && !editing
+						onmachines={slot.type === 'traffic' && data.edit.enabled && !editing
 							? (/** @type {string[]} */ machines) =>
 									writeCard(slot, { cardMachines: { machines } })
 							: undefined}
-						oninterfaces={slot.type === 'speed' && active && data.edit.enabled && !editing
+						oninterfaces={slot.type === 'speed' && data.edit.enabled && !editing
 							? (/** @type {string[]} */ interfaces) =>
 									writeCard(slot, { cardInterfaces: { interfaces } })
 							: undefined}
-						onentities={slot.type === 'home' && active && data.edit.enabled && !editing
+						onentities={slot.type === 'home' && data.edit.enabled && !editing
 							? (/** @type {string[]} */ entities, /** @type {Record<string, any>} */ alerts) =>
 									writeCard(slot, { cardEntities: { entities }, cardAlerts: { alerts } })
 							: undefined}
@@ -3014,16 +3142,19 @@
 						!editing
 							? markSwitchedOff
 							: undefined}
-						onviews={slot.type === 'node' && active && data.edit.enabled && !editing
+						onviews={slot.type === 'node' && data.edit.enabled && !editing
 							? (/** @type {Record<string, string | boolean | string[]>} */ views) =>
 									writeCard(slot, { cardViews: { views } })
 							: undefined}
-						onswitch={slot.type === 'switch' && active && data.edit.enabled && !editing
+						onswitch={slot.type === 'switch' && data.edit.enabled && !editing
 							? (/** @type {{ compact: boolean }} */ choice) =>
 									writeCard(slot, { cardSwitch: choice })
 							: undefined}
-						onstorage={slot.type === 'storage' && active && data.edit.enabled && !editing
+						onstorage={slot.type === 'storage' && data.edit.enabled && !editing
 							? (/** @type {{ view: string }} */ choice) => writeCard(slot, { cardStorage: choice })
+							: undefined}
+						ongit={slot.type === 'git' && data.edit.enabled && !editing
+							? (/** @type {{ view: string }} */ choice) => writeCard(slot, { cardGit: choice })
 							: undefined}
 						onwatch={slot.type === 'switch' && data.edit.enabled && !editing && sourceNameOf(slot)
 							? (/** @type {string[]} */ watch) =>
@@ -3031,15 +3162,15 @@
 										switchWatch: { source: /** @type {string} */ (sourceNameOf(slot)), watch }
 									})
 							: undefined}
-						onframe={slot.type === 'frame' && active && data.edit.enabled && !editing
+						onframe={slot.type === 'frame' && data.edit.enabled && !editing
 							? (/** @type {Record<string, unknown>} */ choice) =>
 									writeCard(slot, { cardFrame: choice })
 							: undefined}
-						onfields={slot.type === 'api' && active && data.edit.enabled && !editing
+						onfields={slot.type === 'api' && data.edit.enabled && !editing
 							? (/** @type {Record<string, unknown>} */ choice) =>
 									writeCard(slot, { cardApi: choice })
 							: undefined}
-						onhide={CARD_FIELDS[slot.type] && active && data.edit.enabled && !editing
+						onhide={CARD_FIELDS[slot.type] && data.edit.enabled && !editing
 							? (/** @type {string[]} */ hide) =>
 									writeCard(slot, { cardHide: { type: slot.type, hide } })
 							: undefined}
@@ -3177,11 +3308,31 @@
 							<DeskNav
 								{desks}
 								current={opening ?? current}
+								alertDesks={alertDeskLoc.alertDesks}
 								onselect={goToDesk}
 								onpress={mountDesk}
 								onadd={data.edit.enabled ? addDesk : undefined}
 								onmanage={data.edit.enabled && !editing ? manageDesks : undefined}
 								onmobile={(index) => (orderDesk = index)}
+							/>
+						{/if}
+					{/snippet}
+					{#snippet alertButton()}
+						{#if !alertTabless}
+							<AlertButton
+								phase={alertPhase}
+								open={alertOpen}
+								count={alertBanner.mobileCount}
+								name={alertBanner.mobileName}
+								backText={alertBanner.text}
+								elapsed={alertBanner.elapsed}
+								desk={alertBanner.jumpDesk === null
+									? null
+									: (alertDeskLoc.singleOtherDesk?.num ?? null)}
+								leaving={alertLeaving}
+								still={!appearance.animations}
+								bind:triggerEl={alertTrigger}
+								ontoggle={() => (alertOpen = !alertOpen)}
 							/>
 						{/if}
 					{/snippet}
@@ -3268,9 +3419,10 @@
 							<div
 								bind:this={deskElements[i]}
 								class="desk"
-								style="order:{order.indexOf(i)}"
 								class:editing
+								class:leaving={sliding?.from === i}
 								class:off={sliding ? i !== sliding.from && i !== sliding.to : i !== current}
+								class:sleeping={i !== current && i !== awakeLeaving}
 								inert={i !== current}
 							>
 								{#if visited.includes(i) && plateauWanted && !view.onBoard}
@@ -3367,6 +3519,10 @@
 											homeKeys={view.labels.home}
 											available={data.edit.available}
 											bind:vital={() => bioOf(view), (on) => (chosenBio[view.id] = on)}
+											bind:incidentsShown={
+												() => incidentsShown[view.id] ?? false,
+												(shown) => (incidentsShown[view.id] = shown)
+											}
 											showDock={view.labels.dock}
 											propsOf={widgetProps}
 											card={labelCard}
@@ -3384,6 +3540,7 @@
 											onsee={seeIncidents}
 											{now}
 											instances={data.edit.sources ?? []}
+											providers={data.edit.providers ?? []}
 										/>
 									</div>
 								{:else if visited.includes(i)}
@@ -3490,12 +3647,20 @@
 		{now}
 		{appearance}
 		onsee={seeIncidents}
+		ongoto={goToDesk}
+		incidentDesks={alertDeskLoc.byIncident}
 		{hushed}
 		zoomed={table !== null}
 		low={headerLow && !data.kiosk}
 		dockTop={editing ? barHeight : 0}
-		tabless={editing || !!deskViews[current]?.labels}
-		pulseless={!!deskViews[current]?.labels && bioOf(deskViews[current])}
+		tabless={alertTabless}
+		pulseless={alertPulseless}
+		kiosk={!!data.kiosk}
+		bind:open={alertOpen}
+		bind:phase={alertPhase}
+		bind:lastSubject={alertLastSubject}
+		bind:leaving={alertLeaving}
+		trigger={alertTrigger}
 	/>
 
 	{#if coachStep}
@@ -3895,13 +4060,6 @@
 		display: flex;
 		flex-direction: column;
 	}
-	.track.sliding {
-		flex-direction: row;
-		width: 200%;
-	}
-	.track.sliding > .desk {
-		flex: 0 0 50%;
-	}
 	.desk {
 		flex: 1;
 		min-width: 0;
@@ -3909,6 +4067,13 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: minmax(0, 1fr);
+	}
+	/* `.track.sliding` devant : sinon la règle de POULS (`:has(> .labels-host)`) garderait `position: relative`,
+	   et le desk qui arrive perdrait la hauteur de celui qui part. */
+	.track.sliding > .desk.leaving {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
 	}
 	/* Le plateau prend tout le desk ; ses pistes se partagent la surface, une carte en couvre plusieurs. */
 	.plateau {
@@ -3976,6 +4141,12 @@
 	.desk {
 		position: relative;
 	}
+	.desk:not(.editing) {
+		contain: layout style;
+	}
+	.desk:not(.editing) .plateau-cell {
+		contain: layout style;
+	}
 	.desk.off {
 		display: none;
 	}
@@ -3988,10 +4159,11 @@
 			inset: 0;
 			content-visibility: hidden;
 		}
-		/* Ses animations ne se dessinent plus, mais Chromium les faisait encore avancer : environ 1 % d'un cœur. */
-		.desk.off :global(*),
-		.desk.off :global(*::before),
-		.desk.off :global(*::after) {
+		/* Posé au repos, après le glitch : évite de recalculer tout le desk quitté à l'arrivée.
+		   Ses animations ne se dessinent plus, mais Chromium les faisait encore avancer : environ 1 % d'un cœur. */
+		.desk.off.sleeping :global(*),
+		.desk.off.sleeping :global(*::before),
+		.desk.off.sleeping :global(*::after) {
 			animation-play-state: paused !important;
 		}
 	}

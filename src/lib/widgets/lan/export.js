@@ -126,6 +126,30 @@ export function buildLanExportSvg(scene, data, opts) {
 			})
 		);
 	}
+	// Étiquettes d'arcs (classe + nombre) : conservées en export anonyme, une classe n'est pas une donnée privée.
+	for (const lbl of scene.arcLabels ?? []) {
+		svg.appendChild(
+			el(
+				'text',
+				{
+					x: lbl.x,
+					y: lbl.y,
+					'text-anchor': lbl.anchor,
+					'dominant-baseline': 'central',
+					fill: lbl.color,
+					stroke: vars['--bg'],
+					'stroke-width': 3,
+					'stroke-linejoin': 'round',
+					'paint-order': 'stroke',
+					'font-family': vars['--font-mono'],
+					'font-size': lbl.size ?? 12,
+					'font-weight': 700,
+					'letter-spacing': '0.04em'
+				},
+				lbl.text
+			)
+		);
+	}
 
 	// Pistes PCB
 	for (const tr of scene.traces ?? []) {

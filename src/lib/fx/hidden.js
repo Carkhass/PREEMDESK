@@ -3,4 +3,5 @@
  * (`content-visibility`). Ses minuteries n'ont rien à faire avancer.
  * @param {Element | null | undefined} element
  */
-export const isHidden = (element) => !element?.clientWidth || element.closest('.desk.off') !== null;
+export const isHidden = (element) =>
+	!element?.clientWidth || element.closest('.desk.off, .asleep') !== null;

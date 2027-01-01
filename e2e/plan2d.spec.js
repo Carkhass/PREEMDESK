@@ -4,6 +4,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { LOGOS } from '../src/lib/widgets/services/logos.js';
 import { MARK, markedHomelab, markedLan } from '../tests/fixtures/homelab.js';
 
 /** Le Plan 2D et les exports, sur un homelab factice dont chaque champ libre porte un repère unique. */
@@ -80,8 +81,11 @@ test.afterAll(async () => {
 const { data: homelab, ips } = markedHomelab();
 const lan = markedLan();
 
-/** @param {import('@playwright/test').Page} page @param {{ desk?: string, mode?: '2d' | '3d', data?: any, until?: string }} [view] */
-async function open(page, { desk = 'main', mode = '2d', data = homelab, until = 'topology' } = {}) {
+/** @param {import('@playwright/test').Page} page @param {{ desk?: string, mode?: '2d' | '3d', data?: any, until?: string, theme?: string }} [view] */
+async function open(
+	page,
+	{ desk = 'main', mode = '2d', data = homelab, until = 'topology', theme = 'jaune' } = {}
+) {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.addInitScript((m) => localStorage.setItem('preemdesk.topology.mode', m), mode);
 	for (const [type, value] of [
@@ -91,7 +95,7 @@ async function open(page, { desk = 'main', mode = '2d', data = homelab, until = 
 		await page.route(`**/api/widgets/${type}*`, (route) =>
 			route.fulfill({ json: { status: 'ok', data: value } })
 		);
-	await page.goto(`${base}/?desk=${desk}`);
+	await page.goto(`${base}/?desk=${desk}&theme=${theme}`);
 	// Les données factices arrivent au relevé suivant : revenir sur la page en demande un tout de suite.
 	const last =
 		until === 'lan'
@@ -163,7 +167,7 @@ test('plan 2D : aucun texte coupé ni recouvert, sur la carte et en plein écran
 	expect(full.bad).toEqual([]);
 });
 
-test('plan 2D : un socle est teinté de la couleur de son cadre, une tuile non, une panne est rouge', async ({
+test('plan 2D : un socle porte sa couleur dans chaque thème, une tuile non, une panne est rouge, marquée et nommée', async ({
 	page
 }) => {
 	await page.setViewportSize({ width: 1920, height: 1080 });
@@ -173,14 +177,21 @@ test('plan 2D : un socle est teinté de la couleur de son cadre, une tuile non, 
 	const nas = broken.nodes.find((/** @type {any} */ n) => n.kind === 'nas');
 	for (const n of [guest, host, nas]) n.state = 'down';
 
-	for (const data of [homelab, broken]) {
-		await open(page, { data });
+	for (const [data, theme] of [
+		[homelab, 'jaune'],
+		[homelab, 'cyan'],
+		[homelab, 'rose'],
+		[homelab, 'signature'],
+		[broken, 'synthwave']
+	]) {
+		await open(page, { data, theme });
 		await page
 			.getByRole('button', { name: /plein écran/i })
 			.first()
 			.click();
+		const svg = page.locator('.fs-frame .bp-svg');
 		await expect(page.locator('.fs-frame .bp-title')).toBeVisible();
-		const boxes = await page.locator('.fs-frame .bp-svg').evaluate((svg) => {
+		const boxes = await svg.evaluate((svg) => {
 			const pen = /** @type {CanvasRenderingContext2D} */ (
 				document.createElement('canvas').getContext('2d', { willReadFrequently: true })
 			);
@@ -201,18 +212,51 @@ test('plan 2D : un socle est teinté de la couleur de son cadre, une tuile non, 
 				}));
 		});
 		const isRed = (/** @type {{ frame: number[] }} */ b) => b.frame.join() === '255,26,26,255';
-		expect(boxes.filter((b) => b.socket).length).toBeGreaterThan(3);
+		const sockets = boxes.filter((b) => b.socket);
+		expect(sockets.length).toBeGreaterThan(3);
+		// Hôtes, stockage, réseau local : au moins deux couleurs, aucune grise.
+		expect(new Set(sockets.map((b) => b.frame.join())).size).toBeGreaterThan(1);
+		for (const { frame } of sockets)
+			expect(Math.max(...frame.slice(0, 3)) - Math.min(...frame.slice(0, 3))).toBeGreaterThan(40);
 		expect(boxes.filter((b) => isRed(b) && b.socket)).toHaveLength(data === broken ? 2 : 0);
 		expect(boxes.filter((b) => isRed(b) && !b.socket)).toHaveLength(data === broken ? 1 : 0);
 		for (const box of boxes) {
-			const share = isRed(box) ? 0.14 : box.socket ? 0.1 : 0;
-			[7, 9, 14].forEach((dark, i) => {
-				const wanted = dark * (1 - share) + box.frame[i] * share;
-				expect(Math.abs(box.fill[i] - wanted), JSON.stringify(box)).toBeLessThan(3);
-			});
 			expect(box.fill[3], 'opaque').toBe(255);
+			if (isRed(box)) continue;
+			if (box.socket)
+				[10, 12, 17].forEach((dark, i) => {
+					const wanted = dark * 0.9 + box.frame[i] * 0.1;
+					expect(Math.abs(box.fill[i] - wanted), JSON.stringify(box)).toBeLessThan(3);
+				});
+			for (const [r, , b] of box.socket ? [] : [box.fill, box.frame])
+				expect(Math.abs(b - r)).toBeLessThan(20);
 		}
+		// Le conteneur tombé : rouge, et son nom écrit.
+		await expect(svg.locator('.bp-mark rect[stroke="var(--color-red)"]')).toHaveCount(1);
+		await expect(
+			svg.locator('text', { hasText: `1 en panne : ${homelab.containers[1].name}` })
+		).toHaveCount(1);
 	}
+});
+
+test('plan 2D : un logo dit son nom au survol et au clavier', async ({ page }) => {
+	await page.setViewportSize({ width: 2560, height: 1440 });
+	await open(page);
+	const [first, second] = homelab.containers;
+	const tip = page.locator('.bp-tag:has([data-tip])');
+	const marks = page.locator('.bp-mark');
+	await expect(marks).toHaveCount(homelab.containers.length);
+	await marks.first().hover();
+	await expect(tip).toHaveText(`${first.name} · en ligne`);
+	await page.mouse.move(0, 0);
+	await expect(tip).toHaveCount(0);
+	// Un seul arrêt de la touche Tab, puis les flèches.
+	await expect(page.locator('.bp-mark[tabindex="0"]')).toHaveCount(1);
+	await marks.first().focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(marks.nth(1)).toBeFocused();
+	await expect(tip).toHaveText(`${second.name} · en panne`);
+	await expect(marks.nth(1)).toHaveAccessibleName(`${second.name}, EN PANNE`);
 });
 
 test('plan 2D : molette sous le pointeur, glisser, taille d’origine, clavier', async ({ page }) => {
@@ -257,6 +301,56 @@ test('plan 2D : molette sous le pointeur, glisser, taille d’origine, clavier',
 	await expect(frame).toHaveCount(0);
 });
 
+test('plan 2D : un bouton relâché hors du plan ne laisse pas le plan suivre le survol', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	await open(page);
+	const box = /** @type {{x:number,y:number,width:number,height:number}} */ (
+		await page.locator('.bp-stage').boundingBox()
+	);
+	const y = box.y + box.height / 2;
+	await page.mouse.move(box.x + 3, y);
+	await page.mouse.down();
+	// Dehors d'un seul mouvement : la scène n'en voit rien.
+	await page.mouse.move(box.x - 8, y);
+	await page.mouse.up();
+	await page.mouse.move(box.x + 60, y);
+	await page.mouse.move(box.x + 200, y + 60, { steps: 4 });
+	await expect(page.locator('.bp-canvas')).toHaveCSS('transform', 'matrix(1, 0, 0, 1, 0, 0)');
+});
+
+test('plan 2D : au doigt, le premier appui après un glissé compte', async ({ browser }) => {
+	const context = await browser.newContext({
+		viewport: { width: 1280, height: 800 },
+		hasTouch: true
+	});
+	const page = await context.newPage();
+	await open(page);
+	const zoom = page.locator('.bp-controls').getByRole('button', { name: 'Zoom avant' });
+	const canvas = page.locator('.bp-canvas');
+	const scale = () => canvas.evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a);
+	const box = /** @type {{x:number,y:number,width:number,height:number}} */ (
+		await page.locator('.bp-stage').boundingBox()
+	);
+	const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+	const before = await canvas.evaluate((el) => getComputedStyle(el).transform);
+	// Au doigt, le premier appui ne fait qu'activer la carte (`touchCard`).
+	await page.touchscreen.tap(from.x, from.y);
+	const touch = await context.newCDPSession(page);
+	await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+	for (const d of [15, 30, 45])
+		await touch.send('Input.dispatchTouchEvent', {
+			type: 'touchMove',
+			touchPoints: [{ x: from.x - d, y: from.y }]
+		});
+	await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+	await expect.poll(() => canvas.evaluate((el) => getComputedStyle(el).transform)).not.toBe(before);
+	await zoom.tap();
+	await expect.poll(scale).toBeCloseTo(1.25);
+	await context.close();
+});
+
 for (const [what, mode, title] of /** @type {const} */ ([
 	['Plan 2D', '2d', 'topology'],
 	['3D ISO', '3d', 'topology'],
@@ -291,7 +385,15 @@ for (const [what, mode, title] of /** @type {const} */ ([
 		else
 			for (const node of homelab.nodes)
 				if (!['internet', 'clients'].includes(node.kind)) expect([...marks]).toContain(node.name);
-		if (what === 'Plan 2D') expect(plain).toContain(ips[1]);
+		/** Le tracé d'un logo de service, dans le fichier même. @param {string} id */
+		const outline = (id) => LOGOS[id][0].slice(2);
+		if (what === 'Plan 2D') {
+			expect(plain).toContain(ips[1]);
+			expect(plain).toContain(outline('sonarr'));
+			// La petite carte n'a pas la place des conteneurs ; l'export les montre tous.
+			for (const { name } of homelab.containers)
+				expect(plain).toContain(outline(name.split('-')[0]));
+		}
 
 		const masked = (await download(true, 'SVG')).toString('utf8');
 		// Les polices embarquées sont du base64 : le hasard peut y écrire n'importe quoi.
@@ -300,9 +402,98 @@ for (const [what, mode, title] of /** @type {const} */ ([
 		expect(drawing).not.toMatch(/172\.23\.|fd12:|\b73\d\d\b/);
 		expect(drawing).not.toMatch(/<!--(?!\s*-->)|data-id|aria-label/);
 		expect(masked).toContain('@font-face');
+		if (what === 'Plan 2D') {
+			for (const id of ['jellyfin', ...homelab.containers.map((c) => c.name.split('-')[0])])
+				expect(drawing, id).not.toContain(outline(id));
+			expect(drawing).toContain(outline('service'));
+			expect(drawing).not.toMatch(/<title|<desc|data-|class=|style="[^"]*url\(http/);
+		}
 
 		const png = await download(true, 'PNG');
 		expect(png.subarray(1, 4).toString()).toBe('PNG');
 		expect(png.readUInt32BE(16)).toBeGreaterThanOrEqual(2000);
 		expect(png.toString('latin1')).not.toMatch(MARK);
 	});
+
+test('topologie (finition 3) : compteur d’anomalies identique en 3D ISO et Plan 2D, conteneur tombé nommé en 3D au survol et au clavier', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1920, height: 1080 });
+	// Dans homelab, aucun nœud n'est down, seul containers[1] est en panne (sur le premier invité).
+	const fallenName = homelab.containers[1].name;
+	const dockerHost = homelab.nodes.find((/** @type {any} */ n) => n.kind === 'guest');
+	await open(page, { mode: '3d', data: homelab });
+
+	/** Vérifie la cible >= 44 px et l'absence de recouvrement avec les boutons voisins. @param {import('@playwright/test').Locator} btn @param {string} scope */
+	const checkTarget = async (btn, scope) => {
+		const box = /** @type {{ x: number, y: number, width: number, height: number }} */ (
+			await btn.boundingBox()
+		);
+		expect(box.width).toBeGreaterThanOrEqual(44);
+		expect(box.height).toBeGreaterThanOrEqual(44);
+		const overlap = await page.evaluate(
+			({ r, sel }) => {
+				const buttons = [...document.querySelectorAll(`${sel} button`)].filter(
+					(el) => !el.classList.contains('alarm-btn')
+				);
+				return buttons
+					.map((el) => ({
+						name: el.textContent?.trim() || el.getAttribute('aria-label'),
+						b: el.getBoundingClientRect()
+					}))
+					.filter(
+						({ b }) =>
+							b.width > 0 &&
+							b.height > 0 &&
+							Math.min(r.x + r.width, b.right) - Math.max(r.x, b.left) > 1 &&
+							Math.min(r.y + r.height, b.bottom) - Math.max(r.y, b.top) > 1
+					)
+					.map((o) => o.name);
+			},
+			{ r: box, sel: scope }
+		);
+		expect(overlap).toEqual([]);
+	};
+
+	// En carte 3D ISO : le compteur affiche 1 ANOMALIE, sans attribut title redondant, cible >= 44 px,
+	// infobulle visible au survol et au clavier, et clic menant à l'hôte Docker.
+	const cardCounter = page.locator('main .alarm-btn').first();
+	await expect(cardCounter).toBeVisible();
+	await expect(cardCounter).toHaveText(/1 ANOMALIE/i);
+	await expect(cardCounter).not.toHaveAttribute('title');
+	await expect(cardCounter).toHaveAttribute('aria-label', new RegExp(fallenName));
+	await checkTarget(cardCounter, 'main');
+	const cardTip = page.locator('main .alarm-tip').first();
+	await cardCounter.hover();
+	await expect(cardTip).toBeVisible();
+	await expect(cardTip).toContainText(fallenName);
+	await page.mouse.move(0, 0);
+	await cardCounter.focus();
+	await expect(cardTip).toBeVisible();
+	await expect(cardTip).toContainText(fallenName);
+	await cardCounter.click();
+	await expect(page.locator('main aside.data .who').first()).toHaveText(
+		dockerHost.name.toUpperCase()
+	);
+
+	// En plein écran 3D ISO : même chiffre, cible >= 44 px sans recouvrement et même infobulle.
+	await page
+		.getByRole('button', { name: /plein écran/i })
+		.first()
+		.click();
+	const fsCounter = page.locator('.fs-head .alarm-btn');
+	await expect(fsCounter).toBeVisible();
+	await expect(fsCounter).toHaveText(/1 ANOMALIE/i);
+	await expect(fsCounter).not.toHaveAttribute('title');
+	await checkTarget(fsCounter, '.fs-head');
+	await fsCounter.focus();
+	await expect(page.locator('.fs-head .alarm-tip')).toContainText(fallenName);
+
+	// Bascule en PLAN 2D : même chiffre en plein écran et dans la carte.
+	await page.locator('.fs-head').getByRole('button', { name: 'PLAN 2D' }).click();
+	await expect(fsCounter).toBeVisible();
+	await expect(fsCounter).toHaveText(/1 ANOMALIE/i);
+	await page.keyboard.press('Escape');
+	await expect(cardCounter).toBeVisible();
+	await expect(cardCounter).toHaveText(/1 ANOMALIE/i);
+});

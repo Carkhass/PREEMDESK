@@ -10,6 +10,7 @@
 	 * @type {{
 	 *   desks: { id: string, name: string, labels?: any }[],
 	 *   current: number,
+	 *   alertDesks?: Set<number>,
 	 *   onselect: (index: number) => void,
 	 *   onpress?: (index: number) => void,
 	 *   onadd?: () => void,
@@ -17,7 +18,16 @@
 	 *   onmobile?: (index: number) => void
 	 * }}
 	 */
-	let { desks, current, onselect, onpress, onadd, onmanage, onmobile } = $props();
+	let {
+		desks,
+		current,
+		alertDesks = new Set(),
+		onselect,
+		onpress,
+		onadd,
+		onmanage,
+		onmobile
+	} = $props();
 
 	const menuId = $props.id();
 	let busy = $state(false);
@@ -89,17 +99,24 @@
 <nav class="desks cw-chain" aria-label="Desks">
 	{#each order as i (desks[i].id)}
 		{@const desk = desks[i]}
+		{@const hasAlert = alertDesks.has(i)}
 		<button
 			type="button"
 			class="desk-btn cw-chain-item"
 			class:zero={!!desk.labels}
 			data-coach={i === 0 && !desk.labels ? 'first-desk' : undefined}
+			data-has-alert={hasAlert ? 'true' : undefined}
 			aria-current={i === current ? 'page' : undefined}
 			aria-keyshortcuts={numbers[i] !== null ? String(numbers[i]) : undefined}
 			onpointerdown={() => onpress?.(i)}
 			onclick={() => onselect(i)}
 		>
-			{#if numbers[i] !== null}<span class="num">{numbers[i]}</span>{/if}{desk.name}
+			{#if numbers[i] !== null}<span class="num">{numbers[i]}</span
+				>{/if}{desk.name}{#if hasAlert}<span class="desk-alert-pip" aria-hidden="true"></span><span
+					class="sr-only"
+				>
+					— {t('alerte critique')}</span
+				>{/if}
 		</button>
 	{/each}
 	{#if onmanage}
@@ -237,9 +254,24 @@
 	}
 	/* Sur le fond de la page, plus sombre qu'une carte : il leur faut plus de présence. */
 	.desk-btn {
+		position: relative;
 		min-height: 2.2rem;
 		background: rgb(255 255 255 / 0.13);
 		font-size: 0.72rem;
+	}
+	/* Losange rouge sur l'onglet d'un desk qui porte une panne critique (hors flux : largeur inchangée). */
+	.desk-alert-pip {
+		position: absolute;
+		top: 0.22rem;
+		right: 0.32rem;
+		width: 0.44rem;
+		height: 0.44rem;
+		background: var(--color-red);
+		transform: rotate(45deg);
+		box-shadow:
+			0 0 0 1.5px #000,
+			0 0 6px rgb(255 26 26 / 0.75);
+		pointer-events: none;
 	}
 	.desk-btn:hover {
 		background: rgb(255 255 255 / 0.2);

@@ -24,6 +24,7 @@ import { INTERFACE_ID, MAX_INTERFACES } from '#lib/widgets/speed/interfaces.js';
 import { ENTITY_ID, MAX_ENTITIES } from '#lib/providers/homeassistant.js';
 import { API_FORMATS, API_OPS, API_PATH, API_VIEWS } from '#lib/providers/api.js';
 import { STORAGE_VIEWS } from '#lib/widgets/storage/views.js';
+import { GIT_VIEWS } from '#lib/widgets/git/views.js';
 import { CAMERA_EVERY } from '#lib/providers/frigate.js';
 import {
 	PANEL_GAUGE_STYLES,
@@ -307,40 +308,50 @@ const HeaderPlaces = v.object({
 	clock: v.optional(v.nullable(HeaderPlace))
 });
 
-const Widget = v.object({
-	type: v.picklist(WIDGET_TYPES),
-	// Disposition en colonnes : la colonne de la carte, à partir de 1.
-	col: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
-	// Disposition en plateau : le rectangle de cases de la carte.
-	x: v.optional(Cell),
-	y: v.optional(Cell),
-	w: v.optional(Cells),
-	h: v.optional(Cells),
-	// Verrouillée en mode édition : ni déplacée, ni redimensionnée, ni poussée par ses voisines.
-	locked: v.optional(v.boolean()),
-	row: v.optional(v.literal('bottom')),
-	// Largeur en colonnes : au-delà de 1, la carte passe en bas du tableau.
-	span: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
-	// Part de hauteur d'une carte extensible.
-	grow: v.optional(v.pipe(v.number(), v.minValue(1))),
-	// Hauteur en cases de la grille d'édition ; sans elle, la carte suit son contenu.
-	height: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
-	// À côté de la carte précédente, sur la même rangée.
-	beside: v.optional(v.boolean()),
-	// Identité d'une carte qui peut se répéter, comme une carte à onglets.
-	id: v.optional(DeskId),
-	// Carte à onglets : les widgets qu'elle contient, dans l'ordre.
-	tabs: v.optional(TabList),
-	refresh: v.optional(v.pipe(v.number(), v.minValue(1))),
-	// Les sources que lit la carte, par leur nom sous `providers` ; sans elle, celles par défaut.
-	sources: v.optional(
-		v.pipe(
-			v.array(v.pipe(v.string(), v.regex(SOURCE_NAME, () => t('nom de source invalide')))),
-			v.minLength(1)
-		)
-	),
-	options: v.optional(v.record(v.string(), v.unknown()))
-});
+const Widget = v.pipe(
+	v.object({
+		type: v.picklist(WIDGET_TYPES),
+		// Disposition en colonnes : la colonne de la carte, à partir de 1.
+		col: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+		// Disposition en plateau : le rectangle de cases de la carte.
+		x: v.optional(Cell),
+		y: v.optional(Cell),
+		w: v.optional(Cells),
+		h: v.optional(Cells),
+		// Verrouillée en mode édition : ni déplacée, ni redimensionnée, ni poussée par ses voisines.
+		locked: v.optional(v.boolean()),
+		row: v.optional(v.literal('bottom')),
+		// Largeur en colonnes : au-delà de 1, la carte passe en bas du tableau.
+		span: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+		// Part de hauteur d'une carte extensible.
+		grow: v.optional(v.pipe(v.number(), v.minValue(1))),
+		// Hauteur en cases de la grille d'édition ; sans elle, la carte suit son contenu.
+		height: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1))),
+		// À côté de la carte précédente, sur la même rangée.
+		beside: v.optional(v.boolean()),
+		// Identité d'une carte qui peut se répéter, comme une carte à onglets.
+		id: v.optional(DeskId),
+		// Carte à onglets : les widgets qu'elle contient, dans l'ordre.
+		tabs: v.optional(TabList),
+		refresh: v.optional(v.pipe(v.number(), v.minValue(1))),
+		// Les sources que lit la carte, par leur nom sous `providers` ; sans elle, celles par défaut.
+		sources: v.optional(
+			v.pipe(
+				v.array(v.pipe(v.string(), v.regex(SOURCE_NAME, () => t('nom de source invalide')))),
+				v.minLength(1)
+			)
+		),
+		options: v.optional(v.record(v.string(), v.unknown()))
+	}),
+	v.check(
+		(w) =>
+			w.type !== 'git' ||
+			w.options?.view === undefined ||
+			(typeof w.options.view === 'string' &&
+				/** @type {readonly string[]} */ (GIT_VIEWS).includes(w.options.view)),
+		() => t('vue Git invalide : attendu auto, tiles, table ou detail')
+	)
+);
 
 const StatusRef = v.pipe(
 	v.string(),
@@ -1247,6 +1258,16 @@ export const EditsSchema = v.object({
 			layout: v.picklist(['desktop', 'wide']),
 			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
 			view: v.picklist(STORAGE_VIEWS),
+			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
+		})
+	),
+	// La vue d'une carte Git (auto, tiles, table, detail), choisie dans sa roue crantée.
+	cardGit: v.optional(
+		v.object({
+			desk: DeskId,
+			layout: v.picklist(['desktop', 'wide']),
+			index: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(40)),
+			view: v.picklist(GIT_VIEWS),
 			screen: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)))
 		})
 	),

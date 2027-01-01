@@ -197,6 +197,8 @@ export function planSourceEdit(text, id, typed, fileEnv, processEnv, kind = id) 
 				errors.push({ field: field.key, message: t(TAUGHT_MESSAGE) });
 			} else if (items.length) {
 				doc.setIn([...path, field.key], doc.createNode(items, { flow: true }));
+			} else if (field.required) {
+				errors.push({ field: field.key, message: t('à renseigner') });
 			} else {
 				doc.deleteIn([...path, field.key]);
 			}
@@ -253,6 +255,16 @@ export function resolveForTest(text, id, typed, env, kind = id, imposed = {}) {
 					(stored[field.key] === undefined ? imposed[envNameFor(field, id, kind)] : undefined);
 			} else values[field.key] = value;
 			if (isBlank(values[field.key]) && field.required) {
+				errors.push({ field: field.key, message: t('à renseigner') });
+			}
+			continue;
+		}
+		if (field.kind === 'list') {
+			const items = Array.isArray(value)
+				? value.map((item) => String(item).trim()).filter(Boolean)
+				: [];
+			values[field.key] = items;
+			if (field.required && !items.length) {
 				errors.push({ field: field.key, message: t('à renseigner') });
 			}
 			continue;

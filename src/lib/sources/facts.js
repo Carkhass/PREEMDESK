@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { language } from '#lib/i18n/t.js';
+import { Severity } from './common.js';
 
 /** @type {import('./common.js').Source} */
 export default {
@@ -19,7 +20,7 @@ export default {
 			]
 		}
 	],
-	schema: v.object({ lang: v.optional(v.picklist(['fr', 'en'])) }),
+	schema: v.object({ lang: v.optional(v.picklist(['fr', 'en'])), severity: Severity }),
 	docs: {
 		'': 'Les anecdotes du jour et « ce jour-là », lues sur Wikipédia par le serveur, sans clé (carte Culture).',
 		lang: 'fr ou en : la Wikipédia lue. Absent : la langue de l’interface.'
@@ -29,6 +30,7 @@ export default {
 		headers: { 'User-Agent': 'Preemdesk' }
 	}),
 	cards: ['facts'],
+	severity: 'info',
 	page: false,
 	site: (values) => `https://${values.lang || language()}.wikipedia.org`
 };

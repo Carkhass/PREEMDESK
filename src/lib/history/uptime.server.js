@@ -182,8 +182,9 @@ export async function uptimeBetween(start, end) {
  * La dispo de chaque tuile et invité sur une durée, et le journal des alertes de cette durée.
  * @param {number} hours
  * @param {boolean} [boxes] Nommer les captures : du réseau local seulement.
+ * @param {'lan' | 'outside'} [zone] Hors LAN, les alertes de dépôts privés disparaissent du journal et du total.
  */
-export async function readUptime(hours, boxes = false) {
+export async function readUptime(hours, boxes = false, zone = 'lan') {
 	const state = store();
 	const now = Math.floor(Date.now() / 1000);
 	// Avant le premier relevé de la veille (page ouverte au démarrage), la liste du moment.
@@ -218,13 +219,13 @@ export async function readUptime(hours, boxes = false) {
 		items,
 		// Ceux qui ont leur capture la nomment : la ligne ouvre sa boîte noire.
 		events: log.events
-			.filter((event) => event.t > after)
+			.filter((event) => event.t > after && (zone === 'lan' || event.private !== true))
 			.map((event) => {
 				const box = boxes && event.kind === 'open' ? boxAt(event.id, event.t) : undefined;
 				return box ? { ...event, box } : event;
 			})
 			.reverse(),
-		open: Object.keys(log.open).length,
+		open: Object.values(log.open).filter((item) => zone === 'lan' || item?.private !== true).length,
 		maintenance
 	};
 }

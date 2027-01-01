@@ -18,7 +18,7 @@ export default {
 	docs: {
 		'': `Flux Plex en cours et derniers vus, lus sur le serveur Plex (port 32400), pour qui n'a pas Tautulli ; avec Tautulli, c'est lui qui sert la carte. ${TOKEN_HELP}`
 	},
-	severity: 'warning',
+	severity: 'critical',
 	probe: (values) => ({ url: `${values.url}/status/sessions`, headers: plexHeaders(values.key) }),
 	cards: ['plex-now']
 };

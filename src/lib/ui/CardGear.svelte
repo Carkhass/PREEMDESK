@@ -39,6 +39,11 @@
 	const menuId = $props.id();
 	let busy = $state(false);
 	let failure = $state('');
+	/** File d'attente « dernier choix gagnant » : une case cochée pendant un enregistrement n'est jamais perdue. */
+	let pendingHidden = $state(/** @type {Set<string> | null} */ (null));
+	/** @type {string[] | null} */
+	let queuedHide = null;
+	const shownHidden = $derived(pendingHidden ?? hidden);
 	/** @type {HTMLElement | undefined} */
 	let gear = $state();
 	/** @type {HTMLElement | undefined} */
@@ -57,105 +62,154 @@
 		busy = false;
 	}
 
-	/** @param {string} key @param {boolean} shown */
-	async function toggle(key, shown) {
-		if (!onhide || busy) return;
+	/** @param {string} key @param {boolean} shown @param {HTMLInputElement} [input] */
+	async function toggle(key, shown, input) {
+		if (!onhide) return;
+		const base = pendingHidden ?? hidden;
+		const next = fields.map(([k]) => k).filter((k) => (k === key ? !shown : base.has(k)));
+		pendingHidden = new Set(next);
+		if (busy) {
+			queuedHide = next;
+			return;
+		}
 		busy = true;
-		const next = fields.map(([k]) => k).filter((k) => (k === key ? !shown : hidden.has(k)));
-		failure = (await onhide(next)) ?? '';
+		let toSend = next;
+		while (toSend) {
+			queuedHide = null;
+			failure = (await onhide(toSend)) ?? '';
+			if (queuedHide) {
+				toSend = queuedHide;
+			} else {
+				break;
+			}
+		}
 		busy = false;
+		pendingHidden = null;
+		// Garde le focus sur la case cochée pour qu'Échap ou Espace reste réactif au clavier.
+		if (input && menu?.matches(':popover-open') && document.activeElement !== input) {
+			input.focus();
+		}
+	}
+
+	/** @param {ToggleEvent} event */
+	function onMenuToggle(event) {
+		place();
+		if (event.newState === 'closed') {
+			queueMicrotask(() => {
+				if (
+					!document.activeElement ||
+					document.activeElement === document.body ||
+					menu?.contains(document.activeElement)
+				) {
+					gear?.focus();
+				}
+			});
+		}
+	}
+
+	/** @param {KeyboardEvent} event */
+	function onMenuKeydown(event) {
+		if (event.key !== 'Escape') return;
+		event.preventDefault();
+		menu?.hidePopover();
+		gear?.focus();
 	}
 </script>
 
-<button
-	bind:this={gear}
-	type="button"
-	class="gear cw-card-action"
-	popovertarget="{menuId}-gear"
-	title={t('Options de la carte')}
-	aria-label={t('Options de la carte')}
->
-	<svg viewBox="0 0 24 24" aria-hidden="true">
-		<circle cx="12" cy="12" r="3" />
-		<path
-			d="M12 2.5l1.6 2.6 3-.8.8 3 2.6 1.6-1.4 2.7 1.4 2.7-2.6 1.6-.8 3-3-.8L12 21.5l-1.6-2.6-3 .8-.8-3-2.6-1.6 1.4-2.7-1.4-2.7 2.6-1.6.8-3 3 .8z"
-		/>
-	</svg>
-</button>
-<div
-	bind:this={menu}
-	id="{menuId}-gear"
-	popover
-	role="dialog"
-	class="cw-panel cw-menu cw-settings gear-panel"
-	aria-label={t('Options de la carte')}
-	onbeforetoggle={place}
-	ontoggle={place}
->
-	<div class="panel-head flex items-center justify-between gap-3">
-		<h2 class="cw-tag">{t('OPTIONS')}</h2>
-		<button
-			type="button"
-			class="close cw-card-action"
-			popovertarget="{menuId}-gear"
-			popovertargetaction="hide">{t('FERMER')} <span aria-hidden="true">✕</span></button
-		>
-	</div>
-	<div class="gear-body">
-		<div class="group" role="group" aria-label={title}>
-			<h3 class="group-title font-mono">{title}</h3>
-			<div class="group-body">
-				{@render children?.()}
-				{#if rhythm}
-					<label class="field wide row pace">
-						<span>{t('Rythme')}</span>
-						<select
-							class="font-mono"
-							value={rhythm.own ?? ''}
-							disabled={!rhythm.set || busy}
-							onchange={(e) => pace(e.currentTarget.value)}
-						>
-							<option value=""
-								>{t('par défaut · {every}', { every: rhythmLabel(rhythm.fallback) })}</option
-							>
-							{#each rhythm.steps as step (step)}
-								<option value={step}>{rhythmLabel(step)}</option>
-							{/each}
-						</select>
-					</label>
-				{/if}
-				{#if fields.length}
-					<fieldset class="field wide shown" disabled={busy}>
-						<legend>{t('Afficher')}</legend>
-						{#each fields as [key, label] (key)}
-							<label class="toggle wide">
-								<input
-									type="checkbox"
-									checked={!hidden.has(key)}
-									onchange={(e) => toggle(key, e.currentTarget.checked)}
-								/>
-								<span>{label}</span>
-							</label>
-						{/each}
-					</fieldset>
-				{/if}
-				{#if talk}
-					<button
-						type="button"
-						class="cw-card-action talk"
-						popovertarget="{menuId}-gear"
-						popovertargetaction="hide"
-						title={t('Ouvre l’assistant sur les données de cette carte')}
-						onclick={talk}>{t('ENVOYER À L’IA')}</button
-					>
-				{/if}
-			</div>
+<!-- Rien à régler ici : pas de roue. -->
+{#if children || fields.length || rhythm || talk}
+	<button
+		bind:this={gear}
+		type="button"
+		class="gear cw-card-action"
+		popovertarget="{menuId}-gear"
+		title={t('Options de la carte')}
+		aria-label={t('Options de la carte')}
+	>
+		<svg viewBox="0 0 24 24" aria-hidden="true">
+			<circle cx="12" cy="12" r="3" />
+			<path
+				d="M12 2.5l1.6 2.6 3-.8.8 3 2.6 1.6-1.4 2.7 1.4 2.7-2.6 1.6-.8 3-3-.8L12 21.5l-1.6-2.6-3 .8-.8-3-2.6-1.6 1.4-2.7-1.4-2.7 2.6-1.6.8-3 3 .8z"
+			/>
+		</svg>
+	</button>
+	<div
+		bind:this={menu}
+		id="{menuId}-gear"
+		popover
+		role="dialog"
+		tabindex="-1"
+		class="cw-panel cw-menu cw-settings gear-panel"
+		aria-label={t('Options de la carte')}
+		onbeforetoggle={place}
+		ontoggle={onMenuToggle}
+		onkeydown={onMenuKeydown}
+	>
+		<div class="panel-head flex items-center justify-between gap-3">
+			<h2 class="cw-tag">{t('OPTIONS')}</h2>
+			<button
+				type="button"
+				class="close cw-card-action"
+				popovertarget="{menuId}-gear"
+				popovertargetaction="hide">{t('FERMER')} <span aria-hidden="true">✕</span></button
+			>
 		</div>
-		<p class="foot m-0 font-mono text-micro leading-snug text-label" role="status">
-			{problem || failure || t('Enregistré immédiatement dans le YAML pour cette carte.')}
-		</p>
+		<div class="gear-body">
+			<div class="group" role="group" aria-label={title}>
+				<h3 class="group-title font-mono">{title}</h3>
+				<div class="group-body">
+					{@render children?.()}
+					{#if rhythm}
+						<label class="field wide row pace">
+							<span>{t('Rythme')}</span>
+							<select
+								class="font-mono"
+								value={rhythm.own ?? ''}
+								disabled={!rhythm.set || busy}
+								onchange={(e) => pace(e.currentTarget.value)}
+							>
+								<option value=""
+									>{t('par défaut · {every}', { every: rhythmLabel(rhythm.fallback) })}</option
+								>
+								{#each rhythm.steps as step (step)}
+									<option value={step}>{rhythmLabel(step)}</option>
+								{/each}
+							</select>
+						</label>
+					{/if}
+					{#if fields.length}
+						<fieldset class="field wide shown" aria-busy={busy}>
+							<legend>{t('Afficher')}</legend>
+							{#each fields as [key, label] (key)}
+								<label class="toggle wide">
+									<input
+										type="checkbox"
+										checked={!shownHidden.has(key)}
+										onchange={(e) => toggle(key, e.currentTarget.checked, e.currentTarget)}
+									/>
+									<span>{label}</span>
+								</label>
+							{/each}
+						</fieldset>
+					{/if}
+					{#if talk}
+						<button
+							type="button"
+							class="cw-card-action talk"
+							popovertarget="{menuId}-gear"
+							popovertargetaction="hide"
+							title={t('Ouvre l’assistant sur les données de cette carte')}
+							onclick={talk}>{t('ENVOYER À L’IA')}</button
+						>
+					{/if}
+				</div>
+			</div>
+			<p class="foot m-0 font-mono text-micro leading-snug text-label" role="status">
+				{problem || failure || t('Enregistré immédiatement dans le YAML pour cette carte.')}
+			</p>
+		</div>
 	</div>
-</div>
+{/if}
 
 <style>
 	/*

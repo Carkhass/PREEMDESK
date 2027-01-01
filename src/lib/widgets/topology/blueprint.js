@@ -1,5 +1,6 @@
-import { t } from '#lib/i18n/t.js';
+import { locale, t } from '#lib/i18n/t.js';
 import { hostOfGuest } from '#lib/providers/graph.js';
+import { KIND_LOGOS, logoOf } from '../services/logos.js';
 
 /**
  * Le Plan 2D : des blocs à la taille de leur contenu, le réseau en haut, un bloc par hôte avec ses invités dedans,
@@ -9,7 +10,8 @@ import { hostOfGuest } from '#lib/providers/graph.js';
  * donne donc le plus grand texte. La place de chaque bloc ne dépend que des machines, de leurs noms et de leurs
  * adresses ; états et mesures s'écrivent dans des lignes toujours réservées, pour que rien ne bouge avec eux.
  *
- * `detail` : 3, tout ; 2, sans services ni détails ; 1, les noms seuls ; 0, un bloc par hôte et son nombre d'invités.
+ * `detail` : 3, tout ; 2, les mesures des hôtes, les noms des invités et les logos des conteneurs ; 1, les noms seuls ;
+ * 0, un bloc par hôte et son nombre d'invités.
  */
 
 export const NAME = 21;
@@ -17,6 +19,16 @@ export const SEC = 15.6;
 /** Chasse de JetBrains Mono : le texte se mesure sans le dessiner. */
 export const CW = 0.6;
 export const PX = 13;
+/** Un logo devant un nom, l'écart compris, et la place de l'état au bout de la ligne. */
+export const LOGO = 32;
+export const NX = LOGO + 8;
+const MARK = 20;
+/** La case d'un logo de conteneur. */
+const CASE = 38;
+/** Et le logo dedans. */
+export const SMALL_LOGO = 30;
+/** De combien un logo grandit au plus dans une tuile qui n'a que son nom. */
+const LOGO_GROW = 16;
 const PY = 9;
 const M = 18;
 const GAP = 10;
@@ -55,7 +67,7 @@ const airOf = (a, k = 1, names = 4) => ({
 	core: (34 + 20 * a) * k,
 	row: (46 + 6 * a) * k,
 	g1: (46 + 28 * a) * k,
-	alley: (50 + 44 * a) * k,
+	alley: (58 + 44 * a) * k,
 	side: (54 + 26 * a) * k,
 	top: 4 + 12 * a,
 	inset: 18 + 8 * a,
@@ -67,7 +79,7 @@ const airOf = (a, k = 1, names = 4) => ({
 /** Les plus petits noms acceptés en plein écran pour garder de l'air entre les liens, en pixels, sur un écran 1440p. */
 const AIRY_NAME_PX = 20.2;
 /** Et sur n'importe quel écran. */
-const SMALL_NAME_PX = 16;
+const SMALL_NAME_PX = 17;
 export const PILL_H = 24;
 const PILL_SIZE = 14.8;
 /** Sous cette taille à l'écran, un nom ne se lit plus : la carte passe au détail inférieur. */
@@ -99,10 +111,14 @@ const KIND_COLOR = {
 	vpn: SECC,
 	broker: D3,
 	nas: D3,
-	device: D3
+	device: SECC
 };
 export const EDGE_ORDER = ['clients', 'router', 'internet', 'tunnel'];
 export const CORE_KINDS = ['proxy', 'dns', 'broker', 'vpn'];
+
+/** Un tunnel passe par Internet, un partage se monte : ni l'un ni l'autre n'est un câble. */
+const TUNNEL_DASH = '9 6';
+const SHARE_DASH = '3 5';
 
 const LAN_CATEGORIES = /** @type {Record<string, () => string>} */ ({
 	server: () => t('Serveurs & Bridges'),
@@ -117,8 +133,11 @@ const LAN_CATEGORIES = /** @type {Record<string, () => string>} */ ({
 
 /**
  * @typedef {{ text: string, x: number, size: number, fill: string, weight?: number, anchor?: string, role?: string }} Item
- * @typedef {{ items: Item[], h: number, dot?: string, small?: boolean, tag?: { x: number, w: number }, bars?: { x: number, w: number, pct: number }[], base?: number }} Row
- * @typedef {{ id: string, w: number, rows: Row[], py: number, min: number, color: string, down: boolean, label?: string, pick?: boolean, sub?: boolean, cell?: boolean, flat?: boolean, tab?: { w: number, h: number }, gate?: number[] }} Tile
+ * @typedef {{ id: string, x: number, name: string, state: string, node?: string }} Mark Le logo d'un conteneur ; `node` : la machine du graphe qu'il est aussi.
+ * @typedef {{ items: Item[], h: number, logo?: string, mark?: string, dot?: string, small?: boolean, tag?: { x: number, w: number }, bars?: { x: number, y: number, w: number, h: number, pct: number }[], logos?: Mark[], base?: number, top?: number, size?: number }} Row
+ * `logo` : devant le nom, `size` : sa taille s'il a grandi ; `mark` : l'état, au bout de la ligne ; `dot` : l'état, devant.
+ * @typedef {{ id: string, w: number, rows: Row[], py: number, min: number, color: string, down: boolean, off?: boolean, label?: string, pick?: boolean, sub?: boolean, cell?: boolean, flat?: boolean, top?: boolean, edge?: boolean, gate?: number[] }} Tile
+ * `edge` : un trait de sa couleur au bord gauche ; `top` : ses lignes partent du haut ; `flat` : sans fond ni cadre.
  * @typedef {{ x: number, y: number, w: number, h: number }} Box
  */
 
@@ -180,10 +199,11 @@ const share = (free, parts) => {
 // ---------- Ce que le plan sait du homelab ----------
 
 /**
- * @param {{ nodes?: any[], links?: any[], lanDevices?: any, volumes?: any[], services?: any[] }} data
+ * @param {{ nodes?: any[], links?: any[], lanDevices?: any, volumes?: any[], services?: any[], containers?: any[], lineMbps?: number | null }} data
  * @param {boolean} [showLan]
+ * @param {boolean} [lite] La carte : un équipement qui est aussi un conteneur n'y a que son logo, chez son invité.
  */
-export function planModel(data, showLan = true) {
+export function planModel(data, showLan = true, lite = false) {
 	/** @type {Map<string, any[]>} */
 	const servicesByIp = new Map();
 	for (const service of data?.services ?? []) {
@@ -199,7 +219,8 @@ export function planModel(data, showLan = true) {
 		type: String(n.type ?? ''),
 		label: String(n.label ?? ''),
 		color: KIND_COLOR[n.kind] ?? ACC,
-		services: servicesByIp.get(n.ip) ?? []
+		services: servicesByIp.get(n.ip) ?? [],
+		containers: /** @type {any[]} */ ([])
 	}));
 	const byId = new Map(nodes.map((n) => [n.id, n]));
 	const links = (data?.links ?? []).filter((l) => byId.has(l.from) && byId.has(l.to));
@@ -222,23 +243,68 @@ export function planModel(data, showLan = true) {
 	/** @type {any[]} */
 	const loose = [];
 	const drawn = [...EDGE_ORDER, ...CORE_KINDS, 'host', 'nas', 'device'];
+	/** Ce qui n'a pas de bloc à soi : la machine, et le bloc où elle se voit. @type {Map<string, string>} */
+	const homes = new Map();
+	const containers = placeContainers(data?.containers ?? [], nodes);
+	for (const c of containers.list) {
+		const twin = nodes.find(
+			(n) =>
+				(n.kind === 'container' || (CORE_KINDS.includes(n.kind) && !n.guest)) &&
+				n.name.toLowerCase() === c.name.toLowerCase()
+		);
+		if (!twin) continue;
+		c.node = twin.id;
+		if (twin.kind === 'container' || lite) homes.set(twin.id, containers.at);
+	}
+	/** @type {Set<string>} */
+	const housed = new Set(homes.keys());
 	for (const n of nodes) {
-		if (drawn.includes(n.kind)) continue;
+		const core = CORE_KINDS.includes(n.kind);
+		if (housed.has(n.id) || (drawn.includes(n.kind) && !(core && n.guest))) continue;
 		const own = n.guest ? (hostOfGuest(n) ?? first?.id) : null;
 		const bay = bays.find((b) => b.host.id === own);
 		if (!bay) {
-			loose.push(n);
+			if (!core) loose.push(n);
 			continue;
 		}
+		// Un proxy ou un DNS qui tourne dans un invité se range chez son hôte, comme les autres.
+		if (core) housed.add(n.id);
 		bay.guests.push(n);
 		relate(bay.host.id, n.id);
 	}
+	// Docker posé sur l'hôte même : ses conteneurs ont leur tuile, sans machine derrière.
+	const bare = bays.find((b) => b.host.id === containers.at);
+	if (bare)
+		bare.guests.push({
+			...{
+				id: `${containers.at}#docker`,
+				loose: true,
+				name: 'Docker',
+				state: 'none',
+				services: []
+			},
+			...{ ip: '', type: '', label: '', color: ACC, containers: containers.list }
+		});
 	if (loose.length)
 		bays.push({
 			host: { id: 'loose', loose: true, name: t('SANS HÔTE'), ip: '', state: 'none', color: ACC },
 			guests: loose
 		});
 
+	const dockerHost = byId.get(containers.at);
+	const dockerQuiet = dockerHost?.state === 'off' || dockerHost?.unwatched === true;
+	const down = [
+		...nodes.filter((n) => n.state === 'down' && !n.unwatched),
+		...(dockerQuiet
+			? []
+			: containers.list.filter((c) => {
+					if (c.state !== 'down') return false;
+					const twin = c.node ? byId.get(c.node) : null;
+					// Déjà compté si son nœud est en panne, ou tu si son nœud est éteint exprès / non surveillé ;
+					// si le nœud reste en ligne, le conteneur tombé compte bien une fois.
+					return !twin || (twin.state !== 'down' && twin.state !== 'off' && !twin.unwatched);
+				}))
+	];
 	const nas = ofKind('nas');
 	const volumes = (data?.volumes ?? []).slice(0, 8).map((v) => {
 		const pct = v.pct ?? v.percent;
@@ -273,9 +339,12 @@ export function planModel(data, showLan = true) {
 		byId,
 		links,
 		related,
+		homes,
+		dockerHost: containers.at,
+		lineMbps: Number.isFinite(data?.lineMbps) ? Number(data.lineMbps) : null,
 		bays,
 		edge: EDGE_ORDER.flatMap(ofKind),
-		core: nodes.filter((n) => CORE_KINDS.includes(n.kind)),
+		core: nodes.filter((n) => CORE_KINDS.includes(n.kind) && !housed.has(n.id)),
 		storage: nas.length || volumes.length ? { nas, volumes } : null,
 		hasLan: devices.length > 0,
 		lan:
@@ -285,12 +354,36 @@ export function planModel(data, showLan = true) {
 		stats: {
 			hosts: hosts.length,
 			nodes: nodes.length,
-			guests: sum(bays.map((b) => b.guests.length)),
-			down: nodes.filter((n) => n.state === 'down')
+			guests: sum(bays.map((b) => b.guests.filter((g) => !g.loose).length)),
+			down
 		}
 	};
 }
 /** @typedef {Omit<ReturnType<typeof planModel>, 'edge' | 'core'> & { edge: any[], core: any[] }} Model */
+
+/**
+ * Les conteneurs, chez la machine qui porte l'adresse de leur hôte Docker. Sans elle, ils ne sont nulle part.
+ * @param {any[]} list @param {any[]} nodes
+ * @returns {{ at: string, list: { name: string, state: string, icon?: string, node?: string }[] }}
+ */
+function placeContainers(list, nodes) {
+	const ip = list[0]?.ip;
+	const home =
+		ip && nodes.find((n) => n.ip === ip && (n.guest || ['host', 'guest'].includes(n.kind)));
+	if (!home) return { at: '', list: [] };
+	const own = list.map((c) => ({ name: String(c.name), state: c.state, icon: c.icon }));
+	if (home.kind !== 'host') home.containers = own;
+	return { at: home.id, list: own };
+}
+
+/** Le logo d'une machine : son nom, sinon ce qu'elle porte, sinon son genre. @param {any} n */
+function logoFor(n) {
+	const known = logoOf({ name: n.name }, '');
+	if (known) return known;
+	if (n.containers?.length) return 'docker';
+	const only = n.services?.length === 1 && n.kind === 'guest' ? n.services[0] : null;
+	return (only && logoOf(only, '')) || (KIND_LOGOS[n.kind] ?? 'service');
+}
 
 /** Sur une toute petite carte, le réseau tient en un seul bloc. @param {Model} model @returns {Model} */
 function compact(model) {
@@ -299,6 +392,7 @@ function compact(model) {
 	const down = parts.some((n) => n.state === 'down');
 	const net = {
 		id: 'net',
+		kind: 'router',
 		loose: true,
 		parts,
 		name: t('RÉSEAU'),
@@ -331,7 +425,7 @@ const statusRow = ({ text, down }) =>
 /** Des lignes de détail ; en panne, la première dit l'état et les autres gardent leur place. @param {any} n @param {Row[]} rows */
 const withStatus = (n, rows) => {
 	const status = statusOf(n);
-	return status ? rows.map((r, i) => (i ? row([], r.h) : statusRow(status))) : rows;
+	return status ? rows.map((r, i) => (i ? row([], r.h) : { ...statusRow(status), h: r.h })) : rows;
 };
 
 /** @param {number | null | undefined} value */
@@ -346,54 +440,89 @@ const loadRow = (n) =>
 		txt(percent(n.ram), { x: 121, weight: 700, fill: BRIGHT })
 	]);
 
-/** Barres CPU et RAM côte à côte, ou l'une sous l'autre. @param {any} n @param {number} iw */
+/** CPU et RAM, leur barre dessous, côte à côte ou l'un sous l'autre. @param {any} n @param {number} iw */
 function meterRows(n, iw) {
-	const side = iw >= 300;
-	const w = side ? (iw - 22) / 2 : iw;
+	const side = iw >= 170;
+	const w = side ? (iw - 16) / 2 : iw;
+	const h = SEC * 1.4 + 11;
 	const parts = [
 		['CPU', n.cpu],
 		['RAM', n.ram]
 	].map(([name, value], i) => {
-		const x = side ? i * (w + 22) : 0;
+		const x = side ? i * (w + 16) : 0;
 		return {
 			items: [
 				txt(String(name), { x }),
-				txt(percent(value), { x: x + 36, fill: BRIGHT, weight: 700 })
+				txt(percent(value), { x: x + w, anchor: 'end', fill: BRIGHT, weight: 700 })
 			],
-			bar: { x: x + 78, w: w - 78, pct: value ?? 0 }
+			bar: { x, y: SEC * 1.4 + 1, w, h: 6, pct: value ?? 0 }
 		};
 	});
 	return side
 		? [
 				row(
 					parts.flatMap((p) => p.items),
-					undefined,
+					h,
 					{ bars: parts.map((p) => p.bar) }
 				)
 			]
-		: parts.map((p) => row(p.items, undefined, { bars: [p.bar] }));
+		: parts.map((p) => row(p.items, h, { bars: [p.bar] }));
 }
 
 /**
- * Le nom sur autant de lignes qu'il faut, et ce qui tient à droite de la première.
+ * Le logo, le nom sur autant de lignes qu'il faut, et au bout de la première l'état et ce qui tient devant lui.
  * @param {any} n @param {number} iw @param {{ right?: string, fill?: string }} [o]
  */
-function nameRows(n, iw, { right = '', fill = BRIGHT } = {}) {
-	const cut = wrap(n.name, (iw - 21) / (NAME * CW));
-	const aside = right && wOf(cut[0] ?? '', NAME) + 35 + wOf(right) <= iw ? right : '';
+function nameRows(n, iw, { right = '', fill = n.state === 'off' ? LABEL : BRIGHT } = {}) {
+	const cut = wrap(n.name, (iw - NX - MARK) / (NAME * CW));
+	const room = iw - NX - MARK - 14 - wOf(cut[0] ?? '', NAME);
+	const aside = right && wOf(right) <= room ? right : '';
 	return {
 		aside,
+		room: cut.length > 1 ? 0 : room,
 		rows: cut.map((s, i) =>
 			row(
 				[
-					txt(s, { x: 21, size: NAME, weight: 700, fill, role: 'name' }),
-					...(i === 0 && aside ? [txt(aside, { x: iw, anchor: 'end' })] : [])
+					txt(s, { x: NX, size: NAME, weight: 700, fill, role: 'name' }),
+					...(i === 0 && aside ? [txt(aside, { x: iw - MARK, anchor: 'end' })] : [])
 				],
 				NAME * 1.24,
-				i === 0 ? { dot: n.state } : {}
+				i === 0 ? { logo: logoFor(n), mark: n.state } : {}
 			)
 		)
 	};
+}
+
+/** Les conteneurs en panne, nommés tant que la place le permet. @param {any[]} list @param {number} room */
+function containersText(list, room) {
+	const fallen = list.filter((c) => c.state === 'down').map((c) => c.name);
+	if (!fallen.length) {
+		const count = t({ one: '{n} conteneur', other: '{n} conteneurs' }, { n: list.length });
+		return txt(wOf(count) <= room ? count : '');
+	}
+	const said = t('{n} en panne', { n: fallen.length });
+	const choices = fallen.map((_, i) => {
+		const shown = fallen.slice(0, fallen.length - i).join(', ');
+		return t('{n} en panne : {names}', { n: fallen.length, names: shown + (i ? ` +${i}` : '') });
+	});
+	const text = [...choices, fallen[0], said].find((s) => wOf(s) <= room) ?? String(fallen.length);
+	return txt(text, { weight: 700, fill: RED_TEXT });
+}
+
+/** Un logo par conteneur. @param {any[]} list @param {number} iw @returns {Row[]} */
+function logoRows(list, iw) {
+	const per = Math.max(1, Math.floor(iw / CASE));
+	return Array.from({ length: Math.ceil(list.length / per) }, (_, r) =>
+		row([], CASE, {
+			logos: list.slice(r * per, (r + 1) * per).map((c, i) => ({
+				id: logoOf(c),
+				x: (i * iw) / per + (iw / per - SMALL_LOGO) / 2,
+				name: c.name,
+				state: c.state,
+				node: c.node
+			}))
+		})
+	);
 }
 
 /** @param {any} n @param {number} w @param {Row[]} rows @param {Partial<Tile>} [o] @returns {Tile} */
@@ -408,6 +537,7 @@ function tile(n, w, rows, o = {}) {
 		min: py * 2 + sum(rows.map((r) => r.h)),
 		color: n.color ?? ACC,
 		down: n.state === 'down',
+		off: n.state === 'off',
 		pick: !n.loose,
 		label: [n.name, n.role, status?.text ?? (n.state === 'up' ? t('EN LIGNE') : ''), n.ip]
 			.filter(Boolean)
@@ -425,10 +555,14 @@ function netTile(n, w, detail) {
 			? t('{up}/{total} en ligne', { up, total: n.parts.length })
 			: detail > 1
 				? n.ip
-				: '',
-		fill: n.color
+				: ''
 	});
-	if (detail > 1 && n.ip && !aside) rows.push(...lines(n.ip, iw));
+	if (detail === 3 && n.ip && !aside) rows.push(...lines(n.ip, iw));
+	if (detail === 2) {
+		const [first = ''] = [n.label, aside ? '' : n.ip, n.role].filter((s) => s && wOf(s) <= iw - NX);
+		rows.push(...withStatus(n, [row([txt(first)])]));
+		for (const item of rows[rows.length - 1].items) item.x += NX;
+	}
 	if (detail === 3) {
 		const role = String(n.role ?? '');
 		const one = [role, n.label].filter(Boolean).join(' · ');
@@ -442,25 +576,46 @@ function netTile(n, w, detail) {
 					: [row([txt(wOf(n.measure) <= iw ? n.measure : '')])])
 			);
 	}
-	return tile(n, w, rows);
+	return tile(n, w, rows, { edge: true });
 }
 
 /** Invité. @param {any} n @param {number} w @param {number} detail */
 function guestTile(n, w, detail) {
 	const iw = w - PX * 2;
-	const { rows } = nameRows(n, iw);
+	// Sans la place des logos, l'invité porte la croix de ses conteneurs en panne ; le pied les nomme.
+	const hurt =
+		detail < 2 &&
+		n.state === 'up' &&
+		n.containers.some((/** @type {any} */ c) => c.state === 'down');
+	// Un nœud réseau hébergé dans un hôte garde la casse des invités (pas de tout-majuscules issu des blocs du haut).
+	const displayName =
+		CORE_KINDS.includes(n.kind) && n.name === n.name.toUpperCase() ? n.name.toLowerCase() : n.name;
+	const { rows, room } = nameRows({ ...n, name: displayName }, iw, hurt ? { fill: RED_TEXT } : {});
+	if (hurt) rows[0].mark = 'down';
 	if (detail === 3) {
 		const where = [n.type, n.ip].filter(Boolean);
 		const one = where.join(' · ');
-		rows.push(...(wOf(one) <= iw ? [row([txt(one)])] : where.flatMap((s) => lines(s, iw))));
+		if (one)
+			rows.push(...(wOf(one) <= iw ? [row([txt(one)])] : where.flatMap((s) => lines(s, iw))));
 		if (n.label) rows.push(...lines(n.label, iw));
+		if (n.measure != null) rows.push(row([txt(wOf(n.measure) <= iw ? n.measure : '')]));
+		if (!n.loose) rows.push(...withStatus(n, [loadRow(n)]));
 	}
-	if (detail > 1) rows.push(...withStatus(n, [loadRow(n)]));
-	if (detail === 3) {
+	if (detail > 1 && n.containers.length) {
+		// À côté du nom quand la place y est, sinon sur sa ligne : jamais selon qu'il y a une panne ou non.
+		if (room >= wOf('en panne : un-conteneur-nomme'))
+			rows[0].items.push({
+				...containersText(n.containers, room),
+				x: iw - (n.state === 'none' ? 0 : MARK),
+				anchor: 'end'
+			});
+		else rows.push(row([containersText(n.containers, iw)]));
+		rows.push(...logoRows(n.containers, iw));
+	} else if (detail === 3) {
 		const slot = wOf('9999 ms');
 		for (const s of n.services.slice(0, SERVICES_MAX)) {
 			const meta = String(s.meta ?? '');
-			wrap(String(s.name), (iw - 33 - slot) / (SEC * CW)).forEach((text, i) =>
+			wrap(String(s.name), (iw - NX - slot) / (SEC * CW)).forEach((text, i) =>
 				rows.push(
 					row(
 						[
@@ -487,47 +642,48 @@ const guestCount = (n) => t({ one: '{n} invité', other: '{n} invités' }, { n }
 
 /** Le passage gardé aux liens dans l'en-tête d'un hôte. */
 const GATE = 110;
-/** Hôte : onglet plein à son nom, adresse et nombre d'invités, mesures. @param {{ host: any, guests: any[] }} bay @param {number} w @param {number} detail */
+/** Hôte : son logo et son nom, adresse et nombre d'invités, mesures. @param {{ host: any, guests: any[] }} bay @param {number} w @param {number} detail */
 function hostTile({ host: n, guests }, w, detail) {
 	const iw = w - PX * 2;
-	const cut = wrap(n.name.toUpperCase(), (iw - 30) / (NAME * CW));
-	const tabW = Math.min(w, Math.max(...cut.map((s) => wOf(s, NAME))) + 47 + PX);
-	const room = w - tabW - PX - 8;
-	const count = guests.length || detail < 2 ? guestCount(guests.length) : '';
-	const ip = detail > 1 ? n.ip : '';
+	const machines = guests.filter((g) => !g.loose || n.loose).length;
+	const count = detail !== 2 && (machines || detail < 2) ? guestCount(machines) : '';
+	const ip = detail === 3 ? n.ip : '';
 	const both = [ip, count].filter(Boolean).join(' · ');
-	const beside = wOf(both) <= room ? both : wOf(ip || count) <= room ? ip || count : '';
-	const rows = cut.map((s, i) =>
-		row(
-			[
-				txt(s, { x: 21, size: NAME, weight: 700, fill: '#000', role: 'name' }),
-				...(i === 0 && beside ? [txt(beside, { x: iw, anchor: 'end', fill: BRIGHT })] : [])
-			],
-			NAME * 1.3,
-			i === 0 ? { dot: 'tab' } : {}
-		)
-	);
-	const tab = { w: tabW, h: 8 + sum(rows.map((r) => r.h)) };
-	rows[rows.length - 1].h += 9;
-	// Assez large : les mesures suivent l'onglet, et les liens descendent droit entre elles et l'adresse.
+	const named = { ...n, name: n.name.toUpperCase(), kind: 'host' };
+	const { rows, aside, room } = nameRows(named, iw, { right: both });
+	const o = { py: 9, top: true, flat: true, color: ACC };
+	// Assez large : les mesures suivent le nom, et les liens descendent droit entre elles et l'adresse.
 	const bar = Math.min(220, (room - wOf(both) - 22 - GATE) / 2 - 78);
-	if (detail === 3 && !n.loose && cut.length === 1 && beside === both && bar >= 70) {
-		const lead = tabW + 14 - PX;
-		const [load] = withStatus(n, meterRows(n, (78 + bar) * 2 + 22));
-		/** @template {{ x: number }} T @param {T} o @returns {T} */
-		const shift = (o) => ({ ...o, x: o.x + lead });
-		rows[0].items.push(...load.items.map(shift));
-		rows[0].bars = load.bars?.map(shift);
-		rows[0].tag = load.tag && shift(load.tag);
-		const gate = [tabW + 14 + (78 + bar) * 2 + 22 + 6, w - PX - wOf(both) - 8];
-		return tile(n, w, rows, { py: 5, tab, gate, flat: true, color: ACC });
+	if (detail === 3 && !n.loose && aside === both && bar >= 70) {
+		const lead = NX + wOf(named.name, NAME) + 20;
+		const status = statusOf(n);
+		if (status) {
+			const { items, tag } = statusRow(status);
+			rows[0].items.push(...items.map((item) => ({ ...item, x: item.x + lead })));
+			rows[0].tag = tag && { ...tag, x: tag.x + lead };
+		} else {
+			rows[0].bars = [];
+			for (const [i, [name, value]] of [
+				['CPU', n.cpu],
+				['RAM', n.ram]
+			].entries()) {
+				const x = lead + i * (78 + bar + 22);
+				rows[0].items.push(
+					txt(name, { x }),
+					txt(percent(value), { x: x + 36, fill: BRIGHT, weight: 700 })
+				);
+				rows[0].bars.push({ x: x + 78, y: 9, w: bar, h: 8, pct: value ?? 0 });
+			}
+		}
+		const from = PX + lead + (78 + bar) * 2 + 22 + 6;
+		return tile(n, w, rows, { ...o, gate: [from, w - PX - MARK - wOf(both) - 8] });
 	}
-	if (beside !== both) {
+	if (both && !aside) {
 		// Trop long pour une ligne : l'adresse et le compte ont chacun la leur, plutôt qu'une coupure au milieu.
-		const left = beside ? [count] : wOf(both) <= iw ? [both] : [ip, count];
-		for (const text of left) rows.push(...lines(text, iw));
+		for (const text of wOf(both) <= iw ? [both] : [ip, count])
+			if (text) rows.push(...lines(text, iw));
 	}
-	const fallen = guests.filter((g) => g.state === 'down');
+	const fallen = guests.flatMap((g) => [g, ...g.containers]).filter((g) => g.state === 'down');
 	if (detail === 0) {
 		// Sans invités dessinés, la ligne des mesures nomme d'abord ce qui est tombé.
 		const names = fallen.map((g) => g.name).join(', ');
@@ -544,7 +700,7 @@ function hostTile({ host: n, guests }, w, detail) {
 					: withStatus(n, [loadRow(n)])[0]
 		);
 	} else if (!n.loose && detail > 1) rows.push(...withStatus(n, meterRows(n, iw)));
-	return tile(n, w, rows, { py: 5, tab, flat: true, color: ACC });
+	return tile(n, w, rows, o);
 }
 
 /** Les noms d'une catégorie à la file, chacun à la couleur de son état. @param {any[]} list @param {number} iw @param {number} max */
@@ -572,7 +728,7 @@ function deviceRows(list, iw, max) {
 }
 
 /**
- * Les panneaux Stockage et Réseau local : un onglet et des cases.
+ * Les panneaux Stockage et Réseau local : un titre et des cases.
  * @param {Model} model @param {number} detail
  */
 function panelsOf(model, detail) {
@@ -584,6 +740,8 @@ function panelsOf(model, detail) {
 			kind: 'storage',
 			id: one?.id ?? 'storage',
 			node: one,
+			color: D3,
+			logo: one ? logoFor(one) : 'nas',
 			down: one?.state === 'down',
 			title: (one?.name ?? t('STOCKAGE')).toUpperCase(),
 			right: one?.state === 'down' ? t('HORS LIGNE') : (one?.ip ?? ''),
@@ -603,31 +761,40 @@ function panelsOf(model, detail) {
 							pct: v.pct,
 							text: [v.source === one?.name ? '' : v.source, v.value]
 						})))
-			].map((cell) => ({ ...cell, bar: true, list: null }))
+			].map((cell) => ({ ...cell, bar: true, count: '', list: null }))
 		});
 	}
 	if (lan) {
-		const right = t('{up}/{total} en ligne', { up: lan.online, total: lan.total });
+		/** @param {number} up */
+		const said = (up) =>
+			detail % 3 ? `${up}/${lan.total}` : t('{up}/{total} en ligne', { up, total: lan.total });
 		out.push({
 			kind: 'lan',
 			id: 'lan',
 			node: null,
+			color: SECC,
+			logo: 'router',
 			down: false,
 			title: t('RÉSEAU LOCAL'),
-			right,
-			rightMax: t('{up}/{total} en ligne', { up: lan.total, total: lan.total }).length,
+			right: said(lan.online),
+			rightMax: said(lan.total).length,
 			cells: lan.categories.map((c) => ({
 				node: null,
 				name: c.label,
 				pct: null,
 				bar: false,
 				text: [t('{up}/{total} en ligne', { up: c.online, total: c.list.length })],
+				count: `${c.online}/${c.list.length}`,
 				list: c.list
 			}))
 		});
 	}
 	return out.map((p) => ({ ...p, cells: detail === 0 ? [] : p.cells }));
 }
+
+/** La couleur d'un taux : celle des seuils, sinon `calm`. @param {number} pct @param {string} [calm] */
+export const heat = (pct, calm = 'var(--color-green)') =>
+	pct >= 90 ? (calm === BRIGHT ? RED_TEXT : RED) : pct >= 75 ? 'var(--color-warn)' : calm;
 
 const TITLE = 18;
 const CELL = 17.5;
@@ -641,28 +808,38 @@ function panel(p, w, detail, names) {
 		const rest = p.cells.length - full;
 		const own = i < full ? cw : (w - PX * 2 - GAP * (rest - 1)) / rest;
 		const iw = own - PX * 2;
-		const rows = wrap(c.name, iw / (CELL * CW)).map((s) =>
-			row([txt(s, { size: CELL, weight: 700, fill: BRIGHT })], CELL * 1.3)
+		const pct = c.pct ?? 0;
+		// En carte, combien d'appareils sont en ligne tient au bout du nom.
+		const count = detail < 3 ? c.count : '';
+		const end = c.bar ? wOf('100% ') : count ? wOf(`${c.list?.length}/${c.list?.length} `) : 0;
+		const rows = wrap(c.name, (iw - end) / (CELL * CW)).map((s, i) =>
+			row(
+				[
+					txt(s, { size: CELL, weight: 700, fill: BRIGHT }),
+					...(c.bar && !i
+						? [txt(percent(c.pct), { x: iw, anchor: 'end', weight: 700, fill: heat(pct, BRIGHT) })]
+						: []),
+					...(count && !i ? [txt(count, { x: iw, anchor: 'end' })] : [])
+				],
+				CELL * 1.3
+			)
 		);
-		if (detail === 3 || c.list) rows.push(...c.text.flatMap((s) => (s ? lines(s, iw) : [])));
+		if (detail === 3) rows.push(...c.text.flatMap((s) => (s ? lines(s, iw) : [])));
 		if (detail === 3 && c.list) rows.push(...deviceRows(c.list, iw, names));
-		if (c.bar)
-			rows.push(
-				row([txt(percent(c.pct), { x: iw, anchor: 'end', weight: 700, fill: BRIGHT })], undefined, {
-					bars: [{ x: 0, w: iw - 52, pct: c.pct ?? 0 }]
-				})
-			);
+		if (c.bar) rows.push(row([], 11, { bars: [{ x: 0, y: 2, w: iw, h: 7, pct }] }));
 		return tile(c.node ?? { id: p.id, name: '', state: 'none' }, own, rows, {
 			sub: true,
 			cell: true,
-			color: D3,
+			flat: c.bar && !c.node,
+			py: detail < 3 ? 6 : PY,
+			color: p.color,
 			pick: Boolean(c.node)
 		});
 	});
-	const titles = wrap(p.title, (w - PX * 2 - 18) / (TITLE * CW));
-	const titleW = Math.min(w, Math.max(...titles.map((s) => wOf(s, TITLE))) + PX * 2 + 18);
+	const titles = wrap(p.title, (w - PX * 2 - NX) / (TITLE * CW));
+	const titleW = Math.max(...titles.map((s) => wOf(s, TITLE))) + PX * 2 + NX;
 	const beside = titleW + p.rightMax * SEC * CW + PX <= w;
-	const tabH = 10 + titles.length * 22;
+	const tabH = 16 + titles.length * 22;
 	const head = tabH + (beside || !p.rightMax ? 0 : 26);
 	const nr = Math.ceil(cells.length / cols);
 	const rowH = Math.max(0, ...cells.map((c) => c.min));
@@ -673,7 +850,6 @@ function panel(p, w, detail, names) {
 		cells,
 		nr,
 		titles,
-		titleW,
 		tabH,
 		beside,
 		head,
@@ -696,7 +872,7 @@ function sheet(W, H, f, air) {
 		/** @type {(Tile & Box)[]} */ tiles: [],
 		/** @type {(ReturnType<typeof panel> & Box)[]} */ panels: [],
 		/** @type {(Box & { id: string, down: boolean, text: string })[]} */ blocks: [],
-		/** @type {{ pts: number[][], color: string, ids: string[], net: string, dashed?: boolean, label?: string, at?: number[] }[]} */
+		/** @type {{ pts: number[][], color: string, ids: string[], net: string, dash?: string, mbps?: number, label?: string, at?: number[] }[]} */
 		links: []
 	};
 }
@@ -707,17 +883,20 @@ function put(s, o, x, y, h) {
 	const n = o.rows.length;
 	const free = Math.max(0, h - o.min);
 	const pitch = n > 1 ? Math.min(7, free / (n + 1)) : 0;
-	let cy = o.py + (o.tab ? 0 : (free - pitch * (n - 1)) / 2);
+	let cy = o.py + (o.top ? 0 : (free - pitch * (n - 1)) / 2);
+	/** @param {Row | undefined} r */
+	const isName = (r) => r?.items[0]?.role === 'name';
 	const placed = {
 		...o,
 		x,
 		y,
 		h,
-		rows: o.rows.map((r) => {
+		rows: o.rows.map((r, i) => {
 			const size = r.items[0]?.size ?? SEC;
-			const at = { ...r, base: cy + (Math.min(r.h, size * 1.42) + size * 0.7) / 2 };
-			// Dans l'onglet d'un hôte, les lignes du nom restent serrées.
-			cy += r.h + (o.tab && cy + r.h < o.tab.h ? 0 : pitch);
+			const at = { ...r, top: cy, base: cy + (Math.min(r.h, size * 1.42) + size * 0.7) / 2 };
+			// Les lignes d'un même nom restent serrées, celles des logos aussi.
+			const next = o.rows[i + 1];
+			cy += r.h + ((isName(r) && isName(next)) || (r.logos && next?.logos) ? 0 : pitch);
 			return at;
 		})
 	};
@@ -761,6 +940,15 @@ function band(nodes, left0, w, gap, maxW, detail, air) {
 	return { rows, min: sum(rows.map((r) => r.h)) + air.row * Math.max(0, count - 1) };
 }
 
+/** L'écart entre deux équipements où une vitesse s'écrit. */
+const SPEED_GAP = 122;
+/** @param {number} mbps */
+const speedText = (mbps) =>
+	`${(mbps >= 1000 ? mbps / 1000 : mbps).toLocaleString(locale(), { maximumFractionDigits: 1 })} ${mbps >= 1000 ? 'Gb/s' : 'Mb/s'}`;
+/** L'épaisseur d'un câble : sa vitesse, par paliers ; fin quand rien ne l'a lue. @param {number | undefined} mbps */
+export const thickness = (mbps) =>
+	!mbps ? 2.4 : mbps < 1000 ? 3.6 : mbps < 2500 ? 4.8 : mbps < 10000 ? 6.2 : 8;
+
 /** @param {any} a @param {any} b */
 const edgeLabel = (a, b) => {
 	const kinds = [a.kind, b.kind];
@@ -791,7 +979,8 @@ function network(
 		});
 	const edge = lay(g.edge, g.top, g.xe, true);
 	const from = g.top + g.edge.min + g.xe;
-	const bus = from + g.g1 / 2;
+	// Sans équipement du cœur, les pistes passent entre la bordure et les hôtes.
+	const bus = from + (g.core.rows.length ? g.g1 / 2 : g.g2 * 0.45);
 	const coreTop = g.core.rows.length ? from + g.g1 : from;
 	const core = lay(g.core, coreTop, g.xc, false);
 	const bottom = coreTop + g.core.min + g.xc;
@@ -805,13 +994,15 @@ function network(
 		const [a, b] = [edge[i - 1], edge[i]];
 		if (!linked(a.id, b.id)) continue;
 		chained.add(a.id).add(b.id);
-		const label = edgeLabel(model.edge[i - 1], model.edge[i]);
+		const kind = edgeLabel(model.edge[i - 1], model.edge[i]);
+		const mbps = kind === 'WAN' ? (model.lineMbps ?? undefined) : undefined;
+		const label = mbps ? speedText(mbps) : kind;
 		const [l, r] = a.x < b.x ? [a, b] : [b, a];
 		const y = a.y + a.h / 2;
 		// À côté des descentes de la box, qui partent de son milieu.
 		const x = Math.max(a.x, b.x) + Math.min(a.w, b.w) / 2 + 48;
 		const flat = a.ri === b.ri;
-		const room = flat && r.x - l.x - l.w > wOf(label, PILL_SIZE) + 40;
+		const room = flat && r.x - l.x - l.w > wOf(label, PILL_SIZE) + (mbps ? 30 : 40);
 		s.links.push({
 			pts: flat
 				? [
@@ -822,16 +1013,19 @@ function network(
 						[x, a.y + a.h],
 						[x, b.y]
 					],
-			color: label === 'WAN' ? D4 : SECC,
-			dashed: label === 'TUNNEL',
+			color: kind === 'WAN' ? D4 : SECC,
+			dash: kind === 'TUNNEL' ? TUNNEL_DASH : undefined,
 			net: `${a.id}|${b.id}`,
 			ids: [a.id, b.id],
-			...(room ? { label, at: [(l.x + l.w + r.x) / 2, y] } : {})
+			// Une épaisseur sans son chiffre ne se vérifierait pas : l'un ne va pas sans l'autre.
+			...(room ? { mbps, label, at: [(l.x + l.w + r.x) / 2, y] } : {})
 		});
 	}
 
 	const router = edge.find((_, i) => model.edge[i].kind === 'router');
 	const last = g.edge.rows.length - 1;
+	/** Où la piste des hôtes quitte la bordure : sous la box, ou dans la marge s'il y a une rangée dessous. */
+	const stem = router && router.ri === last ? router.x + router.w / 2 - 16 : inner;
 	/** Du bas d'un bloc jusqu'à la hauteur `y`, par la marge s'il a une rangée dessous. @param {typeof edge[number]} o @param {number} side De quel côté du milieu : -1, 0 ou 1. @param {number} y @param {number} margin */
 	const descend = (o, side, y, margin) => {
 		const x = o.x + o.w / 2 + side * 16;
@@ -885,13 +1079,13 @@ function network(
 			)
 				return;
 			const pts = descend(o, 0, bus, outer);
-			// Là où la box le rejoint : sous elle, ou dans la marge.
-			const x = router.ri === last ? router.x + router.w / 2 : outer;
+			// Là où la box le rejoint : sous elle, ou dans la marge ; sans équipement du cœur, sur la piste des hôtes.
+			const x = !core.length ? stem : router.ri === last ? router.x + router.w / 2 : outer;
 			s.links.push({
 				pts: [...pts, [x, bus]],
 				color: SECC,
-				dashed: model.edge[i].kind === 'tunnel',
-				net: 'bus',
+				dash: model.edge[i].kind === 'tunnel' ? TUNNEL_DASH : undefined,
+				net: core.length ? 'bus' : 'feed',
 				ids: [o.id]
 			});
 		});
@@ -917,12 +1111,13 @@ function network(
 	// La piste des hôtes passe entre deux équipements du cœur, ou par la marge.
 	const gaps = single ? core.slice(1).map((o, i) => (core[i].x + core[i].w + o.x) / 2) : [];
 	const centre = (s.width - air.rail) / 2;
-	const down = router ? router.x + router.w / 2 - 16 : centre;
 	const px = gaps.length
 		? gaps.reduce((a, b) => (Math.abs(b - centre) < Math.abs(a - centre) ? b : a))
 		: core.length
 			? inner
-			: down;
+			: router
+				? stem
+				: centre;
 	const feed = bottom + g.g2 * 0.45;
 	if (router && model.bays.some((b) => !b.host.loose)) {
 		const pts = descend(router, -1, core.length ? bus + lane : feed, inner);
@@ -944,15 +1139,15 @@ function network(
 }
 
 /**
- * @param {Model} model @param {{ bays: Model['bays'][], deep: number, under: boolean, detail: number }} plan
+ * @param {Model} model @param {{ bays: Model['bays'][], deep: number, under: boolean, columns: boolean, detail: number }} plan `columns` : stockage et réseau local à côté des hôtes, chacun sa colonne.
  * @param {number} W @param {number} H @param {number} f
  * @param {{ head: number, foot: number, low: boolean }} room En unités ; `low` : la légende touche presque les blocs. @param {Air} air
  * @returns {Sheet | null} `null` quand le contenu ne tient pas.
  */
-function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
+function lay(model, { bays: groups, deep, under, columns, detail }, W, H, f, room, air) {
 	const s = sheet(W, H, f, air);
 	const wide = W - M * 2 - air.rail;
-	const edgeGap = detail === 3 ? 100 : 34;
+	const edgeGap = detail > 1 && model.lineMbps ? SPEED_GAP : detail === 3 ? 100 : 34;
 	/** @param {number} from @param {number} w */
 	const bands = (from, w) => [
 		band(model.edge, from, w, edgeGap, 420, detail, air),
@@ -965,9 +1160,12 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 	const ml = M + rail;
 	const raw = panelsOf(model, detail);
 	const gut = air.side;
+	const between = air.host;
 	const beside = raw.length && !under;
-	const sideW = [230, 250, 290, 350][detail];
-	const left = beside ? iw - sideW - gut : iw;
+	const sideW = columns && detail < 3 ? 236 : [230, 250, 290, 350][detail];
+	const left = beside
+		? iw - gut - (columns ? sideW * raw.length + between * (raw.length - 1) : sideW)
+		: iw;
 	const x0 = ml + air.inset;
 	const lw = left - air.inset;
 	if (iw < 160 || lw < 160) return null;
@@ -994,7 +1192,6 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 	const G1 = core.rows.length ? air.g1 : 0;
 	const G2 = edge.rows.length || core.rows.length ? (detail > 1 ? air.alley : 36) : 0;
 	const alley = detail > 1 ? air.alley : 30;
-	const between = air.host;
 	// Ce qui dépasse déjà s'écarte avant de mesurer le reste : la recherche essaie des dizaines de dispositions.
 	const fixedH = top + edge.min + G1 + core.min + G2 + foot;
 	if (fixedH > H) return null;
@@ -1004,11 +1201,24 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 		detail > 1 ? 16 : 12,
 		Math.max(8, ...model.bays.flatMap((b) => b.guests.map((g) => g.name.length)))
 	);
-	const guestMin = Math.max(longest * NAME * CW + 21 + PX * 2 + 1, detail > 1 ? 200 : 0);
+	// Là où une tuile n'a que son nom, un peu de largeur en plus laisse grandir son logo (`growLogos`).
+	const guestMin = longest * NAME * CW + NX + MARK + PX * 2 + (detail === 2 ? LOGO_GROW - 2 : 1);
 	const soloMin = detail > 1 ? 250 : 190;
 	const rows = [];
 	for (const bays of groups) {
-		const cols = bays.map((b) => (detail ? Math.ceil(b.guests.length / deep) : 0));
+		// Un invité à conteneurs prend toute la largeur de son hôte, sous les autres.
+		const split = bays.map((b) => {
+			const packs = detail > 1 ? b.guests.filter((g) => g.containers.length) : [];
+			return { packs, plain: b.guests.filter((g) => !packs.includes(g)) };
+		});
+		const cols = split.map(({ packs, plain }) =>
+			detail
+				? Math.max(
+						Math.ceil(plain.length / deep),
+						...packs.map((g) => (g.containers.length > 12 ? 2 : 1))
+					)
+				: 0
+		);
 		const total = sum(cols);
 		const fixed =
 			between * (bays.length - 1) + sum(cols.map((c) => (c ? gg * (c + 1) : total ? soloMin : 0)));
@@ -1017,22 +1227,30 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 		if (total ? gw < guestMin : solo < soloMin) return null;
 		const blocks = bays.map((bay, i) => {
 			const w = cols[i] ? cols[i] * gw + gg * (cols[i] + 1) : solo;
-			const guests = cols[i] ? bay.guests.map((g) => guestTile(g, gw, detail)) : [];
-			const nr = cols[i] ? Math.ceil(guests.length / cols[i]) : 0;
+			const plain = cols[i] ? split[i].plain : [];
+			const per = Math.min(cols[i], plain.length);
+			const own = per ? (w - gg * (per + 1)) / per : 0;
+			const guests = plain.map((g) => guestTile(g, own, detail));
+			const packs = split[i].packs.map((g) => guestTile(g, w - gg * 2, detail));
+			const nr = per ? Math.ceil(guests.length / per) : 0;
 			const gh = Math.max(0, ...guests.map((g) => g.min));
+			const lines = nr + packs.length;
 			const head = hostTile(bay, w, detail);
 			return {
 				bay,
 				w,
-				gw,
+				own,
 				guests,
-				nr,
-				cols: cols[i],
+				packs,
+				gh,
+				lines,
+				per,
 				head,
-				min: head.min + (nr ? air.under + nr * gh + nr * gg : 0)
+				min:
+					head.min + (lines ? air.under + nr * gh + sum(packs.map((g) => g.min)) + lines * gg : 0)
 			};
 		});
-		s.holes += sum(blocks.map((b) => b.nr * b.cols - b.guests.length));
+		s.holes += sum(blocks.map((b) => (b.per ? (b.per - (b.guests.length % b.per)) % b.per : 0)));
 		rows.push({ blocks, min: Math.max(...blocks.map((b) => b.min)) });
 	}
 	const cluster = sum(rows.map((r) => r.min)) + alley * Math.max(0, rows.length - 1);
@@ -1056,9 +1274,10 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 		if (tallest(uneven) < tallest(panels) - 12) panels = uneven;
 	}
 	const stack = 20;
-	const panelH = flat
-		? tallest(panels)
-		: sum(panels.map((p) => p.min)) + stack * Math.max(0, panels.length - 1);
+	const panelH =
+		flat || columns
+			? tallest(panels)
+			: sum(panels.map((p) => p.min)) + stack * Math.max(0, panels.length - 1);
 	const G3 = under && panels.length && rows.length ? alley : 0;
 
 	const body = under ? cluster + G3 + panelH : Math.max(cluster, beside ? panelH : 0);
@@ -1091,23 +1310,22 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 	/** @type {(ReturnType<typeof panel> & Box) | null} */
 	let store = null;
 	let py = under ? H - foot - panelH - xp : start;
-	let pxAt = ml;
+	let pxAt = beside ? ml + left + gut : ml;
 	const grow = share(
 		(under ? panelH + xp : area) - panelH,
 		panels.map((p) => p.cells.length + 0.5)
 	);
 	panels.forEach((p, i) => {
-		const h = flat ? panelH + xp : p.min + grow[i];
-		const box = putPanel(s, p, beside ? ml + left + gut : pxAt, py, h);
-		if (flat) pxAt += p.w + between;
+		const h = flat ? panelH + xp : columns ? area : p.min + grow[i];
+		const box = putPanel(s, p, pxAt, py, h);
+		if (flat || columns) pxAt += p.w + between;
 		else py += h + stack;
 		if (p.kind === 'storage') store = box;
 		else if (net.lan && net.router) {
 			const y = box.y + box.h / 2;
 			s.links.push({
 				pts: [...net.lan, [s.width - s.air.edge, y], [box.x + box.w, y]],
-				color: D3,
-				dashed: true,
+				color: SECC,
 				net: 'lan',
 				ids: [net.router.id]
 			});
@@ -1155,20 +1373,21 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 				h,
 				id: host.id,
 				down: host.state === 'down',
-				text: detail > 1 && !b.nr ? t('AUCUN INVITÉ') : ''
+				text: detail > 1 && !b.lines ? t('AUCUN INVITÉ') : ''
 			});
-			const headH = b.nr || detail > 1 ? b.head.min : h;
+			const headH = b.lines || detail > 1 ? b.head.min : h;
 			put(s, b.head, x, y, headH);
-			const gh = b.nr ? (h - b.head.min - air.under - b.nr * gg) / b.nr : 0;
-			b.guests.forEach((g, k) =>
-				put(
-					s,
-					g,
-					x + gg + (k % b.cols) * (b.gw + gg),
-					y + b.head.min + air.under + Math.floor(k / b.cols) * (gh + gg),
-					gh
-				)
-			);
+			const more = b.lines ? (h - b.min) / b.lines : 0;
+			let gy = y + b.head.min + air.under;
+			b.guests.forEach((g, k) => {
+				if (k && k % b.per === 0) gy += b.gh + more + gg;
+				put(s, g, x + gg + (k % b.per) * (b.own + gg), gy, b.gh + more);
+			});
+			if (b.guests.length) gy += b.gh + more + gg;
+			for (const g of b.packs) {
+				put(s, g, x + gg, gy, g.min + more);
+				gy += g.min + more + gg;
+			}
 			if (store && stores(host.id)) {
 				const box = /** @type {Box & { id: string }} */ (store);
 				const sx = x + b.w * 0.8;
@@ -1177,7 +1396,7 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 				const ty = box.y + box.h * (lastRow ? 0.62 : 0.38);
 				const tx = box.x + box.w * 0.7;
 				const side = Math.max(y + 20, Math.min(y + h - 20, ty));
-				const label = t('NFS / SAUVEGARDE');
+				const label = t('PARTAGES MONTÉS');
 				const roomy = !lastRow && detail === 3 && Math.abs(gutX - sx) > wOf(label, PILL_SIZE) + 60;
 				s.links.push({
 					pts: under
@@ -1215,6 +1434,7 @@ function lay(model, { bays: groups, deep, under, detail }, W, H, f, room, air) {
 									[box.x, ty]
 								],
 					color: D3,
+					dash: SHARE_DASH,
 					net: 'storage',
 					ids: [host.id, box.id],
 					...(roomy ? { label, at: [(sx + gutX) / 2, sy] } : {})
@@ -1267,14 +1487,16 @@ function chips(model, W, H, f, room, told) {
 	const all = [
 		...(net ? [{ node: net, right: '' }] : []),
 		...model.bays.map(({ host, guests }) => {
-			const fallen = guests.filter((g) => g.state === 'down').length;
+			const machines = guests.filter((g) => !g.loose || host.loose).length;
+			const all = guests.flatMap((g) => [g, ...g.containers]);
+			const fallen = all.filter((g) => g.state === 'down').length;
 			/** @param {number} n */
 			const lost = (n) => t({ one: '{n} hors ligne', other: '{n} hors ligne' }, { n });
-			const count = guestCount(guests.length);
+			const count = guestCount(machines);
 			return {
-				node: { ...host, name: host.name.toUpperCase(), color: ACC },
+				node: { ...host, kind: 'host', name: host.name.toUpperCase(), color: ACC },
 				right: fallen ? lost(fallen) : count,
-				widest: [lost(guests.length), count].reduce((a, b) => (b.length > a.length ? b : a)),
+				widest: [lost(all.length), count].reduce((a, b) => (b.length > a.length ? b : a)),
 				alarm: fallen > 0
 			};
 		}),
@@ -1284,8 +1506,10 @@ function chips(model, W, H, f, room, told) {
 				state: p.down ? 'down' : 'up',
 				...p.node,
 				id: p.id,
-				name: p.title,
-				color: D3
+				kind: p.kind === 'lan' ? 'router' : 'nas',
+				// Le titre entier ferait à lui seul rapetisser toutes les cases.
+				name: p.kind === 'lan' ? 'LAN' : p.title,
+				color: p.color
 			},
 			right: p.right
 		}))
@@ -1296,20 +1520,24 @@ function chips(model, W, H, f, room, told) {
 	for (let cols = 1; cols <= all.length; cols += 1) {
 		const w = (iw - gap * (cols - 1)) / cols;
 		// Un nom coupé en deux se lit mal dans si peu de place : une case le garde sur une ligne.
-		if (all.some(({ node }) => wOf(node.name, NAME) + 21 > w - PX * 2)) return null;
+		if (all.some(({ node }) => wOf(node.name, NAME) + NX + MARK > w - PX * 2)) return null;
 		if (
 			told &&
 			all.some(
-				({ node, right, widest = right }) => wOf(node.name, NAME) + 35 + wOf(widest) > w - PX * 2
+				({ node, right, widest = right }) =>
+					wOf(node.name, NAME) + NX + MARK + 14 + wOf(widest) > w - PX * 2
 			)
 		)
 			return null;
 		const count = Math.ceil(all.length / cols);
 		const h = (area - gap * (count - 1)) / count;
 		const made = all.map(({ node, right, alarm }) => {
-			const { rows } = nameRows(node, w - PX * 2, { right, fill: alarm ? RED_TEXT : node.color });
-			if (alarm) rows[0].dot = 'down';
-			return tile(node, w, rows, { py: 5 });
+			const { rows } = nameRows(node, w - PX * 2, {
+				right,
+				...(alarm ? { fill: RED_TEXT } : {})
+			});
+			if (alarm) rows[0].mark = 'down';
+			return tile(node, w, rows, { py: 5, edge: true });
 		});
 		if (made.some((one) => one.min > h)) continue;
 		const s = sheet(W, H, f, TIGHT);
@@ -1320,6 +1548,27 @@ function chips(model, W, H, f, room, told) {
 		return s;
 	}
 	return null;
+}
+
+/**
+ * Une tuile qui n'a que son nom donne sa place libre à son logo. Toutes de la même taille : celle qui va à la plus serrée.
+ * @param {Sheet['tiles']} tiles
+ */
+function growLogos(tiles) {
+	const alone = tiles.filter((o) => o.sub && !o.cell && o.rows.length === 1 && o.rows[0].logo);
+	const extra = Math.min(
+		LOGO_GROW,
+		...alone.map((o) => {
+			const [{ items }] = o.rows;
+			const used = NX + wOf(items[0].text, items[0].size) + MARK + 6;
+			return Math.min(o.h - 12 - LOGO, o.w - PX * 2 - used);
+		})
+	);
+	if (extra <= 0) return;
+	for (const { rows } of alone) {
+		rows[0].size = LOGO + extra;
+		rows[0].items = rows[0].items.map((item) => ({ ...item, x: item.x + extra }));
+	}
 }
 
 /**
@@ -1371,7 +1620,7 @@ export function layoutPlan(
 	data,
 	{ width, height, showLan = true, lite = false, foot = 40, tools = 0 }
 ) {
-	const model = planModel(data, showLan);
+	const model = planModel(data, showLan, lite);
 	const max = Math.max(1, ...model.bays.map((b) => b.guests.length));
 	const splits = model.bays.length
 		? Array.from({ length: Math.min(8, model.bays.length) }, (_, i) => splitBays(model.bays, i + 1))
@@ -1381,7 +1630,13 @@ export function layoutPlan(
 		splits.flatMap((bays) =>
 			(detail ? [1, 2, 3, 4, 5, 6, 8, 10] : [1])
 				.filter((deep) => deep === 1 || deep <= max)
-				.flatMap((deep) => [false, true].map((under) => ({ bays, deep, under, detail })))
+				.flatMap((deep) => [
+					{ bays, deep, under: false, columns: false, detail },
+					{ bays, deep, under: true, columns: false, detail },
+					...(lite && model.storage && model.lan
+						? [{ bays, deep, under: false, columns: true, detail }]
+						: [])
+				])
 		);
 	/** @param {ReturnType<typeof plansOf>} plans @param {number} f @param {Model} shown @param {Air} air */
 	const at = (plans, f, shown, air) => {
@@ -1390,7 +1645,7 @@ export function layoutPlan(
 		const room = {
 			head: lite ? 10 * f : 60 + air.top,
 			foot: foot * f + (lite ? 6 : 12),
-			low: !lite && foot * f < 36
+			low: foot * f < (lite ? 52 : 36)
 		};
 		for (const plan of plans) {
 			const s = lay(shown, plan, width * f, height * f, f, room, air);
@@ -1460,8 +1715,10 @@ export function layoutPlan(
 		: airy();
 	if (!found) return null;
 	const { sheet: s, detail } = found;
+	growLogos(s.tiles);
 	const footY = s.height - (foot * s.f) / 2 - 4;
-	const footText = footOf(model, lite, s.width - tools * s.f - M * 2);
+	const hasSpeed = s.links.some((l) => Boolean(l.mbps));
+	const footText = footOf(model, lite, s.width - tools * s.f - M * 2, hasSpeed);
 	const last = footText.at(-1);
 	return {
 		...s,
@@ -1487,42 +1744,61 @@ export function layoutPlan(
 }
 /** @typedef {NonNullable<ReturnType<typeof layoutPlan>>} Plan */
 
-/** Le pied : la légende en plein écran, l'essentiel sur la carte ; seulement ce qui tient. @param {Model} model @param {boolean} lite @param {number} w */
-function footOf({ stats }, lite, w) {
+/**
+ * Le pied : la légende en plein écran ; sur la carte, l'état, puis ce que dit l'épaisseur d'un lien si une vitesse est lue.
+ * Seulement ce qui tient.
+ * @param {Model} model @param {boolean} lite @param {number} w @param {boolean} hasSpeed
+ */
+function footOf({ stats }, lite, w, hasSpeed) {
 	const { down } = stats;
 	const hosts = t({ one: '{n} hôte', other: '{n} hôtes' }, { n: stats.hosts });
 	const count = t({ one: '{n} hors ligne', other: '{n} hors ligne' }, { n: down.length });
-	/** @type {{ text: string, color: string, dot: string }[][]} */
+	/** @typedef {{ text: string, color: string, dot?: string, dash?: string, wedge?: boolean }} Sign */
+	/** @param {string} text @returns {Sign} */
+	const cable = (text) => ({ text, color: INK, wedge: true });
+	const long = cable(t('Épaisseur : vitesse du câble (fin : non lue)'));
+	const short = cable(t('Épaisseur : vitesse'));
+	/** @param {string} text @returns {Sign} */
+	const fallen = (text) => ({ text, color: RED_TEXT, dot: 'down' });
+	/** @param {string} text @returns {Sign} */
+	const calm = (text) => ({ text, color: INK });
+	/** @type {Sign[]} */
+	const states = [
+		{ text: t('En ligne'), color: INK, dot: 'up' },
+		{ text: t('Hors ligne'), color: INK, dot: 'down' }
+	];
+	/** @type {Sign[]} */
+	const families = [
+		{ text: t('Bordure / WAN'), color: D4 },
+		{ text: t('Réseau / Proxy / DNS'), color: SECC },
+		{ text: t('Hyperviseurs / VMs'), color: ACC },
+		{ text: t('Tunnel'), color: SECC, dash: TUNNEL_DASH },
+		{ text: t('Partages montés'), color: D3, dash: SHARE_DASH }
+	];
+	const names = down.map((n) => n.name).join(', ');
+	const named = fallen(t('{n} hors ligne : {names}', { n: down.length, names }));
+	const both = calm(`${hosts} · ${guestCount(stats.guests)}`);
+	/** @type {Sign[][]} */
 	const choices = !lite
-		? [
-				[
-					{ text: t('Bordure / WAN'), color: D4, dot: '' },
-					{ text: t('Réseau / Proxy / DNS'), color: SECC, dot: '' },
-					{ text: t('Hyperviseurs / VMs'), color: ACC, dot: '' },
-					{ text: t('Stockage / LAN'), color: D3, dot: '' },
-					{ text: t('En ligne'), color: INK, dot: 'up' },
-					{ text: t('Hors ligne'), color: INK, dot: 'down' }
-				]
-			]
-		: down.length
+		? hasSpeed
 			? [
-					[
-						{
-							text: `${count} : ${down.map((n) => n.name).join(', ')}`,
-							color: RED_TEXT,
-							dot: 'down'
-						}
-					],
-					[{ text: count, color: RED_TEXT, dot: 'down' }]
+					[...families, ...states, long],
+					[...families, ...states, short],
+					[...states, long],
+					[short]
 				]
-			: [
-					[{ text: `${hosts} · ${guestCount(stats.guests)}`, color: INK, dot: '' }],
-					[{ text: hosts, color: INK, dot: '' }]
-				];
+			: [[...families, ...states], [...states]]
+		: down.length
+			? hasSpeed
+				? [[named, long], [named, short], [named], [fallen(count), short], [fallen(count)]]
+				: [[named], [fallen(count)]]
+			: hasSpeed
+				? [[both, long], [both, short], [calm(hosts), short], [both], [calm(hosts)]]
+				: [[both], [calm(hosts)]];
 	for (const list of choices) {
 		let x = M;
 		const placed = list.map((item) => {
-			const mark = item.dot ? 20 : lite ? 0 : 36;
+			const mark = item.dot ? 20 : lite && !item.wedge ? 0 : 36;
 			const at = { ...item, x, mark };
 			x += mark + wOf(item.text) + 26;
 			return at;

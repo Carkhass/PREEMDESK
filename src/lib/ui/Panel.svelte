@@ -4,6 +4,7 @@
 	import { BARE_PANEL, CARD_SOURCE } from './panel-context.js';
 	import SourceMenu from './SourceMenu.svelte';
 	import { rootRem } from '#lib/fx/rem.js';
+	import { TALL_GLITCH_PX } from '#lib/fx/glitch.js';
 	import { rhythmLabel } from '#lib/widgets/refresh.js';
 
 	/**
@@ -57,6 +58,7 @@
 		 *   picker: import('./panel-context.js').SourcePicker | null,
 		 *   link: { href: string, name: string } | null,
 		 *   name?: string | null,
+		 *   severity?: import('#lib/sources/common.js').Severity | null,
 		 *   rhythm?: import('./panel-context.js').CardRhythm | null
 		 * } | undefined} */ (getContext(CARD_SOURCE));
 	/** Le rythme de la carte, dit au survol du titre : l'âge du relevé se lit au moment du survol. */
@@ -75,6 +77,8 @@
 	const link = $derived(sourcing?.link ?? null);
 	const ready = $derived(status !== 'down' && status !== 'loading' && hasData);
 	const down = $derived(status === 'down' || (status !== 'loading' && !hasData));
+	const mutedDown = $derived(down && sourcing?.severity === 'info');
+	const warnDown = $derived(down && sourcing?.severity === 'warning');
 	/** La source du titre : celle des données, sinon, hors ligne, celle que la carte lit. */
 	const named = $derived(source ?? (down ? (sourcing?.name ?? undefined) : undefined));
 	/** Plusieurs sources réunies : leur nombre, le titre s'allongerait à chacune ; leurs noms au survol. */
@@ -162,6 +166,8 @@
 	style:--actions-w="{actionsWidth}px"
 	style:--state-w="{stateWidth}px"
 	class:glitch
+	class:glitch-tall={height >= TALL_GLITCH_PX}
+	class:cw-glitch-tall={height >= TALL_GLITCH_PX}
 	class:too-long={tooLong}
 	class:has-tab={!bare && !!tag && !tooLong}
 	class:online
@@ -194,7 +200,11 @@
 						class:linked={!!link}
 						class:views-wide-sr={ready && !!tagMenu}
 						style={down
-							? '--tag-bg:var(--color-red);--tag-ink:var(--color-red)'
+							? mutedDown
+								? '--tag-bg:var(--color-label);--tag-ink:var(--color-label)'
+								: warnDown
+									? '--tag-bg:var(--color-warn);--tag-ink:var(--color-warn)'
+									: '--tag-bg:var(--color-red);--tag-ink:var(--color-red)'
 							: tagColor
 								? `--tag-bg:${tagColor};--tag-ink:${tagColor}`
 								: undefined}
@@ -263,8 +273,19 @@
 		<p class="cw-label m-0 py-2">{t('Synchronisation…')}</p>
 	{:else}
 		<div class="flex items-center gap-2 py-2">
-			<span class="cw-dot" style="--dot:var(--color-red)"></span>
-			<p class="m-0 font-mono text-data text-bright">
+			<span
+				class="cw-dot"
+				style={mutedDown
+					? '--dot:var(--color-label)'
+					: warnDown
+						? '--dot:var(--color-warn)'
+						: '--dot:var(--color-red)'}
+			></span>
+			<p
+				class="m-0 font-mono text-data"
+				class:text-bright={!mutedDown}
+				class:text-label={mutedDown}
+			>
 				{t('HORS LIGNE')} <span class="text-label">· {t('source indisponible')}</span>
 			</p>
 		</div>
@@ -864,5 +885,8 @@
 	}
 	.glitch {
 		animation: cw-glitch 0.42s steps(1) 1;
+	}
+	.glitch.glitch-tall {
+		animation-name: cw-glitch-tall;
 	}
 </style>

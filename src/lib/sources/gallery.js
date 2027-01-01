@@ -1,6 +1,6 @@
 import { t } from '#lib/i18n/t.js';
 import * as v from 'valibot';
-import { Http, Secret } from './common.js';
+import { Http, Secret, Severity } from './common.js';
 
 const Text = v.pipe(v.string(), v.trim(), v.nonEmpty(), v.maxLength(200));
 /** @param {string} from */
@@ -77,7 +77,8 @@ export default {
 					v.uuid(() => t('attendu l’identifiant d’un album Immich'))
 				)
 			),
-			insecure: v.optional(v.boolean())
+			insecure: v.optional(v.boolean()),
+			severity: Severity
 		}),
 		v.check(
 			(value) => value.from !== 'immich' || (!!value.url && !!value.key),
@@ -95,6 +96,7 @@ export default {
 		insecure: 'immich : accepter un certificat auto-signé.'
 	},
 	cards: ['gallery'],
+	severity: 'info',
 	page: false,
 	site: (values) => {
 		if (values.from === 'folder') return null;

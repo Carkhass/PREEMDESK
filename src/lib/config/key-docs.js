@@ -154,7 +154,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'providers.*.href':
 		"Adresse qu'ouvre le titre de la carte de cette source, si elle diffère de celle qu'appelle le serveur (nom public, port de l'interface). Absente : url.",
 	'providers.*.severity':
-		'Gravité des alertes de cette source : critical (onglet ALERTE), warning (carte Alertes) ou info (journal). critique et alerte, les mots d’avant, restent acceptés.',
+		'Gravité des alertes de cette source : critical (onglet ALERTE), warning (carte Alertes) ou info (journal seul, sans faire passer le POULS ni les panneaux LCD en alerte ; défaut de gallery, facts et weather). critique et alerte, les mots d’avant, restent acceptés.',
 
 
 	zones:
@@ -408,7 +408,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.options.url':
 		"Carte Page : l'adresse de la page qu'elle montre (http ou https), un panneau Grafana (lien « Embed », d-solo), une page de statut. Le service doit accepter d'être intégré (X-Frame-Options, frame-ancestors) ; une page en http ne s'ouvre pas dans Preemdesk en https. OUVRIR ↗ la montre dans un onglet. Se règle depuis la roue crantée de la carte.",
 	'layout.widgets.*.options.view':
-		'Carte API : numbers (une case par champ, défaut) ou list (une ligne par élément du tableau options.list).',
+		'Carte API : numbers (une case par champ, défaut) ou list (une ligne par élément du tableau options.list). Carte Git : auto (défaut : tuiles de 2 à 6 dépôts affichés, tableau à partir de 7, détail pour 1), tiles (tuiles), table (tableau) ou detail (vue détaillée à onglets). Configurable via la roue crantée (VUE).',
 	'layout.widgets.*.options.list':
 		'Carte API en liste : le chemin du tableau de la réponse (data.items) ; ses champs sont lus dans chaque élément.',
 	'layout.widgets.*.options.fields':
@@ -416,7 +416,7 @@ const DOCS = /** @type {Record<string, string>} */ ({
 	'layout.widgets.*.options.alert':
 		"Carte API : la condition qui la met en défaut et lève une alerte, { path, op, value, message } ; path : un champ de la réponse depuis la racine ; op : >, >=, <, <= (nombres), = ou != (texte : ok, true, 3) ; message : le titre de l'alerte (sinon le champ et sa valeur). Gravité : celle de la source. Un champ absent ne déclenche rien. Se règle depuis la roue crantée, CHAMPS › ALERTE.",
 	'layout.widgets.*.options.hide':
-		'Blocs masqués sur la carte. Hyperviseur : spec, metrics, drives (remplissage de chaque disque entier, Proxmox), foot ; Onduleur : model, battery, readout, trend ; Box : rates, devices, wifi, vpn, services, box ; Météo : details, hours, days ; Débit : test, meta, curves ; Lecture : recent, upcoming ; Téléchargements : active, stalled, done ; Réseau : checks, stats ; Invités : gauges ; Maison : summary, curves ; Stockage : volumes, disks, model, temp, wear ; Compteurs : movies, series, albums, books, photos, files, documents, requests (une case chacun), details (les lignes sous les chiffres). Configurable via la roue crantée (AFFICHER). Les alertes restent toujours visibles.',
+		'Blocs masqués sur la carte. Hyperviseur : spec, metrics, drives (remplissage de chaque disque entier, Proxmox), foot ; Onduleur : model, battery, readout, trend ; Box : rates, devices, wifi, vpn, services, box ; Météo : details, hours, days ; Débit : test, meta, curves ; Lecture : recent, upcoming ; Téléchargements : active, stalled, done ; Réseau : checks, stats ; Invités : gauges ; Maison : summary, curves ; Stockage : volumes, disks, model, temp, wear ; Switch : meta, poe, inspector, top ; Git : activity, traffic (détail), version, activity, commit, prs (tuiles), banner, version, activity, commit, prs, issues (tableau) ; Compteurs : movies, series, albums, books, photos, files, documents, requests (une case chacun), details (les lignes sous les chiffres). Configurable via la roue crantée (AFFICHER). Les alertes restent toujours visibles.',
 	'layout.widgets.*.options.range':
 		'Onduleur : durée de la courbe de consommation, en heures : 1, 6, 24, 168 (7 j), 720 (30 j) ou 8760 (1 an). Absent : 1 h. Se choisit depuis la carte (1 H ▾).',
 	'layout.widgets.*.sources':

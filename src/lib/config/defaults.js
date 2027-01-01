@@ -45,7 +45,7 @@ export const CONFIG = {
 				{ type: 'storage', col: 1 },
 				{ type: 'counters', col: 2 },
 				{ type: 'services', col: 2 },
-				{ type: 'tabs', col: 2, tabs: ['traffic', 'flow', 'releases'] },
+				{ type: 'tabs', col: 2, tabs: ['traffic', 'flow', 'releases', 'git'] },
 				{ type: 'plex-now', col: 2, row: /** @type {const} */ ('bottom') },
 				{ type: 'cameras', col: 2, row: /** @type {const} */ ('bottom') },
 				{ type: 'alerts', col: 3 },
@@ -90,6 +90,7 @@ export const CONFIG = {
 				'counters',
 				'plex-now',
 				'cameras',
+				'git',
 				'links'
 			]
 		}

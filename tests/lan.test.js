@@ -451,3 +451,495 @@ test('cadrage : la fiche décale la scène dans la place libre, et ne la rapetis
 		right: 750
 	});
 });
+
+test("étiquettes d'arcs Wi-Fi : aucun chevauchement, plusieurs tailles, une et trois bornes, filtres et export anonyme", async () => {
+	const { layoutScene, KIND_COLORS } = await import('#lib/widgets/lan/layout.js');
+	const { maskLan } = await import('#lib/export/mask.js');
+	const { setLocale } = await import('#lib/i18n/t.js');
+	setLocale('fr-FR');
+
+	const makeWifiScene = (/** @type {boolean} */ threeStars) => {
+		const devices = [
+			{
+				id: 'w0',
+				name: 'boitier',
+				kind: 'tv',
+				link: 'wired',
+				online: true,
+				place: { type: 'box', port: 'LAN 1' }
+			},
+			...Array.from({ length: 8 }, (_, i) => ({
+				id: `c${i}`,
+				name: `portable-${i}`,
+				kind: 'computer',
+				link: 'wifi',
+				online: true,
+				signal: -50 - i * 3,
+				down: i === 0 ? 500_000 : 1000,
+				up: 500,
+				star: 'box'
+			})),
+			...Array.from({ length: 4 }, (_, i) => ({
+				id: `p${i}`,
+				name: `tel-${i}`,
+				kind: 'phone',
+				link: 'wifi',
+				online: i < 3,
+				signal: i < 3 ? -52 - i * 6 : null,
+				down: i === 0 ? 900_000 : 1000,
+				up: 200,
+				star: 'box'
+			})),
+			...Array.from({ length: 3 }, (_, i) => ({
+				id: `t${i}`,
+				name: `tele-${i}`,
+				kind: 'tv',
+				link: 'wifi',
+				online: true,
+				signal: -58 - i * 5,
+				down: 300_000,
+				up: 100,
+				star: 'box'
+			})),
+			{
+				id: 'h0',
+				name: 'lampe-1',
+				kind: 'home',
+				link: 'wifi',
+				online: true,
+				signal: -65,
+				down: 200,
+				up: 100,
+				star: 'box'
+			},
+			{
+				id: 'h1',
+				name: 'lampe-2',
+				kind: 'home',
+				link: 'wifi',
+				online: true,
+				signal: -72,
+				down: 200,
+				up: 100,
+				star: 'box'
+			},
+			{
+				id: 's0',
+				name: 'mini-srv',
+				kind: 'server',
+				link: 'wifi',
+				online: true,
+				signal: -62,
+				down: 200,
+				up: 100,
+				star: 'box'
+			},
+			{
+				id: 'g0',
+				name: 'console-1',
+				kind: 'console',
+				link: 'wifi',
+				online: true,
+				signal: -60,
+				down: 200,
+				up: 100,
+				star: 'box'
+			},
+			{
+				id: 'o0',
+				name: 'module-1',
+				kind: 'other',
+				link: 'wifi',
+				online: true,
+				signal: -74,
+				down: 200,
+				up: 100,
+				star: 'box'
+			}
+		];
+		/** @type {any[]} */
+		const stars = [{ id: 'box', kind: 'box', link: null }];
+		if (threeStars) {
+			stars.push(
+				{ id: 'r1', kind: 'repeater', link: { signal: -54, wired: false } },
+				{ id: 'r2', kind: 'repeater', link: { signal: null, wired: true } }
+			);
+			devices.push(
+				{
+					id: 'r1t',
+					name: 'tele-etage',
+					kind: 'tv',
+					link: 'wifi',
+					online: true,
+					signal: -56,
+					down: 400_000,
+					up: 100,
+					star: 'r1'
+				},
+				{
+					id: 'r1p',
+					name: 'tel-etage',
+					kind: 'phone',
+					link: 'wifi',
+					online: true,
+					signal: -62,
+					down: 50_000,
+					up: 100,
+					star: 'r1'
+				},
+				{
+					id: 'r1h',
+					name: 'capteur-etage',
+					kind: 'home',
+					link: 'wifi',
+					online: true,
+					signal: -70,
+					down: 500,
+					up: 100,
+					star: 'r1'
+				},
+				{
+					id: 'r2c',
+					name: 'pc-atelier',
+					kind: 'computer',
+					link: 'wifi',
+					online: true,
+					signal: -58,
+					down: 150_000,
+					up: 100,
+					star: 'r2'
+				},
+				{
+					id: 'r2h',
+					name: 'cam-jardin',
+					kind: 'home',
+					link: 'wifi',
+					online: true,
+					signal: -64,
+					down: 200_000,
+					up: 100,
+					star: 'r2'
+				}
+			);
+		}
+		return /** @type {any} */ ({
+			source: 'box-test',
+			devices,
+			internet: { state: 'up', down: 1_000_000, up: 200_000 },
+			box: {
+				ports: [{ label: 'LAN 1', kind: 'device', device: 'w0', speed: 1000, behind: [], count: 1 }]
+			},
+			switches: [],
+			stars,
+			online: devices.filter((d) => d.online).length,
+			known: devices.length
+		});
+	};
+
+	const hit = (/** @type {number[]} */ a, /** @type {number[]} */ b) =>
+		a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+	const hitCircle = (
+		/** @type {number[]} */ r,
+		/** @type {number} */ cx,
+		/** @type {number} */ cy,
+		/** @type {number} */ rad
+	) => {
+		const dx = Math.max(r[0] - cx, 0, cx - r[2]);
+		const dy = Math.max(r[1] - cy, 0, cy - r[3]);
+		return dx * dx + dy * dy < rad * rad;
+	};
+	const verifyClean = (
+		/** @type {any} */ layout,
+		/** @type {number} */ viewScale,
+		/** @type {string} */ tag
+	) => {
+		for (let i = 0; i < layout.arcLabels.length; i++) {
+			const lbl = layout.arcLabels[i];
+			const [x0, y0, x1, y1] = lbl.box;
+			assert.ok(
+				x0 >= 0 && y0 >= 0 && x1 <= layout.width && y1 <= layout.height,
+				`${tag} hors scène : ${lbl.text}`
+			);
+			assert.ok(
+				lbl.size * Math.min(1, viewScale) >= 11,
+				`${tag} taille lisible >= 11 px : ${lbl.text}`
+			);
+			assert.equal(lbl.color, KIND_COLORS[lbl.kind], `${tag} couleur de l'arc`);
+			// Jamais sur une autre étiquette d'arc
+			for (const other of layout.arcLabels.slice(i + 1)) {
+				assert.ok(!hit(lbl.box, other.box), `${tag} chevauchement ${lbl.text} / ${other.text}`);
+			}
+			// Jamais dans le disque d'une étoile (points, liens Wi-Fi, repères dBm)
+			for (const s of layout.stars) {
+				assert.ok(
+					!hitCircle(lbl.box, s.x, s.y, s.sz * 136),
+					`${tag} ${lbl.text} entre dans l'étoile ${s.id}`
+				);
+			}
+			// Jamais sur un repère dBm ni un label répéteur
+			for (const rl of layout.ringLabels) {
+				assert.ok(
+					!hit(lbl.box, [rl.x - 18, rl.y - 10, rl.x + 18, rl.y + 4]),
+					`${tag} ${lbl.text} touche dBm`
+				);
+			}
+			for (const rlbl of layout.labels) {
+				assert.ok(
+					!hit(lbl.box, [rlbl.x - 4, rlbl.y - 10, rlbl.x + 70, rlbl.y + 18]),
+					`${tag} ${lbl.text} touche répéteur`
+				);
+			}
+			// Jamais sur un point Wi-Fi
+			for (const n of layout.nodes) {
+				const r = n.group ? 16 : 7;
+				assert.ok(
+					!hit(lbl.box, [n.x - r, n.y - r, n.x + r, n.y + r]),
+					`${tag} ${lbl.text} touche le point ${n.id}`
+				);
+			}
+		}
+	};
+
+	const baseFilters = { wifi: true, wired: true, offline: false, off: {}, open: {} };
+	for (const threeStars of [false, true]) {
+		const sc = makeWifiScene(threeStars);
+		for (const [label, viewScale, limit, aspect] of /** @type {const} */ ([
+			['2560', 1.4, 12, 16 / 9],
+			['1920', 1.0, 8, 16 / 9],
+			['moyenne', 0.72, 5, 4 / 3],
+			['petite', 0.5, 3, 1.2]
+		])) {
+			const layout = layoutScene(sc, baseFilters, { limit, picked: null, aspect, viewScale });
+			verifyClean(layout, viewScale, `${threeStars ? '3-bornes' : '1-borne'}/${label}`);
+			if (!threeStars && viewScale >= 1) {
+				const comp = layout.arcLabels.find((/** @type {any} */ l) => l.kind === 'computer');
+				assert.equal(comp?.text, 'ORDINATEURS · 8');
+			}
+		}
+	}
+
+	// Suit les filtres (classe masquée, hors ligne, Wi-Fi coupé) et les classes repliées.
+	const one = makeWifiScene(false);
+	const grouped = layoutScene(one, baseFilters, {
+		limit: 3,
+		picked: null,
+		aspect: 16 / 9,
+		viewScale: 1
+	});
+	assert.equal(grouped.arcLabels.find((/** @type {any} */ l) => l.kind === 'computer')?.count, 8);
+	const noComp = layoutScene(
+		one,
+		{ ...baseFilters, off: { computer: true } },
+		{ limit: 8, picked: null, aspect: 16 / 9, viewScale: 1 }
+	);
+	assert.equal(
+		noComp.arcLabels.find((/** @type {any} */ l) => l.kind === 'computer'),
+		undefined
+	);
+	const withOff = layoutScene(
+		one,
+		{ ...baseFilters, offline: true },
+		{ limit: 8, picked: null, aspect: 16 / 9, viewScale: 1 }
+	);
+	assert.equal(withOff.arcLabels.find((/** @type {any} */ l) => l.kind === 'phone')?.count, 4);
+	const noWifi = layoutScene(
+		one,
+		{ ...baseFilters, wifi: false },
+		{ limit: 8, picked: null, aspect: 16 / 9, viewScale: 1 }
+	);
+	assert.equal(noWifi.arcLabels.length, 0);
+
+	// Export anonyme : garde les types et comptes sans aucun nom d'appareil.
+	const masked = /** @type {any} */ (maskLan(one));
+	const exported = layoutScene(masked, baseFilters, {
+		limit: 12,
+		picked: null,
+		open: true,
+		roomy: true,
+		aspect: 16 / 9,
+		viewScale: 1,
+		allNodeLabels: true
+	});
+	verifyClean(exported, 1, 'export-anonyme');
+	assert.ok(exported.arcLabels.some((/** @type {any} */ l) => l.text === 'ORDINATEURS · 8'));
+	assert.ok(
+		exported.arcLabels.every((/** @type {any} */ l) => !/portable|tel-|tele-/i.test(l.text))
+	);
+});
+
+test('couleurs KIND_COLORS : écarts CIEDE2000 (normal, deutéranope, protanope), contraste et séparation des états/Wi-Fi', async () => {
+	const { KIND_COLORS } = await import('#lib/widgets/lan/layout.js');
+	const { THEMES } = await import('#lib/theme/themes.js');
+
+	const srgbToLin = (/** @type {number} */ c) =>
+		c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	const hexToLin = (/** @type {string} */ hex) =>
+		[1, 3, 5].map((i) => srgbToLin(parseInt(hex.slice(i, i + 2), 16) / 255));
+	const lum = (/** @type {string} */ hex) => {
+		const [r, g, b] = hexToLin(hex);
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	const contrast = (/** @type {string} */ hex, bg = '#07070b') => {
+		const l1 = lum(hex);
+		const l2 = lum(bg);
+		return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+	};
+	const DEUT = [
+		[0.367322, 0.860646, -0.227968],
+		[0.280085, 0.672501, 0.047413],
+		[-0.01182, 0.04294, 0.968881]
+	];
+	const PROT = [
+		[0.152286, 1.052583, -0.204868],
+		[0.114503, 0.786281, 0.099216],
+		[-0.003882, -0.048116, 1.051998]
+	];
+	const mat = (/** @type {number[]} */ lin, /** @type {number[][]} */ m) =>
+		m.map((r) => Math.max(0, Math.min(1, r[0] * lin[0] + r[1] * lin[1] + r[2] * lin[2])));
+	const linToLab = (/** @type {number[]} */ [r, g, b]) => {
+		const x = (0.4124564 * r + 0.3575761 * g + 0.1804375 * b) / 0.95047;
+		const y = 0.2126729 * r + 0.7151522 * g + 0.072175 * b;
+		const z = (0.0193339 * r + 0.119192 * g + 0.9503041 * b) / 1.08883;
+		const f = (/** @type {number} */ v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
+		const [fx, fy, fz] = [f(x), f(y), f(z)];
+		return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
+	};
+	const ciede2000 = (
+		/** @type {number[]} */ [L1, a1, b1],
+		/** @type {number[]} */ [L2, a2, b2]
+	) => {
+		const rad = Math.PI / 180;
+		const deg = 180 / Math.PI;
+		const C1 = Math.hypot(a1, b1);
+		const C2 = Math.hypot(a2, b2);
+		const Cbar = (C1 + C2) / 2;
+		const G = 0.5 * (1 - Math.sqrt(Cbar ** 7 / (Cbar ** 7 + 25 ** 7)));
+		const a1p = (1 + G) * a1;
+		const a2p = (1 + G) * a2;
+		const C1p = Math.hypot(a1p, b1);
+		const C2p = Math.hypot(a2p, b2);
+		const h1p = C1p === 0 ? 0 : (Math.atan2(b1, a1p) * deg + 360) % 360;
+		const h2p = C2p === 0 ? 0 : (Math.atan2(b2, a2p) * deg + 360) % 360;
+		const dLp = L2 - L1;
+		const dCp = C2p - C1p;
+		let dhp = 0;
+		if (C1p * C2p !== 0) {
+			const d = h2p - h1p;
+			dhp = Math.abs(d) <= 180 ? d : d > 180 ? d - 360 : d + 360;
+		}
+		const dHp = 2 * Math.sqrt(C1p * C2p) * Math.sin((dhp / 2) * rad);
+		const Lbp = (L1 + L2) / 2;
+		const Cbp = (C1p + C2p) / 2;
+		let hbp = h1p + h2p;
+		if (C1p * C2p !== 0) {
+			hbp =
+				Math.abs(h1p - h2p) <= 180
+					? (h1p + h2p) / 2
+					: h1p + h2p < 360
+						? (h1p + h2p + 360) / 2
+						: (h1p + h2p - 360) / 2;
+		}
+		const T =
+			1 -
+			0.17 * Math.cos((hbp - 30) * rad) +
+			0.24 * Math.cos(2 * hbp * rad) +
+			0.32 * Math.cos((3 * hbp + 6) * rad) -
+			0.2 * Math.cos((4 * hbp - 63) * rad);
+		const dTheta = 30 * Math.exp(-(((hbp - 275) / 25) ** 2));
+		const RC = 2 * Math.sqrt(Cbp ** 7 / (Cbp ** 7 + 25 ** 7));
+		const SL = 1 + (0.015 * (Lbp - 50) ** 2) / Math.sqrt(20 + (Lbp - 50) ** 2);
+		const SC = 1 + 0.045 * Cbp;
+		const SH = 1 + 0.015 * Cbp * T;
+		const RT = -Math.sin(2 * dTheta * rad) * RC;
+		return Math.sqrt(
+			(dLp / SL) ** 2 + (dCp / SC) ** 2 + (dHp / SH) ** 2 + RT * (dCp / SC) * (dHp / SH)
+		);
+	};
+	const delta = (/** @type {string} */ a, /** @type {string} */ b, mode = 'normal') => {
+		let l1 = hexToLin(a);
+		let l2 = hexToLin(b);
+		if (mode === 'deut') {
+			l1 = mat(l1, DEUT);
+			l2 = mat(l2, DEUT);
+		} else if (mode === 'prot') {
+			l1 = mat(l1, PROT);
+			l2 = mat(l2, PROT);
+		}
+		return ciede2000(linToLab(l1), linToLab(l2));
+	};
+
+	const keys = Object.keys(KIND_COLORS);
+	// Contraste >= 4.5:1 (et bien au-delà de 3:1) sur le fond sombre de la scène (#07070b)
+	for (const k of keys) {
+		assert.ok(contrast(KIND_COLORS[k], '#07070b') >= 4.5, `contraste insuffisant pour ${k}`);
+	}
+	// Séparation entre toutes les paires : minimum global >= 19 en vision normale (était 14,27)
+	for (let i = 0; i < keys.length; i++) {
+		for (let j = i + 1; j < keys.length; j++) {
+			const a = keys[i];
+			const b = keys[j];
+			const d = delta(KIND_COLORS[a], KIND_COLORS[b], 'normal');
+			assert.ok(d >= 19, `paire trop proche en vision normale : ${a}-${b} (${d.toFixed(2)})`);
+		}
+	}
+	// Trio autrefois confondu (ordinateurs, télés, téléphones) bien séparé en vision normale et daltonienne
+	assert.ok(delta(KIND_COLORS.computer, KIND_COLORS.tv, 'normal') >= 24);
+	assert.ok(delta(KIND_COLORS.computer, KIND_COLORS.tv, 'deut') >= 18);
+	assert.ok(delta(KIND_COLORS.computer, KIND_COLORS.tv, 'prot') >= 14);
+	assert.ok(delta(KIND_COLORS.phone, KIND_COLORS.tv, 'normal') >= 35);
+	assert.ok(delta(KIND_COLORS.phone, KIND_COLORS.computer, 'normal') >= 22);
+	// Loin des états (vert, orange, rouge) et des liaisons Wi-Fi var(--sec) des cinq thèmes
+	const states = ['#7bd66b', '#7ad46a', '#ff9f1c', '#ff1a1a'];
+	const secs = [...new Set(Object.values(THEMES).map((t) => t.sec))];
+	for (const k of ['tv', 'home', 'computer', 'phone']) {
+		for (const ref of [...states, ...secs]) {
+			const d = delta(KIND_COLORS[k], ref, 'normal');
+			assert.ok(d >= 18, `${k} (${KIND_COLORS[k]}) trop proche de ${ref} (${d.toFixed(2)})`);
+		}
+	}
+});
+
+test('filtres LAN : comptage des appareils masqués, normalisation et réinitialisation', async () => {
+	const { countHiddenLanDevices, defaultLanFilters, hasHiddenLanFilter, parseLanFilters } =
+		await import('#lib/widgets/lan/filters.js');
+
+	const devices = [
+		{ id: '1', online: true, link: 'wired', kind: 'server' },
+		{ id: '2', online: true, link: 'wifi', kind: 'phone' },
+		{ id: '3', online: true, link: 'wifi', kind: 'phone' },
+		{ id: '4', online: false, link: 'wifi', kind: 'phone' },
+		{ id: '5', online: false, link: 'wired', kind: 'computer' }
+	];
+
+	const def = defaultLanFilters();
+	assert.equal(countHiddenLanDevices(devices, def), 0);
+	assert.equal(hasHiddenLanFilter(def), false);
+
+	// Masquer Téléphones : 2 en ligne (le hors ligne ne compte pas tant que HORS LIGNE est coupé)
+	const noPhone = { ...def, off: { phone: true } };
+	assert.equal(countHiddenLanDevices(devices, noPhone), 2);
+	assert.equal(hasHiddenLanFilter(noPhone), true);
+
+	// Avec HORS LIGNE actif, le téléphone hors ligne s'ajoute au compte
+	assert.equal(countHiddenLanDevices(devices, { ...noPhone, offline: true }), 3);
+
+	// Masquer Wi-Fi + Téléphones ne compte pas deux fois les téléphones Wi-Fi
+	assert.equal(countHiddenLanDevices(devices, { ...noPhone, wifi: false }), 2);
+	assert.equal(countHiddenLanDevices(devices, { ...noPhone, wifi: false, offline: true }), 3);
+
+	// Masquer Câble : 1 en ligne, 2 avec hors ligne
+	assert.equal(countHiddenLanDevices(devices, { ...def, wired: false }), 1);
+	assert.equal(countHiddenLanDevices(devices, { ...def, wired: false, offline: true }), 2);
+
+	// Compatibilité avec le format localStorage existant
+	assert.deepEqual(
+		parseLanFilters({ wifi: false, wired: true, offline: true, off: { phone: true, tv: false } }),
+		{ wifi: false, wired: true, offline: true, off: { phone: true } }
+	);
+	assert.deepEqual(parseLanFilters(null), {
+		wifi: true,
+		wired: true,
+		offline: false,
+		off: {}
+	});
+});

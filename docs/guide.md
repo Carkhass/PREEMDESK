@@ -250,8 +250,9 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
 - **Historique et disponibilité.** Sous les alertes, la dispo des dernières 24 h et les derniers événements ;
   HISTORIQUE ouvre le détail : chaque service et invité Proxmox, le pire d'abord, sur 24 h, 7 j, 30 j ou 1 an, et le
   journal des alertes. Relevé par Preemdesk toutes les 30 s, page fermée aussi, gardé un an dans `history/`.
-  Les services non surveillés ou éteints exprès ne fournissent aucun relevé de disponibilité. Les pannes brèves
-  restent visibles même sur les longues durées.
+  Les services non surveillés ou éteints exprès ne fournissent aucun relevé de disponibilité. Une panne compte après
+  20 s sans réponse, confirmée par un second relevé : un raté isolé ou un service lent ne font pas de barre rouge. Les
+  pannes brèves mais confirmées restent visibles même sur les longues durées.
   Une barre vaut 1/96 de la durée (15 min sur 24 h, 1 h 45 sur 7 j), à son pire état ; une échelle de temps reste
   en haut. Survoler une barre trace sa tranche sur toutes les lignes et donne son heure et son état ; sur la ligne
   TOUT, ce qui était en panne ou dégradé à ce moment-là.
@@ -327,10 +328,13 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   sans rien pouvoir changer. `assistant.mcp.level` dit ce qui part : `facts` (défaut), `logs` (journaux des
   conteneurs aussi), `all` (sans pseudonymes, pour un modèle chez soi) ; les secrets de `.env` sont masqués à tous les
   niveaux. `PREEMDESK_READONLY` le coupe. Preemdesk ne contrôle pas ce que l'agent fait ensuite de ses lectures.
-- **Effets de l'alerte critique** (tracé ECG, bords rouges, gyrophare, son…) : panneau Réglages, sujet Alertes.
-  TESTER y déclenche un incident fictif sur le tableau, avec les effets en aperçu ; VU l'arrête. `?alerttest=1` dans
-  l'adresse le lance aussi, par exemple sur un écran mural. Sur un desk en étiquettes, le test ouvre aussi le tiroir
-  d'incident (sur trois vraies tuiles) et fait tomber l'étiquette Services.
+- **Bouton d'alerte & effets** (tracé ECG, bords rouges, gyrophare, son…) : une panne critique fait apparaître un
+  bouton rouge dans l'en-tête, à gauche de la loupe (`! 1 PLEX`, `! 5 PANNES`, `→2` si la panne est sur un autre desk, dont
+  l'onglet porte un losange). Il ouvre la liste (`VU`, `TOUT VU`, `ALLER`) et la referme au même endroit ; `Échap` aussi.
+  Rien ne bouge à son arrivée. Sur mobile, il est réduit à `! 1` et ouvre une feuille depuis le bas. Panneau Réglages,
+  sujet Alertes : TESTER déclenche un incident fictif avec les effets en aperçu ; VU l'arrête. `?alerttest=1` dans
+  l'adresse le lance aussi, par exemple sur un écran mural. Sur un desk en étiquettes (POULS), le tiroir des incidents
+  les montre déjà : le bouton n'apparaît que s'il est replié.
 - **Notifications.** Les alertes partent vers Discord, Telegram, ntfy, Gotify ou un webhook, même sans page ouverte ;
   RÉGLAGES › API ET SERVICES envoie un essai (voir [Notifications](#notifications)). Par destination, `remind: 6`
   rappelle toutes les 6 h une alerte qui dure, et `quiet: 23-7` ne laisse passer la nuit que le critique : le reste
@@ -442,13 +446,15 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   la carte Box. Sans UniFi, qui ne donne que des comptes.
 - **Réseau local.** La carte RÉSEAU LOCAL dessine chaque appareil là où il se branche : un fil par port de la box ou
   d'un switch SNMP, sa couleur disant la vitesse, et une étoile par borne Wi-Fi, où un point s'éloigne du centre quand
-  son signal faiblit. Les bascules du haut masquent le câble, le Wi-Fi, le hors ligne (caché d'abord) ou une classe ;
-  ce choix reste dans le navigateur. Un clic ouvre la fiche : état, port ou borne, signal, débit. Une classe trop
+  son signal faiblit. Le bouton FILTRES, à gauche de HORS LIGNE, coche la
+  connexion (Câble, Wi-Fi) et les types d'appareils à montrer, avec TOUT AFFICHER — choix enregistrés dans ce navigateur,
+  jamais dans le YAML, et appliqués aussi à l'export. Dès qu'un appareil est masqué, le bouton s'allume et donne leur
+  nombre (« FILTRES · 3 ») ; en mode kiosque, ces masquages sont ignorés. Un clic ouvre la fiche : état, port ou borne, signal, débit. Une classe trop
   nombreuse pour la place se replie en un point chiffré, que DÉPLIER ouvre. Plusieurs appareils derrière un même port
   (un switch non géré) se rangent sous un plot chiffré, qui garde le débit du port : déplié quand la place le permet, un clic
   le replie ou le déplie. Le bouton HORS LIGNE ajoute à gauche la liste des appareils hors ligne, chacun ouvrant sa fiche.
   Un clic sur une borne Wi-Fi l'agrandit, pour mieux en voir les appareils ; un clic dans le vide (ou Échap) désélectionne. Les comptes des
-  bascules sont ceux des appareils en ligne, sauf quand le hors ligne est affiché.
+  filtres sont ceux des appareils en ligne, sauf quand le hors ligne est affiché.
 - **Réseau :** le tunnel Cloudflare, le certificat et les filtres DNS d'un coup d'œil ; AdGuard, Pi-hole et
   Technitium s'additionnent dans les mêmes chiffres.
 - **Certificats & Domaines :** sans rien à configurer, chaque hôte en https que Preemdesk connaît (tuiles, sources, sites de
@@ -468,9 +474,10 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   cliquables ; un clic dans le vide relâche. Glisser au clic gauche ou au clic droit fait pivoter la scène en 3D, et la
   molette ou les boutons loupe (`−` / `%` / `+`, 72 % à 165 %) règlent le zoom. L'onglet **`PLAN 2D`** met
   tout à plat : le réseau en haut, un bloc par hôte avec ses invités dedans, le stockage et le réseau local (`+ LAN`).
-  La carte n'en montre que ce qui s'y lit (hôtes, nombre d'invités, pannes d'abord) ; le bouton plein écran, en bas à
-  droite, donne le plan complet. Survoler une machine ne laisse que ses liens, chacun dans son couloir avec
-  son débit ; un clic la garde isolée. Au repos, un point marque un branchement, un croisement sans point n'en est pas un. Molette,
+  La carte n'en montre que ce qui s'y lit, pannes d'abord ; le bouton plein écran, en bas à droite, donne le plan
+  complet. Les conteneurs Docker y sont des logos chez leur machine : leur nom sort au survol, ou au clavier avec Tab puis
+  les flèches. Un lien épais porte la vitesse de son câble ; fin, elle n'a pas été lue. Survoler une machine ne laisse que ses liens, chacun dans son couloir avec
+  son débit ; un clic la garde isolée et ouvre sa fiche. Au repos, un point marque un branchement, un croisement sans point n'en est pas un. Molette,
   pincement ou `−` / `+` zooment sous le pointeur, glisser déplace, le bouton `%` revient à la taille d'origine ; au
   clavier, Tab, Entrée, puis Échap pour relâcher et fermer.
 - **Exporter un schéma.** Le bouton **`EXPORT`**, à côté des onglets `3D ISO` et `PLAN 2D` et sur la carte Réseau local,
@@ -577,6 +584,23 @@ Ce que Preemdesk fait sans qu'on y pense, ou qu'on gagne à connaître.
   EN DÉFAUT, le champ en orange, une alerte part à la gravité de la source et marque sa tuile. Des modèles (Gitea ou
   Forgejo, Bazarr, Healthchecks, Syncthing) : à l'ajout de la source, ils remplissent l'adresse et l'en-tête ; dans
   CHAMPS › MODÈLE, ils cochent les champs et l'alerte.
+- **GitHub (carte GIT).** Source `github` sur `api.github.com` avec la liste de tes dépôts (`propriétaire/nom`) et un
+  jeton fin en lecture seule facultatif dans `.env` (`GITHUB_TOKEN`) : droits `Metadata`, `Contents`, `Actions` et
+  `Pull requests` (plus `Administration : read` facultatif pour le trafic 14 jours ; sans lui, le trafic se masque
+  discrètement). Dès 2 dépôts affichés, la carte grande ou étroite s'ouvre en vue d'ensemble (`AUTO` : **Tuiles** de 2
+  à 6 dépôts, **Tableau** avec bandeau « À traiter » à partir de 7 ; choix `AUTO / TUILES / TABLEAU / DÉTAIL` dans la
+  roue crantée, écrit dans `options.view`, avec blocs masquables propres à chaque vue). Cliquer ou valider au clavier sur
+  un dépôt ouvre son détail dans la même carte, avec le retour « ← TOUS LES DÉPÔTS » à l'endroit du clic (`Échap` ferme
+  et rend le focus au dépôt quitté). En détail, la carte place le dépôt et son activité en haut à gauche, mesure les
+  vraies hauteurs des lignes en `rem`, affiche la dernière version stable (ou la dernière pré-version signalée
+  « pré-version », jamais les brouillons) ainsi que le titre du commit ou de la PR sur chaque action. L'activité 12
+  semaines est étalée 1×/h (2 dépôts toutes les 4 s au premier chargement avec jeton) ; avec jeton, les conflits des 3
+  PR ouvertes les plus récentes de chaque dépôt sont vérifiés toutes les 15 min dès la vue d'ensemble (infobulle
+  « conflits non vérifiés » sans jeton ou au-delà des 3) ; trafic, détail des 5 PR les plus récentes et actions par PR
+  ne sont lus que pour le dépôt ouvert, relu au rythme de la carte. Sans jeton (60 req/h), le budget reste plafonné à
+  48 req/h activité comprise (l'activité cède la place si le budget manque, jamais les commits ni l'état de `main`). Depuis l'extérieur (`zone=outside`), les dépôts
+  privés (ou de visibilité inconnue) n'existent pas, ne déclenchent aucune lecture supplémentaire et le trafic ne part
+  jamais.
 
 ### Sécurité et accès
 

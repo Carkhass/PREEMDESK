@@ -15,13 +15,16 @@ import { printerAlerts } from './printer3d.js';
 import { kvmAlerts } from './kvm.js';
 import { syncAlerts } from './sync.js';
 import { automationsAlerts } from './automations.js';
+import { gitAlerts } from './git.js';
 import { providerInstances } from '#lib/config/instances.js';
 import { SOURCES } from '#lib/sources/index.js';
+import { tileOf } from './tile-of.js';
+import { CONFIRM_MS } from './http-ping.js';
+
+export { tileOf };
 
 const DEFAULT_DISK_PERCENT = 90;
 const DEFAULT_DISK_CRITICAL_PERCENT = 97;
-/** Une panne ne compte qu'après ce délai : une réponse perdue ne déclenche pas d'alarme. */
-const CONFIRM_MS = 20000;
 
 /** Gravité par défaut de chaque source, tirée de sa fiche. Le tag `severity` de la config la remplace. */
 const DEFAULT_SEVERITY = Object.fromEntries(
@@ -39,48 +42,13 @@ const DEFAULT_SEVERITY = Object.fromEntries(
  *   service?: string,
  *   short?: string,
  *   flappy?: boolean,
+ *   since?: number,
  *   foldedIds?: string[],
  *   warn?: boolean
  * }} Alert
  */
 
 const RANK = { info: 0, warning: 1, critical: 2 };
-
-/** @param {unknown} text */
-const compact = (text) =>
-	String(text ?? '')
-		.toLowerCase()
-		.replace(/[^a-z0-9]/g, '');
-
-/**
- * La tuile de Services d'une source : celle qui en lit une mesure (`metric: qbittorrent.torrents`),
- * sinon celle qui porte son nom (« Pi-hole » pour `pihole`), sinon la seule dont le nom contient le
- * sien ou y est contenu (« qBit »). Deux tuiles qui se ressemblent : aucune.
- * @param {any[] | undefined} services
- * @param {string} source
- * @returns {any | null}
- */
-export function tileOf(services, source) {
-	const list = services ?? [];
-	const id = compact(source);
-	return (
-		list.find((service) => String(service.metric ?? '').startsWith(`${source}.`)) ??
-		list.find((service) => compact(service.name) === id) ??
-		onlyOne(
-			list.filter((service) => {
-				const name = compact(service.name);
-				return name.length >= 4 && id.length >= 4 && (name.includes(id) || id.includes(name));
-			})
-		)
-	);
-}
-
-/**
- * La seule tuile d'une liste, sinon aucune : entre « qBit » et « qBittorrent VPN » pour
- * `qbittorrent`, c'est à `metric` de trancher, pas à l'ordre de la carte.
- * @param {any[]} tiles
- */
-const onlyOne = (tiles) => (tiles.length === 1 ? tiles[0] : null);
 
 /**
  * Les sources dont la gravité se règle (onglet GRAVITÉ du mode édition) : chacune de celles déclarées
@@ -101,9 +69,10 @@ export function severityChoices(providers) {
  * @returns {Severity}
  */
 export function severityOf(source, providers = {}) {
+	const kind = providers[source]?.kind ?? source;
 	return (
 		providers[source]?.severity ??
-		/** @type {Record<string, Severity>} */ (DEFAULT_SEVERITY)[source] ??
+		/** @type {Record<string, Severity>} */ (DEFAULT_SEVERITY)[kind] ??
 		'warning'
 	);
 }
@@ -182,6 +151,8 @@ export function foldIncidents(alerts, incidents) {
 			(worst, alert) => (alert && RANK[alert.severity] > RANK[worst] ? alert.severity : worst),
 			/** @type {Severity} */ ('info')
 		);
+		// Les pannes repliées sont déjà confirmées : l'incident part de la première, sans attendre de nouveau.
+		const since = [own, ...folded].flatMap((alert) => alert?.since ?? []).sort((a, b) => a - b)[0];
 		/** @type {Alert & { foldedIds?: string[] }} */
 		const alert = {
 			...own,
@@ -189,6 +160,7 @@ export function foldIncidents(alerts, incidents) {
 			title: t('alert.incident', { name: root.name, n: touched.length }),
 			meta: [root.reason, touched.map((link) => link.name).join(', ')].filter(Boolean).join(' · '),
 			severity,
+			since,
 			flappy: true,
 			foldedIds: own ? [...ids, own.id] : [...ids]
 		};
@@ -222,6 +194,7 @@ export function foldIncidents(alerts, incidents) {
  *   kvm?: any,
  *   sync?: any,
  *   automations?: any,
+ *   git?: { data: any, severity: Severity }[],
  *   switches?: { source: string, data: any, severity: Severity }[],
  *   zabbix?: { source: string, data: any, severity: Severity }[],
  *   down?: { id: string, name: string }[],
@@ -254,6 +227,7 @@ export function buildAlerts(
 		kvm,
 		sync,
 		automations,
+		git,
 		switches,
 		zabbix,
 		down,
@@ -278,6 +252,7 @@ export function buildAlerts(
 				meta: service.meta,
 				href: service.href,
 				severity: service.severity ?? 'warning',
+				since: service.since,
 				flappy: true
 			});
 		} else if (service.state === 'warn') {
@@ -374,6 +349,7 @@ export function buildAlerts(
 	alerts.push(...kvmAlerts(kvm?.kvms));
 	alerts.push(...syncAlerts(sync));
 	alerts.push(...automationsAlerts(automations));
+	for (const entry of git ?? []) alerts.push(...gitAlerts(entry.data, entry.severity));
 
 	/**
 	 * Une panne, une alerte : la tuile tombée d'une source garde seule sa ligne, à la plus haute gravité.
@@ -383,6 +359,8 @@ export function buildAlerts(
 	 */
 	const joinTile = (source, severity, note) => {
 		const tile = tileOf(services, source);
+		// La tuile se tait mais sa panne n'est pas confirmée : elle parlera pour les deux.
+		if (tile?.doubt) return true;
 		const alert = tile?.state === 'off' && alerts.find((a) => a.id === `service:${tile.name}`);
 		if (!alert) return false;
 		if (RANK[severity] > RANK[alert.severity]) alert.severity = severity;
@@ -456,11 +434,19 @@ export function buildAlerts(
 				warn: true
 			});
 		} else if (!check.ok && !check.unknown) {
-			const severity = severityOf(check.source, providers);
-			const note =
-				check.meta === t('injoignable')
-					? t('alert.source.apiToo')
-					: t('{name} : {message}', { name: check.name, message: check.meta });
+			const baseSeverity = severityOf(check.source, providers);
+			const isOutage = check.meta === t('injoignable');
+			// Une alerte secondaire d'un bloqueur DNS (filtrage en pause, pas une panne) reste `warning`
+			// sauf gravité explicitement écrite dans le YAML ; seule la source injoignable est critique.
+			const isDnsBlocker =
+				check.source === 'adguard' || check.source === 'pihole' || check.source === 'technitium';
+			const severity =
+				isDnsBlocker && !isOutage && !providers?.[check.source]?.severity
+					? 'warning'
+					: baseSeverity;
+			const note = isOutage
+				? t('alert.source.apiToo')
+				: t('{name} : {message}', { name: check.name, message: check.meta });
 			if (joinTile(check.source, severity, note)) continue;
 			alerts.push({
 				id: `check:${check.name}`,
@@ -506,13 +492,13 @@ export function createAlertTracker(clock = Date.now) {
 				if (!active.has(id)) known.delete(id);
 			}
 			const result = [];
-			for (const { flappy, foldedIds, ...alert } of alerts) {
+			for (const { flappy, foldedIds, since, ...alert } of alerts) {
 				let entry = known.get(alert.id);
 				if (!entry) {
 					// Si une panne de service déjà vue se replie sous un incident parent, conserver son « vu ».
 					const inherited = foldedIds?.map((id) => previous.get(id)).find(Boolean);
 					entry = {
-						since: inherited?.since ?? now,
+						since: inherited?.since ?? since ?? now,
 						title: alert.title,
 						seen: inherited?.seen ?? false
 					};

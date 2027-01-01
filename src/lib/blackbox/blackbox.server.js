@@ -352,6 +352,7 @@ export async function watchIncidents({ alerts, born, active, now }) {
 		} else if (now - box.end >= SETTLE_MS) await finish(box, sources, now);
 	}
 	const births = born
+		.filter((id) => !id.startsWith('git:'))
 		.map((id) => alerts.find((alert) => alert.id === id))
 		.filter(Boolean)
 		.sort((a, b) => Number(b.severity === 'critical') - Number(a.severity === 'critical'));

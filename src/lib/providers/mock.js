@@ -521,7 +521,17 @@ function buildDemo(lang) {
 			]
 		},
 		flow: DEMO_GRAPH,
-		topology: DEMO_GRAPH,
+		topology: {
+			...DEMO_GRAPH,
+			lineMbps: 2000,
+			containers: [
+				'sonarr radarr prowlarr overseerr bazarr qbittorrent gluetun gluetun-slskd slskd immich nextcloud paperless',
+				'vaultwarden audiobookshelf grafana uptime-kuma miniflux n8n portainer cloudflared'
+			]
+				.join(' ')
+				.split(' ')
+				.map((name) => ({ name, state: 'up', ip: '192.168.1.23' }))
+		},
 		lan: demoLan(pick),
 		'plex-now': {
 			source: 'tautulli',
@@ -2083,7 +2093,8 @@ function buildDemo(lang) {
 				'snmp.rate': '1.80 Gb/s',
 				'snmp.poe': '47/250 W'
 			}
-		}
+		},
+		git: buildDemoGit(pick)
 	};
 }
 
@@ -2473,6 +2484,466 @@ function demoLan(pick) {
 					href: null
 				}
 			]
+		}
+	};
+}
+
+/**
+ * Données factices de la carte Git : noms inventés de la maquette validée, activité 26 semaines,
+ * trafic 14 jours (dont un dépôt sans droit « Administration : read »).
+ * @param {<T>(fr: T, en: T) => T} pick
+ */
+function buildDemoGit(pick) {
+	const now = Date.now();
+	const min = 60_000;
+	const hr = 3_600_000;
+	const day = 86_400_000;
+
+	/** @param {number[]} pattern */
+	const makeActivity = (pattern) => {
+		const weeks26 = Array.from({ length: 182 }, (_, i) => {
+			const w = Math.floor(i / 7);
+			const d = i % 7;
+			const base = pattern[(w * 5 + d * 3) % pattern.length];
+			return d >= 5 && base > 2 ? Math.floor(base / 2) : base;
+		});
+		const total26 = weeks26.reduce((s, n) => s + n, 0);
+		const total12 = weeks26.slice(-84).reduce((s, n) => s + n, 0);
+		return { status: 'ok', weeks26, total12, total26 };
+	};
+
+	/** @param {number[]} views @param {number[]} clones @param {{ name: string, count: number, uniques: number }[]} referrers @param {{ path: string, count: number, uniques: number }[]} paths */
+	const makeTraffic = (views, clones, referrers, paths) => {
+		const days = views.map((v, i) => {
+			const date = dayKey(new Date(now - (views.length - 1 - i) * day));
+			const c = clones[i] ?? 0;
+			return {
+				date,
+				views: v,
+				viewsUniques: Math.max(1, Math.round(v * 0.31)),
+				clones: c,
+				clonesUniques: Math.max(1, Math.round(c * 0.48))
+			};
+		});
+		return {
+			status: 'ok',
+			viewsTotal: days.reduce((s, d) => s + d.views, 0),
+			viewsUniques: days.reduce((s, d) => s + d.viewsUniques, 0),
+			clonesTotal: days.reduce((s, d) => s + d.clones, 0),
+			clonesUniques: days.reduce((s, d) => s + d.clonesUniques, 0),
+			days,
+			referrers,
+			paths
+		};
+	};
+
+	const repos = [
+		{
+			id: 'nova/holo-relay',
+			owner: 'nova',
+			name: 'holo-relay',
+			href: 'https://github.com/nova/holo-relay',
+			branch: 'main',
+			isPublic: true,
+			error: null,
+			stars: 418,
+			openIssues: 14,
+			release: {
+				tag: 'v2.4.1',
+				publishedAt: now - 9 * day,
+				href: 'https://github.com/nova/holo-relay/releases/tag/v2.4.1'
+			},
+			mainCi: 'fail',
+			quiet: false,
+			reviewCount: 1,
+			conflictCount: 1,
+			prCount: 3,
+			runs: [
+				{
+					id: '9101',
+					name: 'CI // Build & Tests',
+					title: pick(
+						'fix(relay): corriger le dépassement de tampon sur trame tronquée',
+						'fix(relay): fix buffer overrun on truncated frame'
+					),
+					branch: 'main',
+					isMain: true,
+					status: 'fail',
+					durationSec: 222,
+					at: now - 14 * min,
+					sha: '8f3c2a1',
+					href: 'https://github.com/nova/holo-relay/actions/runs/9101'
+				},
+				{
+					id: '9102',
+					name: 'CI // Build & Tests',
+					title: pick(
+						'Pool de connexions WebSocket persistant',
+						'Persistent WebSocket connection pool'
+					),
+					branch: 'feat/ws-pool',
+					isMain: false,
+					status: 'ok',
+					durationSec: 175,
+					at: now - 48 * min,
+					sha: '4d91e0b',
+					href: 'https://github.com/nova/holo-relay/actions/runs/9102'
+				},
+				{
+					id: '9103',
+					name: 'Lint & Audit',
+					title: pick(
+						'Chiffrement ChaCha20 pour les flux UDP',
+						'ChaCha20 encryption for UDP streams'
+					),
+					branch: 'feat/chacha20',
+					isMain: false,
+					status: 'fail',
+					durationSec: 68,
+					at: now - 2 * hr,
+					sha: '9b20d11',
+					href: 'https://github.com/nova/holo-relay/actions/runs/9103'
+				},
+				{
+					id: '9104',
+					name: 'Release Docker',
+					title: pick('chore(release): v2.4.1', 'chore(release): v2.4.1'),
+					branch: 'main',
+					isMain: true,
+					status: 'ok',
+					durationSec: 312,
+					at: now - 1 * day,
+					sha: '3a7e410',
+					href: 'https://github.com/nova/holo-relay/actions/runs/9104'
+				}
+			],
+			prs: [
+				{
+					number: 139,
+					title: pick(
+						'Chiffrement ChaCha20 pour les flux UDP',
+						'ChaCha20 encryption for UDP streams'
+					),
+					author: 'm.sora',
+					at: now - 1 * day,
+					conflict: true,
+					checks: 'fail',
+					reviewRequested: false,
+					draft: false,
+					href: 'https://github.com/nova/holo-relay/pull/139'
+				},
+				{
+					number: 142,
+					title: pick(
+						'Pool de connexions WebSocket persistant',
+						'Persistent WebSocket connection pool'
+					),
+					author: 'k.valen',
+					at: now - 4 * hr,
+					conflict: false,
+					checks: 'ok',
+					reviewRequested: true,
+					draft: false,
+					href: 'https://github.com/nova/holo-relay/pull/142'
+				},
+				{
+					number: 136,
+					title: pick(
+						'Exporter les métriques en OpenTelemetry',
+						'Export metrics via OpenTelemetry'
+					),
+					author: 'r.chen',
+					at: now - 3 * day,
+					conflict: false,
+					checks: 'none',
+					reviewRequested: false,
+					draft: true,
+					href: 'https://github.com/nova/holo-relay/pull/136'
+				}
+			],
+			commits: [
+				{
+					sha: '8f3c2a1',
+					message: pick(
+						'fix(relay): corriger le dépassement de tampon sur trame tronquée',
+						'fix(relay): fix buffer overrun on truncated frame'
+					),
+					author: 'k.valen',
+					at: now - 14 * min,
+					ci: 'fail',
+					href: 'https://github.com/nova/holo-relay/commit/8f3c2a1'
+				},
+				{
+					sha: '3a7e410',
+					message: pick(
+						'perf(ring): préallouer les blocs de 64 Ko au démarrage',
+						'perf(ring): preallocate 64 KB blocks at startup'
+					),
+					author: 'm.sora',
+					at: now - 1 * day,
+					ci: 'ok',
+					href: 'https://github.com/nova/holo-relay/commit/3a7e410'
+				},
+				{
+					sha: '7c21f9e',
+					message: pick(
+						'docs(install): exemple systemd avec redémarrage doux',
+						'docs(install): systemd unit example with graceful reload'
+					),
+					author: 'r.chen',
+					at: now - 2 * day,
+					ci: 'ok',
+					href: 'https://github.com/nova/holo-relay/commit/7c21f9e'
+				},
+				{
+					sha: '1d08b55',
+					message: pick('chore(deps): monter libtls en 1.8.4', 'chore(deps): bump libtls to 1.8.4'),
+					author: 'k.valen',
+					at: now - 4 * day,
+					ci: 'ok',
+					href: 'https://github.com/nova/holo-relay/commit/1d08b55'
+				}
+			],
+			activity: makeActivity([0, 2, 4, 1, 6, 3, 0, 1, 5, 8, 2, 0, 3, 4, 1]),
+			traffic: makeTraffic(
+				[92, 114, 108, 126, 148, 134, 118, 156, 214, 248, 196, 172, 164, 178],
+				[6, 9, 8, 11, 14, 12, 9, 13, 18, 22, 15, 11, 10, 12],
+				[
+					{ name: 'github.com', count: 842, uniques: 312 },
+					{ name: 'news.ycombinator.com', count: 618, uniques: 244 },
+					{ name: 'reddit.com', count: 294, uniques: 121 },
+					{ name: 'lobste.rs', count: 146, uniques: 68 }
+				],
+				[
+					{ path: '/nova/holo-relay', count: 1240, uniques: 468 },
+					{ path: '/nova/holo-relay/releases', count: 412, uniques: 185 },
+					{ path: '/nova/holo-relay/blob/main/README.md', count: 268, uniques: 142 },
+					{ path: '/nova/holo-relay/issues', count: 138, uniques: 64 }
+				]
+			)
+		},
+		{
+			id: 'nova/pulse-agent',
+			owner: 'nova',
+			name: 'pulse-agent',
+			href: 'https://github.com/nova/pulse-agent',
+			branch: 'main',
+			isPublic: true,
+			error: null,
+			stars: 184,
+			openIssues: 6,
+			release: {
+				tag: 'v1.9.0',
+				publishedAt: now - 16 * day,
+				href: 'https://github.com/nova/pulse-agent/releases/tag/v1.9.0'
+			},
+			mainCi: 'ok',
+			quiet: false,
+			reviewCount: 1,
+			conflictCount: 0,
+			prCount: 1,
+			runs: [
+				{
+					id: '8201',
+					name: 'CI // Go Test',
+					branch: 'main',
+					isMain: true,
+					status: 'ok',
+					durationSec: 84,
+					at: now - 3 * hr,
+					sha: '5e12b8c',
+					href: 'https://github.com/nova/pulse-agent/actions/runs/8201'
+				},
+				{
+					id: '8202',
+					name: 'CI // Go Test',
+					branch: 'feat/nvme-smart',
+					isMain: false,
+					status: 'ok',
+					durationSec: 91,
+					at: now - 5 * hr,
+					sha: 'a904f22',
+					href: 'https://github.com/nova/pulse-agent/actions/runs/8202'
+				}
+			],
+			prs: [
+				{
+					number: 44,
+					title: pick('Lecture SMART NVMe sans privilège root', 'Rootless NVMe SMART readout'),
+					author: 'm.sora',
+					at: now - 5 * hr,
+					conflict: false,
+					checks: 'ok',
+					reviewRequested: true,
+					draft: false,
+					href: 'https://github.com/nova/pulse-agent/pull/44'
+				}
+			],
+			commits: [
+				{
+					sha: '5e12b8c',
+					message: pick(
+						'feat(sensors): lecture température GPU Intel Arc',
+						'feat(sensors): read Intel Arc GPU temperature'
+					),
+					author: 'k.valen',
+					at: now - 3 * hr,
+					ci: 'ok',
+					href: 'https://github.com/nova/pulse-agent/commit/5e12b8c'
+				},
+				{
+					sha: 'c209d44',
+					message: pick(
+						'fix(net): ignorer les interfaces veth éphémères',
+						'fix(net): ignore ephemeral veth interfaces'
+					),
+					author: 'r.chen',
+					at: now - 2 * day,
+					ci: 'ok',
+					href: 'https://github.com/nova/pulse-agent/commit/c209d44'
+				}
+			],
+			activity: makeActivity([0, 1, 3, 2, 0, 4, 1, 2, 0, 3, 2, 1]),
+			traffic: makeTraffic(
+				[42, 38, 51, 46, 62, 58, 49, 64, 71, 68, 55, 48, 53, 59],
+				[3, 4, 5, 4, 7, 6, 4, 6, 8, 7, 5, 4, 5, 6],
+				[
+					{ name: 'github.com', count: 312, uniques: 140 },
+					{ name: 'selfh.st', count: 164, uniques: 88 }
+				],
+				[
+					{ path: '/nova/pulse-agent', count: 486, uniques: 210 },
+					{ path: '/nova/pulse-agent/releases', count: 192, uniques: 94 }
+				]
+			)
+		},
+		{
+			id: 'kestrel/net-probe',
+			owner: 'kestrel',
+			name: 'net-probe',
+			href: 'https://github.com/kestrel/net-probe',
+			branch: 'main',
+			isPublic: true,
+			error: null,
+			stars: 62,
+			openIssues: 3,
+			release: {
+				tag: 'v0.8.2',
+				publishedAt: now - 24 * day,
+				href: 'https://github.com/kestrel/net-probe/releases/tag/v0.8.2'
+			},
+			mainCi: 'ok',
+			quiet: false,
+			reviewCount: 0,
+			conflictCount: 0,
+			prCount: 0,
+			runs: [
+				{
+					id: '7301',
+					name: 'CI // Rust Check',
+					branch: 'main',
+					isMain: true,
+					status: 'ok',
+					durationSec: 112,
+					at: now - 2 * day,
+					sha: 'b44c910',
+					href: 'https://github.com/kestrel/net-probe/actions/runs/7301'
+				}
+			],
+			prs: [],
+			commits: [
+				{
+					sha: 'b44c910',
+					message: pick(
+						'perf(icmp): réduire la gigue de mesure sur IPv6',
+						'perf(icmp): reduce IPv6 jitter measurement overhead'
+					),
+					author: 'a.kestrel',
+					at: now - 2 * day,
+					ci: 'ok',
+					href: 'https://github.com/kestrel/net-probe/commit/b44c910'
+				}
+			],
+			activity: makeActivity([0, 0, 2, 1, 0, 3, 0, 1, 2, 0, 1]),
+			traffic: {
+				status: 'forbidden',
+				viewsTotal: 0,
+				viewsUniques: 0,
+				clonesTotal: 0,
+				clonesUniques: 0,
+				days: [],
+				referrers: [],
+				paths: []
+			}
+		},
+		{
+			id: 'orbital/synth-themes',
+			owner: 'orbital',
+			name: 'synth-themes',
+			href: 'https://github.com/orbital/synth-themes',
+			branch: 'main',
+			isPublic: true,
+			error: null,
+			stars: 95,
+			openIssues: 2,
+			release: {
+				tag: 'v1.3.0',
+				publishedAt: now - 74 * day,
+				href: 'https://github.com/orbital/synth-themes/releases/tag/v1.3.0'
+			},
+			mainCi: 'ok',
+			quiet: true,
+			reviewCount: 0,
+			conflictCount: 0,
+			prCount: 0,
+			runs: [
+				{
+					id: '6401',
+					name: 'CSS Lint',
+					branch: 'main',
+					isMain: true,
+					status: 'ok',
+					durationSec: 24,
+					at: now - 74 * day,
+					sha: '91de3f0',
+					href: 'https://github.com/orbital/synth-themes/actions/runs/6401'
+				}
+			],
+			prs: [],
+			commits: [
+				{
+					sha: '91de3f0',
+					message: pick(
+						'style(palette): ajuster le contraste ambre OLED',
+						'style(palette): tune OLED amber contrast'
+					),
+					author: 'l.orb',
+					at: now - 74 * day,
+					ci: 'ok',
+					href: 'https://github.com/orbital/synth-themes/commit/91de3f0'
+				}
+			],
+			activity: makeActivity([0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0]),
+			traffic: makeTraffic(
+				[14, 18, 12, 15, 22, 19, 16, 14, 21, 17, 13, 15, 18, 16],
+				[1, 2, 1, 1, 3, 2, 1, 1, 2, 2, 1, 1, 2, 1],
+				[{ name: 'github.com', count: 142, uniques: 74 }],
+				[{ path: '/orbital/synth-themes', count: 184, uniques: 92 }]
+			)
+		}
+	];
+
+	return {
+		source: 'github',
+		provider: 'github',
+		authenticated: true,
+		selected: 'nova/holo-relay',
+		repos,
+		summary: {
+			total: repos.length,
+			failCount: 1,
+			reviewCount: 2,
+			conflictCount: 1
 		}
 	};
 }

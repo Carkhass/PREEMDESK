@@ -45,7 +45,8 @@ export const DEFAULT_REFRESH = {
 	network: 60,
 	counters: 300,
 	calendar: 1800,
-	releases: 1800
+	releases: 1800,
+	git: 300
 };
 
 /**

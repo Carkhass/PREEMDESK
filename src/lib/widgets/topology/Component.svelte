@@ -10,7 +10,7 @@
 	import { TOPOLOGY_DETECT } from '#lib/ui/panel-context.js';
 	import { maskTopology } from '#lib/export/mask.js';
 	import { saveExport, serializeSvgElement } from '#lib/export/svg-export.js';
-	import { layoutPlan } from './blueprint.js';
+	import { layoutPlan, planModel } from './blueprint.js';
 	import Blueprint2D from './Blueprint2D.svelte';
 	import PlanDrawing from './PlanDrawing.svelte';
 	import { createScene, isStill } from './scene.js';
@@ -50,13 +50,14 @@
 
 	const nodes = $derived(/** @type {any[]} */ (data?.nodes ?? []));
 	const links = $derived(/** @type {any[]} */ (data?.links ?? []));
-	const anomalies = $derived(nodes.filter((node) => node.state === 'down'));
+	const anomalies = $derived(nodes.filter((node) => node.state === 'down' && !node.unwatched));
 	// La liste suit l'ordre de lecture : la bordure, l'hôte, les invités, le reste.
 	const targets = $derived(
 		[...nodes].sort((a, b) => Number(Boolean(a.guest)) - Number(Boolean(b.guest)))
 	);
 
 	let wanted = $state('');
+	let ficheLeft = $state(false);
 	/** Cible verrouillée par un clic, ici ou dans Flux : ni le survol ni le scanner n'y touchent. */
 	const locked = $derived(picked && nodes.some((node) => node.id === picked) ? picked : null);
 	/** Curseur, doigt ou clavier dans la carte : le scanner laisse faire. */
@@ -75,6 +76,11 @@
 		clearTimeout(hoverTimer);
 		nodePick?.toggle(id === locked ? null : id);
 		if (id) wanted = id;
+		// Dans la carte, la fiche se pose sur le plan : du côté où la machine choisie n'est pas.
+		const [at, all] = [stageEl?.querySelector(`[data-id="${CSS.escape(id ?? '')}"]`), stageEl].map(
+			(el) => el?.getBoundingClientRect()
+		);
+		if (at && all) ficheLeft = at.x + at.width / 2 > all.x + all.width / 2;
 	}
 	/** @param {string | null} id */
 	function hover(id) {
@@ -104,6 +110,23 @@
 	const FS_OFF_MS = 600;
 	let viewMode = $state(/** @type {'3d' | '2d'} */ ('3d'));
 	let showLan2d = $state(true);
+	const model = $derived(data ? planModel(data) : null);
+	/** Nœuds et conteneurs en panne (sans doublon), identiques en 3D ISO et en Plan 2D. */
+	const downList = $derived(model?.stats.down ?? []);
+	const downCount = $derived(downList.length);
+	const downTitle = $derived(
+		downCount
+			? t('{n} en panne : {names}', {
+					n: downCount,
+					names: downList.map((item) => item.name).join(', ')
+				})
+			: undefined
+	);
+	/** Sélectionne la première machine en panne, ou l'hôte Docker d'un conteneur tombé. */
+	function focusDown() {
+		const target = anomalies[0]?.id ?? (model?.dockerHost || null);
+		if (target) pick(target);
+	}
 	/** L'export en cours : ses données, masquées ou non, et le plan qu'il dessine. @type {{ data: any, plan: import('./blueprint.js').Plan | null } | null} */
 	let exporting = $state(null);
 	/** @type {SVGSVGElement | undefined} */
@@ -562,6 +585,7 @@
 	<div
 		class="view"
 		class:flat={viewMode === '2d'}
+		class:card={viewMode === '2d' && !fullscreen}
 		bind:this={view}
 		use:holdNodePick={nodePick}
 		onclick={(event) => {
@@ -673,6 +697,8 @@
 				<aside
 					class="data font-mono"
 					class:alert={down}
+					class:left={ficheLeft}
+					class:away={!locked}
 					aria-label={t('Fiche de {name}', { name: selected.name })}
 				>
 					<span class="data-tab">DATA</span>
@@ -831,19 +857,26 @@
 	}}
 />
 
+{#snippet anomalyStatus(/** @type {boolean} */ showDetected)}
+	{#if downCount}
+		<span class="alarm-wrap">
+			<button type="button" class="alarm-btn" aria-label={downTitle} onclick={focusDown}>
+				<span class="alarm-text"
+					>{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: downCount })}</span
+				>
+			</button>
+			<span class="alarm-tip" role="tooltip">{downTitle}</span>
+		</span>
+	{:else}
+		{t({ one: '{n} NŒUD · NOMINAL', other: '{n} NŒUDS · NOMINAL' }, { n: nodes.length })}
+	{/if}
+	{#if showDetected && data.detected}· {t('DÉTECTÉ')}{/if}
+{/snippet}
+
 <Panel tag={t('TOPOLOGIE//HOMELAB')} {status} hasData={!!data} {tagAction}>
 	{#snippet aside()}
-		<span
-			class="font-mono text-[.7rem]"
-			class:alarm={anomalies.length}
-			class:text-label={!anomalies.length}
-		>
-			{#if anomalies.length}
-				{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: anomalies.length })}
-			{:else}
-				{t({ one: '{n} NŒUD · NOMINAL', other: '{n} NŒUDS · NOMINAL' }, { n: nodes.length })}
-			{/if}
-			{#if data.detected}· {t('DÉTECTÉ')}{/if}
+		<span class="font-mono text-[.7rem]" class:alarm={downCount} class:text-label={!downCount}>
+			{@render anomalyStatus(true)}
 		</span>
 	{/snippet}
 
@@ -931,12 +964,8 @@
 					>
 					<ExportMenu onexport={handleExport} />
 				</div>
-				<span class="fs-aside font-mono" class:alarm={anomalies.length}>
-					{#if anomalies.length}
-						{t({ one: '{n} ANOMALIE', other: '{n} ANOMALIES' }, { n: anomalies.length })}
-					{:else}
-						{t({ one: '{n} NŒUD · NOMINAL', other: '{n} NŒUDS · NOMINAL' }, { n: nodes.length })}
-					{/if}
+				<span class="fs-aside font-mono" class:alarm={downCount}>
+					{@render anomalyStatus(false)}
 				</span>
 				<button
 					type="button"
@@ -990,6 +1019,70 @@
 	}
 	.alarm {
 		color: var(--color-red);
+	}
+	.alarm-wrap {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+	}
+	.alarm-btn {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		justify-content: flex-end;
+		min-width: 44px;
+		min-height: 44px;
+		margin-block: -14px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-red);
+		font: inherit;
+		cursor: pointer;
+	}
+	.alarm-text {
+		text-decoration: underline dotted color-mix(in srgb, var(--color-red) 60%, transparent);
+		text-underline-offset: 2px;
+	}
+	.alarm-btn:focus-visible {
+		outline: none;
+	}
+	.alarm-btn:focus-visible .alarm-text {
+		outline: 2px solid var(--color-bright);
+		outline-offset: 2px;
+	}
+	.alarm-tip {
+		position: absolute;
+		top: calc(100% + 0.35rem);
+		right: 0;
+		z-index: 15;
+		width: max-content;
+		max-width: 22rem;
+		padding: 0.25rem 0.5rem;
+		border: 1px solid var(--color-red);
+		background: #05050a;
+		color: var(--color-bright);
+		font-size: 0.68rem;
+		line-height: 1.35;
+		white-space: normal;
+		text-align: left;
+		pointer-events: none;
+		opacity: 0;
+		visibility: hidden;
+		transition: opacity 0.14s ease;
+	}
+	.alarm-wrap:hover .alarm-tip,
+	.alarm-wrap:focus-within .alarm-tip {
+		opacity: 1;
+		visibility: visible;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.alarm-tip {
+			transition: none;
+		}
+	}
+	:global(.still) .alarm-tip {
+		transition: none;
 	}
 	.view {
 		position: relative;
@@ -1732,6 +1825,22 @@
 			width: 100%;
 			transform: none;
 		}
+	}
+
+	/* Le plan prend toute la carte. La fiche s'y pose au clic sur une machine, et repart avec le choix. */
+	.view.card .targets,
+	.view.card .data.away {
+		display: none;
+	}
+	.view.card .data {
+		position: absolute;
+		inset: 0 0 0 auto;
+		z-index: 4;
+		width: min(15.5rem, 100%);
+		transform: none;
+	}
+	.view.card .data.left {
+		inset: 0 auto 0 0;
 	}
 
 	/* La page défile là où les cartes s'empilent : le plan y prend la hauteur que son texte demande. */

@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { maskTopology } from '../src/lib/export/mask.js';
-import { layoutPlan, NAME, SEC } from '../src/lib/widgets/topology/blueprint.js';
+import { layoutPlan, LOGO, NAME, SEC } from '../src/lib/widgets/topology/blueprint.js';
 import { focusLinks } from '../src/lib/widgets/topology/lanes.js';
 import { fetchMockWidgets } from '#lib/providers/mock.js';
-import { markedHomelab, wiredHomelab } from './fixtures/homelab.js';
+import { planContainers } from '#lib/providers/portainer.js';
+import { KIND_LOGOS } from '#lib/widgets/services/logos.js';
+import { MARK, markedHomelab, wiredHomelab } from './fixtures/homelab.js';
 import { linkFaults } from './fixtures/plan-geometry.js';
 
 /** @typedef {NonNullable<ReturnType<typeof layoutPlan>>} Plan */
@@ -119,6 +121,7 @@ test('plan 2D : une panne ou une mesure ne déplace rien', () => {
 		const host = data.nodes.find((/** @type {any} */ n) => n.kind === 'host');
 		Object.assign(host, { cpu: 100, ram: 100 });
 		for (const link of data.links) link.rate = 987654321;
+		for (const c of data.containers) c.state = c.state === 'down' ? 'up' : 'down';
 		assert.equal(places(plan(data, view)), before, JSON.stringify(view));
 		Object.assign(host, { state: 'off', switchedOff: true, cpu: null, ram: null });
 		assert.equal(places(plan(data, view)), before, 'hôte éteint');
@@ -189,7 +192,9 @@ test('plan 2D : chaque bout de lien tient à un bloc ou à son réseau, sur une 
 			[500, 1100, true]
 		])) {
 			const made = plan(data, { width, height, lite, foot: 40 });
-			const core = new Set(made.model.core.map((/** @type {any} */ n) => n.id));
+			// La démo range presque tout son cœur chez l’hôte Docker : ses rangées sont celles de la bordure.
+			const parts = name === 'demo' ? made.model.edge : made.model.core;
+			const core = new Set(parts.map((/** @type {any} */ n) => n.id));
 			seen.add(new Set(made.tiles.filter((o) => core.has(o.id)).map((o) => o.y)).size);
 			for (const id of [undefined, ...made.model.nodes.map((/** @type {any} */ n) => n.id)])
 				assert.deepEqual(
@@ -234,4 +239,281 @@ test('plan 2D : le type et l’adresse d’un invité ne se séparent pas, un tu
 			.flatMap((tile) => tile.rows.flatMap((row) => row.items.map((item) => item.text)));
 	assert.ok(written('102').includes('LXC 102 · 198.51.100.3'));
 	assert.equal(written('vpn-a').slice(-2).join(' '), 'telechargeur, indexeur, films, sous-titres');
+});
+
+test('plan 2D : les conteneurs ne disent que leur nom, leur état et leur machine', () => {
+	const docker = {
+		list: [
+			{ name: 'films', state: 'running', image: 'secret/films', stack: 'media' },
+			{ name: 'notes', state: 'failing' },
+			{ name: 'essai', state: 'exited' }
+		]
+	};
+	assert.deepEqual(planContainers(docker, '192.0.2.5'), [
+		{ name: 'films', state: 'up', ip: '192.0.2.5' },
+		{ name: 'notes', state: 'down', ip: '192.0.2.5' },
+		{ name: 'essai', state: 'off', ip: '192.0.2.5' }
+	]);
+	// Sans adresse, aucune machine à qui les rattacher.
+	assert.deepEqual(planContainers(docker, undefined), []);
+	assert.deepEqual(planContainers(null, '192.0.2.5'), []);
+});
+
+/** @param {Plan} made */
+const texts = (made) =>
+	[...made.tiles.flatMap((o) => o.rows.flatMap((r) => r.items)), ...made.footText].map(
+		(o) => o.text
+	);
+/** @param {Plan} made */
+const marks = (made) => made.tiles.flatMap((o) => o.rows.flatMap((r) => r.logos ?? []));
+
+test('plan 2D : un logo par conteneur, celui en panne nommé, à toutes les tailles', () => {
+	const { data } = markedHomelab();
+	const fallen = data.containers[1].name;
+	const { data: hidden } = markedHomelab();
+	hidden.containers = [];
+	for (const [width, height, lite, logos] of /** @type {const} */ ([
+		[1951, 1204, false, 5],
+		[1395, 457, true, 5],
+		[1044, 332, true, 0],
+		[600, 420, true, 0],
+		[438, 181, true, 0]
+	])) {
+		const made = plan(data, { width, height, lite, foot: 38, tools: 160 });
+		if (logos) {
+			assert.equal(marks(made).length, logos, `${width}`);
+			assert.deepEqual(
+				marks(made).map((m) => m.state),
+				['up', 'down', 'off', 'up', 'up']
+			);
+		}
+		assert.ok(
+			texts(made).some((text) => text.includes(fallen)),
+			`${width} : ${fallen} nommé`
+		);
+		assert.deepEqual(faults(made), [], `${width}`);
+	}
+	// Sans conteneurs lus, rien de vide à leur place.
+	assert.equal(marks(plan(hidden)).length, 0);
+	assert.equal(plan(hidden).model.stats.down.length, 0);
+});
+
+test('plan 2D : un logo seul avec son nom grandit, à la même taille partout et sans déborder', () => {
+	for (const [width, height] of [
+		[1395, 457],
+		[1250, 400]
+	]) {
+		const made = plan(wiredHomelab(), { width, height, lite: true, foot: 38, tools: 160 });
+		const alone = made.tiles.filter((o) => o.sub && !o.cell && o.rows.length === 1);
+		const sizes = new Set(alone.map((o) => o.rows[0].size ?? LOGO));
+		assert.ok(alone.length > 5, `${width}`);
+		assert.equal(sizes.size, 1, `${width}`);
+		const [size] = sizes;
+		assert.ok(size > LOGO, `${width} : ${size}`);
+		assert.ok(alone.every((o) => size <= o.h && o.rows[0].items[0].x > size));
+		assert.deepEqual(faults(made), [], `${width}`);
+	}
+});
+
+test('plan 2D : un câble n’est épais que de sa vitesse lue, écrite dessus', () => {
+	const { data } = markedHomelab();
+	for (const [lineMbps, label] of /** @type {const} */ ([
+		[2000, '2 Gb/s'],
+		[500, '500 Mb/s'],
+		[2500, '2,5 Gb/s'],
+		[null, 'WAN']
+	])) {
+		const made = plan({ ...data, lineMbps });
+		const thick = made.links.filter((l) => l.mbps);
+		assert.equal(thick.length, lineMbps ? 1 : 0);
+		assert.equal(made.links.find((l) => l.color === 'var(--d4)')?.label, label);
+		for (const link of thick) assert.equal(link.label, label);
+		assert.equal(
+			made.footText.some((item) => item.text.startsWith('Épaisseur')),
+			Boolean(lineMbps)
+		);
+	}
+	// Sans la place d'écrire le chiffre, le lien reste fin et la légende d'épaisseur disparaît.
+	const small = plan(data, { width: 600, height: 420, lite: true });
+	assert.ok(small.links.every((l) => !l.mbps));
+	assert.equal(
+		small.footText.some((item) => item.text.startsWith('Épaisseur')),
+		false
+	);
+});
+
+test('plan 2D : anonyme, aucun logo ne trahit un service', () => {
+	const { data } = markedHomelab();
+	const ids = (/** @type {Plan} */ made) => [
+		...marks(made).map((m) => m.id),
+		...made.tiles.flatMap((o) => o.rows.flatMap((r) => r.logo ?? [])),
+		...made.panels.map((p) => p.logo)
+	];
+	assert.ok(ids(plan(data)).includes('sonarr'));
+	const allowed = new Set([...Object.values(KIND_LOGOS), 'service', 'docker', 'nas', 'router']);
+	const masked = plan(maskTopology(data));
+	assert.equal(marks(masked).length, 5);
+	assert.deepEqual(
+		ids(masked).filter((id) => !allowed.has(id)),
+		[]
+	);
+	assert.deepEqual(
+		texts(masked).filter((text) => text.match(MARK)),
+		[]
+	);
+});
+
+test('plan 2D (finition 1) : les invités réseau dans un hôte ne passent pas en majuscules, le haut, les hôtes et le stockage si', () => {
+	const demo = fetchMockWidgets(['topology']).topology.data;
+	const made = plan(demo, { width: 1951, height: 1204 });
+	const nameOf = (/** @type {Plan} */ p, /** @type {string} */ id) =>
+		p.tiles.find((t) => t.id === id && !t.cell)?.rows[0]?.items[0]?.text;
+	// Équipements du haut et hôtes en majuscules
+	assert.equal(nameOf(made, 'router'), 'ROUTEUR');
+	assert.equal(nameOf(made, 'host'), 'PVE-01');
+	assert.equal(made.panels.find((p) => p.kind === 'storage')?.title, 'NAS-01');
+	// Invités réseau logés dans l'hôte : pas en tout-majuscules à côté des autres invités
+	assert.equal(nameOf(made, 'proxy'), 'caddy');
+	assert.equal(nameOf(made, 'dns'), 'adguard');
+	assert.equal(nameOf(made, 'mqtt'), 'mosquitto');
+	assert.equal(nameOf(made, '100'), 'home-assistant');
+
+	// Casse d'origine conservée pour les noms mixtes ou en minuscules dans un hôte ; haut en majuscules.
+	const custom = structuredClone(wiredHomelab());
+	custom.nodes.find((/** @type {any} */ n) => n.id === 'dns').guest = '199';
+	custom.nodes.find((/** @type {any} */ n) => n.id === 'mqtt').guest = '198';
+	custom.nodes.push({
+		id: 'dns-mix',
+		kind: 'dns',
+		name: 'AdGuard',
+		role: 'dns',
+		type: 'LXC 197',
+		ip: '192.0.2.97',
+		state: 'up',
+		guest: '197'
+	});
+	const pCustom = plan(custom, { width: 1951, height: 1204 });
+	assert.equal(nameOf(pCustom, 'dns'), 'filtre-dns');
+	assert.equal(nameOf(pCustom, 'mqtt'), 'courrier');
+	assert.equal(nameOf(pCustom, 'dns-mix'), 'AdGuard');
+	assert.equal(nameOf(pCustom, 'proxy'), 'PORTIER');
+	assert.equal(nameOf(pCustom, 'host'), 'PVE-1');
+	assert.equal(pCustom.panels.find((p) => p.kind === 'storage')?.title, 'COFFRE');
+});
+
+test('plan 2D / 3D (finition 3) : les conteneurs en panne comptent sans doublon avec un nœud du graphe, hors éteints et non surveillés', async () => {
+	const { planModel } = await import('../src/lib/widgets/topology/blueprint.js');
+	const { data } = markedHomelab({ hosts: 1, guests: 2, lan: 0 });
+	const guest = data.nodes.find((/** @type {any} */ n) => n.kind === 'guest');
+	// Un conteneur tombé qui est aussi un nœud VPN du graphe + un conteneur tombé sans nœud dédié.
+	data.nodes.push(
+		{
+			id: 'vpn-gluetun',
+			kind: 'vpn',
+			name: 'GLUETUN',
+			state: 'down',
+			unwatched: false,
+			switchedOff: false,
+			guest: null
+		},
+		{
+			id: 'off-vm',
+			kind: 'guest',
+			name: 'vm-eteinte',
+			state: 'off',
+			unwatched: false,
+			switchedOff: true,
+			guest: '150'
+		},
+		{
+			id: 'unwatched-vm',
+			kind: 'guest',
+			name: 'vm-muette',
+			state: 'down',
+			unwatched: true,
+			switchedOff: false,
+			guest: '151'
+		}
+	);
+	data.containers = [
+		{ name: 'gluetun', state: 'down', ip: guest.ip },
+		{ name: 'encodeur-video', state: 'down', ip: guest.ip },
+		{ name: 'arrete-volontaire', state: 'off', ip: guest.ip }
+	];
+	for (const lite of [false, true]) {
+		const m = planModel(data, false, lite);
+		const names = m.stats.down.map((d) => d.name.toLowerCase()).sort();
+		assert.deepEqual(
+			names,
+			['encodeur-video', 'gluetun'],
+			`lite=${lite} : gluetun compté une seule fois, encodeur-video inclus, éteints/non surveillés exclus`
+		);
+	}
+	// Si l'hôte Docker lui-même est éteint exprès ou non surveillé, ses conteneurs ne comptent pas.
+	const quiet = structuredClone(data);
+	quiet.nodes.find((/** @type {any} */ n) => n.id === guest.id).state = 'off';
+	assert.deepEqual(
+		planModel(quiet, false, false).stats.down.map((d) => d.name.toLowerCase()),
+		['gluetun']
+	);
+
+	// Conteneur en panne homonyme d'un nœud réseau resté en ligne : compte une fois (lite et complet).
+	// Homonyme d'un nœud éteint exprès ou non surveillé : ne compte pas.
+	const { data: netCase } = markedHomelab({ hosts: 1, guests: 1, lan: 0 });
+	const dockerGuest = netCase.nodes.find((/** @type {any} */ n) => n.kind === 'guest');
+	netCase.nodes = netCase.nodes.filter(
+		(/** @type {any} */ n) => n.kind !== 'proxy' && n.kind !== 'dns'
+	);
+	netCase.nodes.push(
+		{
+			id: 'proxy',
+			kind: 'proxy',
+			name: 'CADDY',
+			state: 'up',
+			unwatched: false,
+			switchedOff: false,
+			guest: null
+		},
+		{
+			id: 'dns-off',
+			kind: 'dns',
+			name: 'ADGUARD',
+			state: 'off',
+			unwatched: false,
+			switchedOff: true,
+			guest: null
+		},
+		{
+			id: 'vpn-unw',
+			kind: 'vpn',
+			name: 'WIRE',
+			state: 'unknown',
+			unwatched: true,
+			switchedOff: false,
+			guest: null
+		},
+		{
+			id: 'vpn-down',
+			kind: 'vpn',
+			name: 'GLUETUN',
+			state: 'down',
+			unwatched: false,
+			switchedOff: false,
+			guest: null
+		}
+	);
+	netCase.containers = [
+		{ name: 'caddy', state: 'down', ip: dockerGuest.ip },
+		{ name: 'adguard', state: 'down', ip: dockerGuest.ip },
+		{ name: 'wire', state: 'down', ip: dockerGuest.ip },
+		{ name: 'gluetun', state: 'down', ip: dockerGuest.ip }
+	];
+	for (const lite of [false, true]) {
+		const m = planModel(netCase, false, lite);
+		assert.deepEqual(
+			m.stats.down.map((d) => d.name.toLowerCase()).sort(),
+			['caddy', 'gluetun'],
+			`lite=${lite} : caddy (nœud up) compte une fois, gluetun (nœud down) une fois, adguard (off) et wire (unwatched) exclus`
+		);
+	}
 });

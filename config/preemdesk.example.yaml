@@ -97,7 +97,9 @@ appearance:
 # notes: { dir: /vault }
 # Chaque carte lit `options: { file: Courses.md }` (notes.md par défaut), relatif à ce dossier.
 # Gravité : ajoute `severity: critical | warning | info` à un service ou à un provider (critique et alerte,
-# les mots d'avant, restent acceptés).
+# les mots d'avant, restent acceptés). Par défaut : `critical` pour les hôtes, proxies (caddy, traefik, npm),
+# DNS (adguard, pihole, technitium), domotique (homeassistant) et médias (plex, jellyfin, emby) ; `info` pour
+# gallery, facts et weather (journal seul, carte en gris, sans alerte dans le POULS) ; `warning` pour le reste.
 # Seuils des alertes, communs à tout le tableau (défauts ci-dessous). Ils remplacent les options d'une carte alerts.
 # alerts:
 #   stalledTorrentDays: 30   # torrent bloqué depuis plus de N jours, de 1 à 365
@@ -256,6 +258,13 @@ providers:
   # une authentification basique.
   # npm: { url: http://192.0.2.10:81, login: "${NPM_LOGIN}" }
   # traefik: { url: http://192.0.2.10:8080 }
+  # GitHub (carte GIT, api.github.com fixe) : liste de dépôts propriétaire/nom (20 au plus).
+  # Jeton fin (Fine-grained PAT) facultatif en lecture seule dans .env (${GITHUB_TOKEN}) : Metadata, Contents,
+  # Actions, Pull requests (5 000 req/h ; sans jeton : 60 req/h, budget local <= 48 req/h).
+  # Droit « Administration : read » facultatif pour le trafic 14 jours. Hors LAN, seuls les dépôts publics
+  # s'affichent, sans trafic. Option de carte `options: { view: auto | tiles | table | detail }` (défaut auto :
+  # tuiles de 2 à 6 dépôts affichés, tableau dès 7, détail pour 1 ; réglable dans la roue crantée).
+  # github: { repos: [owner/repo, org/other], key: "${GITHUB_TOKEN}" }
   # Plusieurs sources du même service : un nom libre (minuscules, chiffres, tirets) et `kind`.
   # Une carte choisit la sienne avec `sources: [pve-garage]` ; sans `sources`, elle prend la première.
   # pve-garage: { kind: proxmox, url: https://pve-02.lan:8006, node: pve-02, token: "${PVE2_TOKEN}" }

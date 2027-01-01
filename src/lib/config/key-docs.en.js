@@ -155,7 +155,7 @@ export const DOCS_EN = {
 	'providers.*.href':
 		'URL opened when clicking the card title, if different from the server-side url (public hostname, UI port). Defaults to url.',
 	'providers.*.severity':
-		'Alert severity for this source: critical (ALERT tab), warning (Alerts card) or info (log). Legacy French values critique and alerte are still accepted.',
+		'Alert severity for this source: critical (ALERT tab), warning (Alerts card) or info (log only, does not turn PULSE or LCD panels into alerts; default for gallery, facts and weather). Legacy French values critique and alerte are still accepted.',
 
 	zones:
 		'Controls where a visit comes from. On the local network everything is allowed; from outside (Cloudflare or non-LAN IP), Preemdesk is display-only (no terminal, settings or writes). Unknown visits default to outside. Use ?zone=outside to preview and ?zone=lan to return.',
@@ -426,7 +426,7 @@ export const DOCS_EN = {
 	'layout.widgets.*.options.url':
 		'Web Page card: embedded page URL (http or https), e.g. Grafana embed (d-solo) or status page. Must allow framing (X-Frame-Options, frame-ancestors); HTTP pages cannot embed inside HTTPS Preemdesk. OPEN ↗ opens in a new tab. Editable via card gear.',
 	'layout.widgets.*.options.view':
-		'API card: numbers (one tile per field, default) or list (one row per item in options.list).',
+		'API card: numbers (one tile per field, default) or list (one row per item in options.list). Git card: auto (default: tiles for 2–6 visible repos, table for 7+, detail for 1), tiles, table or detail (tabbed detail view). Configurable via card gear (VIEW).',
 	'layout.widgets.*.options.list':
 		'API list card: dot-path to the array in the JSON response (data.items); fields are read from each element.',
 	'layout.widgets.*.options.fields':
@@ -434,7 +434,7 @@ export const DOCS_EN = {
 	'layout.widgets.*.options.alert':
 		'API card: alert condition, { path, op, value, message }; path from response root; op: >, >=, <, <= (numbers), = or != (text: ok, true, 3); message: custom alert title. Severity comes from the source. Missing field does not alert. Editable via card gear › FIELDS › ALERT.',
 	'layout.widgets.*.options.hide':
-		'Blocks hidden on the card. Hypervisor: spec, metrics, drives (fill of each whole disk, Proxmox), foot; UPS: model, battery, readout, trend; Router: rates, devices, wifi, vpn, services, box; Weather: details, hours, days; Speed: test, meta, curves; Now Playing: recent, upcoming; Downloads: active, stalled, done; Network: checks, stats; Guests: gauges; Home: summary, curves; Storage: volumes, disks, model, temp, wear; Counters: movies, series, albums, books, photos, files, documents, requests (one tile each), details (the lines under the numbers). Configurable via card gear (SHOW). Alerts always stay visible.',
+		'Blocks hidden on the card. Hypervisor: spec, metrics, drives (fill of each whole disk, Proxmox), foot; UPS: model, battery, readout, trend; Router: rates, devices, wifi, vpn, services, box; Weather: details, hours, days; Speed: test, meta, curves; Now Playing: recent, upcoming; Downloads: active, stalled, done; Network: checks, stats; Guests: gauges; Home: summary, curves; Storage: volumes, disks, model, temp, wear; Switch: meta, poe, inspector, top; Git: activity, traffic (detail), version, activity, commit, prs (tiles), banner, version, activity, commit, prs, issues (table); Counters: movies, series, albums, books, photos, files, documents, requests (one tile each), details (the lines under the numbers). Configurable via card gear (SHOW). Alerts always stay visible.',
 	'layout.widgets.*.options.range':
 		'UPS: power draw graph range in hours: 1, 6, 24, 168 (7d), 720 (30d) or 8760 (1y). Default: 1h. Selectable on the card (1H ▾).',
 	'layout.widgets.*.sources':

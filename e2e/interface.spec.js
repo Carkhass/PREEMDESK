@@ -230,22 +230,25 @@ test.describe('avec les sources factices', () => {
 				const frame = () => new Promise((done) => requestAnimationFrame(done));
 				const root = document.documentElement;
 				const wide = root.scrollWidth;
-				/** @type {Animation | undefined} */
-				let slide;
+				/** @type {Animation[]} */
+				let slides = [];
 				document.body.dispatchEvent(
 					new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
 				);
-				for (let i = 0; i < 20 && !slide; i++) {
+				for (let i = 0; i < 20 && !slides.length; i++) {
 					await frame();
-					slide = document
+					slides = document
 						.getAnimations()
-						.find(({ effect }) =>
-							/** @type {KeyframeEffect} */ (effect).target?.matches('.track.sliding')
+						.filter(({ effect }) =>
+							/** @type {KeyframeEffect} */ (effect).target?.matches('.track.sliding > .desk')
 						);
 				}
 				// À mi-course, les deux desks sont à l'écran.
-				slide?.pause();
-				if (slide) slide.currentTime = 60;
+				for (const s of slides) {
+					s.pause();
+					s.currentTime = 60;
+				}
+				const slide = slides[0];
 				// La carte garde sa propre découpe, la même au repos.
 				const titles = [...document.querySelectorAll('.desk:not(.off) .card .title')];
 				const cut = titles.flatMap((title) => {
@@ -924,7 +927,7 @@ test.describe('avec les sources factices', () => {
 		}).toPass();
 		await expect(drawer.locator('.root-why')).toContainText('4 touchés');
 		await expect(drawer.locator('.hit')).toHaveCount(4);
-		await expect(page.getByText('gluetun tombé, 4 services touchés').first()).toBeVisible();
+		await expect(page.getByRole('alert')).toContainText('gluetun tombé, 4 services touchés');
 		await expect(page.locator('.inc-h .v')).toHaveText('4 touchés');
 	});
 
@@ -1328,5 +1331,63 @@ energy:
 				.map((word) => word.textContent)
 		);
 		expect(cut).toEqual([]);
+	});
+
+	test('POULS : une galerie (gravité info) injoignable laisse le POULS NOMINAL, puis critical passe DÉGRADÉ', async ({
+		page
+	}) => {
+		// 1. Galerie Immich injoignable, gravité par défaut (`info`) -> POULS reste NOMINAL, carte Galerie grise
+		await configure(
+			page,
+			original
+				.replace(
+					'providers:\n',
+					'providers:\n  gallery: { from: immich, url: "http://127.0.0.1:36729", key: "fake-key" }\n'
+				)
+				.replace('widgets: []', 'widgets: [{ type: gallery, col: 1 }]')
+		);
+		await page.goto('/');
+		const poulsTab = page.getByRole('tab', { name: /POULS/i });
+		if (await poulsTab.count()) await poulsTab.first().click();
+		await expect(page.locator('.bio')).toBeVisible();
+		await expect(page.locator('.bio')).not.toHaveClass(/\bdown\b/);
+		await expect(page.locator('.bio')).not.toContainText(/Galerie/i);
+		await expect(page.locator('.bio')).toContainText(/NOMINAL/i);
+
+		// 2. Même galerie configurée en `severity: warning` -> POULS orange (FONCTIONNEL, Avertissement, jamais rouge)
+		await configure(
+			page,
+			original
+				.replace(
+					'providers:\n',
+					'providers:\n  gallery: { from: immich, url: "http://127.0.0.1:36729", key: "fake-key", severity: warning }\n'
+				)
+				.replace('widgets: []', 'widgets: [{ type: gallery, col: 1 }]')
+		);
+		await page.goto('/');
+		if (await poulsTab.count()) await poulsTab.first().click();
+		await expect(page.locator('.bio')).toBeVisible();
+		await expect(page.locator('.bio')).toHaveClass(/\bwarn\b/);
+		await expect(page.locator('.bio')).not.toHaveClass(/\bdown\b/);
+		await expect(page.locator('.bio')).toContainText(/FONCTIONNEL/i);
+		await expect(page.locator('.bio')).toContainText(/Avertissement/i);
+		await expect(page.locator('.bio')).toContainText(/Galerie/i);
+
+		// 3. Même galerie configurée explicitement en `severity: critical` -> POULS rouge (DÉGRADÉ, Alerte critique)
+		await configure(
+			page,
+			original
+				.replace(
+					'providers:\n',
+					'providers:\n  gallery: { from: immich, url: "http://127.0.0.1:36729", key: "fake-key", severity: critical }\n'
+				)
+				.replace('widgets: []', 'widgets: [{ type: gallery, col: 1 }]')
+		);
+		await page.goto('/');
+		if (await poulsTab.count()) await poulsTab.first().click();
+		await expect(page.locator('.bio')).toBeVisible();
+		await expect(page.locator('.bio')).toHaveClass(/\bdown\b/);
+		await expect(page.locator('.bio')).toContainText(/DÉGRADÉ/i);
+		await expect(page.locator('.bio')).toContainText(/Galerie/i);
 	});
 });

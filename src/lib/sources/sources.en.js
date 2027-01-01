@@ -1021,6 +1021,25 @@ export const SOURCES_EN = {
 			key: 'GitLab Personal Access Token with read_api scope.'
 		}
 	},
+	github: {
+		name: 'GitHub',
+		help: 'Actions, Pull Requests, recent commits, commit activity and 14-day traffic for your GitHub repositories in the Git card.',
+		fields: {
+			repos: {
+				label: 'Repositories',
+				help: 'Repositories in owner/name format, comma-separated (up to 20).'
+			},
+			key: {
+				label: 'API token',
+				help: 'Optional (60 req/h without a token, 5,000 req/h with one). Read-only fine-grained PAT: Metadata, Contents, Actions, Pull requests. Optional "Administration: read" permission for 14-day traffic.'
+			}
+		},
+		docs: {
+			'': 'GitHub (api.github.com): Actions, Pull Requests, commits, activity and 14-day traffic in the Git card.',
+			repos: 'List of repositories in owner/name format (1 to 20 repositories).',
+			key: 'Optional read-only fine-grained PAT stored in .env (${GITHUB_TOKEN}). Without token: 60 req/h; optional "Administration: read" for 14-day traffic.'
+		}
+	},
 	woodpecker: {
 		name: 'Woodpecker CI',
 		help: 'Recent Woodpecker CI pipelines and 24h failures in the Automations // CI card.',

@@ -112,9 +112,14 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   contraste sur noir (≥ 4,5:1) et la distance OKLab entre elles et avec le rouge, l'orange et le vert d'état.
 - Rouge réservé à ce qui est tombé ou critique ; orange (`--color-warn`) pour ce qui se dégrade. Réglage `effects` :
   `permanent`, ou `state` (points sains fixes, logo animé seulement pendant un incident non vu).
-- Alerte critique : onglet rouge qui descend du haut, seul son halo respire, avec les bords de l'écran au même
-  rythme. Sous l'en-tête (pas sur un desk en étiquettes, qui a son biomoniteur, sauf si on l'a retiré), tracé d'électrocardiogramme quasi plat, balayé de gauche à droite (canvas à 30 images/s,
-  arrêté dès que l'alerte est vue). À la résolution : vrais battements verts, onglet RÉTABLI, puis fondu. Gyrophare,
+- Alerte critique : un bouton « Touche » dans l'en-tête, le même partout (`AlertButton`) : rouge plein `#ff1a1a`, texte
+  noir, angles coupés de 9 px, tranche en relief, losange `!` noir et chevron dans sa case noire ; survol soulevé, appui
+  enfoncé, focus en contour blanc. Sa place réduite (44 px et ses marges) est tenue avec ou sans panne : rien ne bouge
+  d'un pixel à son arrivée ni à son départ, et il se réduit (nom → compteur → `! 1`) au lieu de pousser ; aucun texte
+  coupé. Sur ordinateur, à gauche de la loupe, ou des desks quand la disposition les lui colle ; à 1180 px et moins,
+  `! 1` (44 × 44 px). Liste dessous (au-dessus, en-tête en bas), en feuille depuis le bas à 1180 px et moins. Vue :
+  fond sombre et `VU` ; rétabli : vert, `PLEX RÉTABLI`, puis fondu (jamais en sourdine). Le trait de l'en-tête reste,
+  seul (tracé ECG), avec le tour rouge ; losange rouge sur l'onglet d'un autre desk portant la panne. Gyrophare,
   intrusion, rythme lent et son restent en option.
 - Taille de l'interface : `scale`, 80–130 % (défaut 100), multiplie la taille racine.
 - Tout effet coupé si `prefers-reduced-motion` ou réglage `animations: false`.
@@ -130,9 +135,8 @@ Couleurs de groupe des services : médias = accent, maison = secondaire, infra =
   animation (réglage, mode léger, mouvement réduit) ou à `badgeSeconds: 0`, le titre reste seul ; sans glitchs, le
   relais se fait d'un coup.
   Tout se centre sur une même hauteur, soulignée 0.75rem plus bas d'un liseré fin à l'accent. Le titre et l'horloge
-  font 2.2rem ; le badge 3.5rem, la hauteur du titre et de sa ligne de version réunis (moins sur écran bas, voir Grille). La recherche se replie en `>_` et s'ouvre au clic, avec `/` ou Ctrl+K. Le centre reste vide : l'onglet
-  d'alerte y tombe sans rien couvrir. Sous 1180 px, deux lignes : le titre et l'horloge, puis les desks, la recherche
-  repliée et les réglages ; l'en-tête descend pour laisser sa place à l'onglet d'alerte. Sous 640 px, l'horloge
+  font 2.2rem ; le badge 3.5rem, la hauteur du titre et de sa ligne de version réunis (moins sur écran bas, voir Grille). La recherche se replie en `>_` et s'ouvre au clic, avec `/` ou Ctrl+K. Le tracé d'alerte critique passe sur ce liseré. Sous 1180 px, deux lignes : le titre, la case du bouton d'alerte et
+  l'horloge, puis les desks, la recherche repliée et les réglages. Sous 640 px, l'horloge
   disparaît (celle du téléphone suffit) et la recherche ouverte prend une ligne entière avec les réglages.
 - Desktop : le plateau, hauteur `100vh` moins en-tête et bandeau, écart `--gap` de 0.75rem (`GAP_REM`), voir Grille.
 - Taille racine : 16 px (1080p) · 14 px (≤1700 px de large ou ≤1050 px de haut) ·
@@ -195,7 +199,7 @@ la place automatique. L'en-tête tient sur une ligne.
 
 L'en-tête se pose en haut ou en bas de l'écran (`layouts.header.side`, EN-TÊTE HAUT / BAS dans la barre d'édition, pour tous
 les desks). En bas, la page se retourne : le bandeau passe en haut, le trait de l'en-tête au-dessus de lui, du côté des cartes,
-et l'onglet ALERTE monte du bord du bas au centre de l'en-tête, sa carte ouverte au-dessus ; le tracé de l'alerte passe entre
+la liste des alertes s'ouvre au-dessus du bouton, et le tracé de l'alerte passe entre
 les cartes et l'en-tête. La pile d'un écran étroit défile : son en-tête reste en haut.
 
 Une étiquette joint ses deux termes par `//` sans espace, comme le logo : HYPERVISEUR//PVE-GARAGE, ICE//RÉSEAU. Chaque

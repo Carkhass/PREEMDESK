@@ -55,11 +55,14 @@ function endsOf({ model, tiles, panels, blocks }, id) {
 	const boxOf = (at) => {
 		const kind = model.byId.get(at)?.kind;
 		return (
-			boxes.find((o) => o.id === at) ??
+			boxes.find((o) => o.id === (model.homes.get(at) ?? at)) ??
 			boxes.find((o) => o.id === (kind === 'nas' ? 'storage' : kind === 'device' ? 'lan' : null)) ??
 			boxes.find((o) => o.id === 'net' && [...EDGE_ORDER, ...CORE_KINDS].includes(kind)) ??
 			boxes.find((o) =>
-				model.bays.some((bay) => bay.host.id === o.id && bay.guests.some((g) => g.id === at))
+				model.bays.some(
+					(bay) =>
+						bay.host.id === o.id && bay.guests.some((g) => g.id === (model.homes.get(at) ?? at))
+				)
 			)
 		);
 	};

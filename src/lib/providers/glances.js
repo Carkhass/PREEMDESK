@@ -426,7 +426,16 @@ export function createGlances(config, json) {
 			return mapGlancesNode(data, series);
 		},
 		async storage() {
-			return mapGlancesStorage(await readAll(['fs', 'raid']));
+			const [fs, raid] = await Promise.all([
+				// 400 : Glances tourne sans ce module. Toute autre erreur est une lecture ratée, pas « aucun disque ».
+				read('fs').catch((error) => {
+					if (error.status === 400) return null;
+					throw error;
+				}),
+				read('raid').catch(() => null)
+			]);
+			if (!fs && !raid) throw new Error(t('Glances ne répond pas'));
+			return mapGlancesStorage({ fs, raid });
 		},
 		/** Le relevé de fond de la carte Ressources : CPU, RAM et attente disque, en %, et les cœurs des crêtes. */
 		async sample() {

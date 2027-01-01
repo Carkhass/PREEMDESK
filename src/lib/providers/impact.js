@@ -4,10 +4,14 @@
  * Une panne dont aucun parent n'est tombé est une racine : un incident, avec le chemin qui la porte et
  * tout ce qui dépend d'elle. Une panne sous une autre n'en fait pas un second : « une panne, une alerte ».
  * @typedef {'host' | 'guest' | 'container' | 'service' | 'mount'} LinkKind
- * @typedef {{ id: string, name: string, kind: LinkKind, parent?: string, parents?: string[], down?: boolean, reason?: string }} Link
+ * @typedef {{ id: string, name: string, kind: LinkKind, parent?: string, parents?: string[], down?: boolean, reason?: string, severity?: import('#lib/sources/common.js').Severity }} Link
  * @typedef {{ name: string, kind: LinkKind, down: boolean, container?: string }} Touched `container` : pour une tuile, le conteneur touché qui la porte, compté avec elle.
- * @typedef {{ root: { name: string, kind: LinkKind, reason?: string }, path: { name: string, kind: LinkKind }[], touched: Touched[] }} Incident
+ * @typedef {{ root: { name: string, kind: LinkKind, reason?: string }, path: { name: string, kind: LinkKind }[], touched: Touched[], severity?: import('#lib/sources/common.js').Severity }} Incident
  */
+
+const SEV_RANK = { info: 0, warning: 1, critical: 2 };
+/** Gravité d'un maillon : `service` vaut `warning` par défaut (comme alerts.js), les autres `critical`. @param {Link} link @returns {import('#lib/sources/common.js').Severity} */
+const linkSeverity = (link) => link.severity ?? (link.kind === 'service' ? 'warning' : 'critical');
 
 /** Les parents d'un maillon (un ou plusieurs, sans doublon). @param {Link} link */
 export const parentsOf = (link) =>
@@ -103,13 +107,37 @@ export function impactChain(links) {
 	};
 	return (
 		links
-			.filter((link) => link.down && !hasDownAncestor(link))
-			.map((root) => ({
-				root: { name: root.name, kind: root.kind, ...(root.reason ? { reason: root.reason } : {}) },
-				path: primaryPath(root).map(({ name, kind }) => ({ name, kind })),
-				touched: touchedBy(root)
-			}))
-			// Ce qui emporte le plus d'abord.
-			.sort((a, b) => b.touched.length - a.touched.length)
+			.filter((link) => {
+				if (!link.down || hasDownAncestor(link)) return false;
+				// Une racine de gravité `info` seule ne crée pas d'incident ; elle reste affichée
+				// si elle entraîne la panne d'un maillon plus grave (`warning` ou `critical`).
+				if (link.severity === 'info') {
+					return descendants(link).some((child) => child.down && linkSeverity(child) !== 'info');
+				}
+				return true;
+			})
+			.map((root) => {
+				const downNodes = [root, ...descendants(root).filter((child) => child.down)];
+				const severity = downNodes.reduce((worst, node) => {
+					const cur = linkSeverity(node);
+					return SEV_RANK[cur] > SEV_RANK[worst] ? cur : worst;
+				}, /** @type {import('#lib/sources/common.js').Severity} */ ('info'));
+				return {
+					root: {
+						name: root.name,
+						kind: root.kind,
+						...(root.reason ? { reason: root.reason } : {})
+					},
+					path: primaryPath(root).map(({ name, kind }) => ({ name, kind })),
+					touched: touchedBy(root),
+					severity
+				};
+			})
+			// Ce qui emporte le plus d'abord (critique avant avertissement).
+			.sort(
+				(a, b) =>
+					SEV_RANK[b.severity ?? 'critical'] - SEV_RANK[a.severity ?? 'critical'] ||
+					b.touched.length - a.touched.length
+			)
 	);
 }
